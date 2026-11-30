@@ -40,11 +40,14 @@ export const PRESETS: Record<string, RangePreset> = {
     label: '오늘',
     range: () => ({ from: today(), to: today() }),
   },
-  /** 어제 ~ 오늘: 기간 수익률에서 어제 종가 대비 하루 변동을 본다 */
+  /**
+   * 오늘 ~ 오늘: 기간 수익률은 시작일 전날 종가가 기준이라 어제 종가 대비 오늘 하루 변동
+   * (미국 종목은 어젯밤 미국장)을 본다
+   */
   last1d: {
     key: 'last1d',
     label: '하루',
-    range: () => ({ from: dayjs().subtract(1, 'day').format(ISO), to: today() }),
+    range: () => ({ from: today(), to: today() }),
   },
   last1w: {
     key: 'last1w',

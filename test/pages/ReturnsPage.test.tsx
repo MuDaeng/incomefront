@@ -74,14 +74,14 @@ describe('ReturnsPage', () => {
     expect(await screen.findByText(/시작일 전 매수분 기준금액 환율/)).toBeInTheDocument();
   });
 
-  it('하루 프리셋은 어제부터 오늘까지 조회한다', async () => {
+  it('하루 프리셋은 오늘부터 오늘까지 조회한다 (기준은 시작일 전날 종가)', async () => {
     setup();
     expect(await screen.findByText(/^총수익 세전/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '오늘' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '하루' }));
     await waitFor(() =>
       expect(requestCalls('GET', '/balance/returns').at(-1)?.query).toMatchObject({
-        from: dayjs().subtract(1, 'day').format('YYYY-MM-DD'),
+        from: dayjs().format('YYYY-MM-DD'),
         to: dayjs().format('YYYY-MM-DD'),
       }),
     );

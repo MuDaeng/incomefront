@@ -200,8 +200,8 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
         {tab === 'dividend' && <DividendTable data={data} taxMode={taxMode} />}
       </Card>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-        시작일 전 매수분은 시작일 종가, 기간 중 매수분은 원금을 기준금액으로 계산해요 · 국내 종목은 15:30 전이면 전날
-        종가
+        시작일 전 매수분은 시작일 전날 종가, 시작일 당일·기간 중 매수분은 원금을 기준금액으로 계산해요 · 국내 종목은
+        15:30 전이면 전날 종가
       </Typography>
       {(data.exchangeRate || data.startExchangeRate) && (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
