@@ -11,7 +11,7 @@ describe('validateTaxFreeDividend', () => {
 
   it('종목·시작일이 없으면 안내', () => {
     expect(validateTaxFreeDividend({ ...valid, currency: null })).toBe('종목을 선택하세요.');
-    expect(validateTaxFreeDividend({ ...valid, from: null })).toBe('시작 지급일을 입력하세요.');
+    expect(validateTaxFreeDividend({ ...valid, from: null })).toBe('시작 기준일을 입력하세요.');
   });
 
   it('미국 종목은 지정할 수 없다', () => {

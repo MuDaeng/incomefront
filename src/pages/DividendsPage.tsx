@@ -457,7 +457,7 @@ function DividendRow({ item, today, taxMode }: { item: DividendItem; today: stri
             {item.name}
           </Typography>
           {item.taxFree && (
-            <Tooltip title="관리자가 감액배당(비과세)으로 지정한 기간의 배당이라 세금이 0이에요.">
+            <Tooltip title="배당 기준일이 관리자가 지정한 감액배당(비과세) 기간이라 세금이 0이에요.">
               <Chip size="small" label="비과세" color="success" variant="outlined" sx={{ height: 20 }} />
             </Tooltip>
           )}

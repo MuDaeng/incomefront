@@ -20,7 +20,7 @@ export interface TaxFreeDividendForm {
 export function validateTaxFreeDividend(form: TaxFreeDividendForm): string | null {
   if (!form.currency) return '종목을 선택하세요.';
   if (form.currency !== 'KRW') return '국내 종목만 지정할 수 있어요. (미국 배당 원천징수는 그대로)';
-  if (!form.from) return '시작 지급일을 입력하세요.';
+  if (!form.from) return '시작 기준일을 입력하세요.';
   if (form.to && form.from > form.to) return '시작일은 종료일과 같거나 이전이어야 합니다.';
   if (form.memo.trim().length > TAX_FREE_MEMO_MAX) return `메모는 ${TAX_FREE_MEMO_MAX}자 이하여야 합니다.`;
   return null;

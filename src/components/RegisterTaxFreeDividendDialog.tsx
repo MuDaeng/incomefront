@@ -20,7 +20,7 @@ import { SecuritySearch, type SecurityOption } from './SecuritySearch';
 const ISO = 'YYYY-MM-DD';
 
 /**
- * 감액배당(비과세) 기간 등록 (POST /admin/tax-free-dividends). 국내 종목만, 지급일 기준.
+ * 감액배당(비과세) 기간 등록 (POST /admin/tax-free-dividends). 국내 종목만, 배당 기준일 기준.
  * 같은 종목·시작일이 이미 있으면 마지막일·메모를 덮어쓴다
  */
 export function RegisterTaxFreeDividendDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -80,13 +80,13 @@ export function RegisterTaxFreeDividendDialog({ open, onClose }: { open: boolean
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <DialogContentText>
-            지급일이 이 기간 안인 배당은 모든 계좌에서 세금 0으로 계산합니다. 국내 종목만 지정할 수 있고, 같은
-            종목·시작일이 이미 있으면 마지막 지급일과 메모를 덮어씁니다.
+            배당 기준일이 이 기간 안인 배당은 모든 계좌에서 세금 0으로 계산합니다. 국내 종목만 지정할 수 있고, 같은
+            종목·시작일이 이미 있으면 마지막 기준일과 메모를 덮어씁니다.
           </DialogContentText>
           <SecuritySearch value={security} onChange={setSecurity} disabled={register.isPending} autoFocus />
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
             <DatePicker
-              label="시작 지급일"
+              label="시작 기준일"
               value={from}
               onChange={setFrom}
               format="YYYY.MM.DD"
@@ -94,7 +94,7 @@ export function RegisterTaxFreeDividendDialog({ open, onClose }: { open: boolean
               slotProps={{ textField: { fullWidth: true, required: true } }}
             />
             <DatePicker
-              label="마지막 지급일 (비우면 끝 없음)"
+              label="마지막 기준일 (비우면 끝 없음)"
               value={to}
               onChange={setTo}
               minDate={from ?? undefined}

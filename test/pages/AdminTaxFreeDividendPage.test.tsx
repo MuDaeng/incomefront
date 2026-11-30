@@ -67,7 +67,7 @@ describe('AdminTaxFreeDividendPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: '기간 등록' }));
 
     await pickSecurity('우리금융지주');
-    setDate('시작 지급일', '2026.01.01');
+    setDate('시작 기준일', '2026.01.01');
     fireEvent.change(screen.getByRole('textbox', { name: '메모' }), { target: { value: ' 감액배당 ' } });
     fireEvent.click(screen.getByRole('button', { name: '등록' }));
 
@@ -99,7 +99,7 @@ describe('AdminTaxFreeDividendPage', () => {
     await pickSecurity('우리금융지주');
     fireEvent.click(screen.getByRole('button', { name: '등록' }));
 
-    expect(screen.getByText('시작 지급일을 입력하세요.')).toBeInTheDocument();
+    expect(screen.getByText('시작 기준일을 입력하세요.')).toBeInTheDocument();
     expect(requestCalls('POST', '/admin/tax-free-dividends')).toHaveLength(0);
   });
 

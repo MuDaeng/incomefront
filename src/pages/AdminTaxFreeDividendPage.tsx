@@ -33,7 +33,7 @@ const numericSx = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } a
 
 /**
  * 관리자: 감액배당(비과세) 지정 (GET·POST·DELETE /admin/tax-free-dividends).
- * 외부 API에 감액배당 구분이 없어 종목 + 지급일 기간을 직접 지정한다. 화면에는 종목명만 보여 준다 (securityId는 키 전용)
+ * 외부 API에 감액배당 구분이 없어 종목 + 배당 기준일 기간을 직접 지정한다. 화면에는 종목명만 보여 준다 (securityId는 키 전용)
  */
 export function AdminTaxFreeDividendPage() {
   const { data, isLoading, error, refetch, isFetching } = useTaxFreeDividends();
@@ -44,7 +44,7 @@ export function AdminTaxFreeDividendPage() {
     <>
       <PageHeader
         title="감액배당(비과세) 지정"
-        subtitle="지급일이 기간 안인 배당은 모든 계좌에서 세금 0 · 국내 종목만 · 외부 API에 구분이 없어 직접 지정"
+        subtitle="배당 기준일이 기간 안인 배당은 모든 계좌에서 세금 0 · 국내 종목만 · 외부 API에 구분이 없어 직접 지정"
         action={
           <Stack direction="row" spacing={1}>
             <Button variant="outlined" startIcon={<Refresh />} onClick={() => refetch()} disabled={isFetching}>
@@ -72,8 +72,8 @@ export function AdminTaxFreeDividendPage() {
               <TableHead>
                 <TableRow>
                   <TableCell>종목</TableCell>
-                  <TableCell>시작 지급일</TableCell>
-                  <TableCell>마지막 지급일</TableCell>
+                  <TableCell>시작 기준일</TableCell>
+                  <TableCell>마지막 기준일</TableCell>
                   <TableCell>메모</TableCell>
                   <TableCell>수정 시각</TableCell>
                   <TableCell align="right" />
@@ -144,7 +144,7 @@ function DeleteTaxFreeDividendDialog({ item, onClose }: { item: TaxFreeDividendI
           <DialogContent>
             <Stack spacing={2}>
               <DialogContentText>
-                삭제하면 이 기간에 지급되는 배당에 다시 세금을 계산합니다.
+                삭제하면 배당 기준일이 이 기간인 배당에 다시 세금을 계산합니다.
               </DialogContentText>
               <Stack sx={{ p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
                 <KeyValue label="종목" value={item.name ?? '-'} />
