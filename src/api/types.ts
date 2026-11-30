@@ -106,6 +106,41 @@ export type ClientType = 'TOSS' | 'KAKAO' | 'NAVER' | 'KIS';
  * GET /admin/client-tokens 항목 (updatedAt 최신순, 같으면 clientType순). 토큰 값은 내려오지 않는다.
  * updatedAt은 토큰을 새로 발급해 저장할 때만 바뀐다 (저장된 토큰을 재사용하는 호출은 바꾸지 않음)
  */
+/**
+ * GET /admin/tax-free-dividends 항목 (securityId, from 순). 지급일이 [from, to]인 그 종목 배당은 모든 계좌에서 세금 0.
+ * KRW 종목만 지정할 수 있다
+ */
+export interface TaxFreeDividendItem {
+  /** 키 전용 (화면에는 보여 주지 않는다) */
+  securityId: string;
+  /** 종목 마스터에 없으면 null */
+  name: string | null;
+  /** 비과세 시작 지급일 'YYYY-MM-DD' (포함) */
+  from: string;
+  /** 비과세 마지막 지급일 'YYYY-MM-DD' (포함). null이면 끝 없음 */
+  to: string | null;
+  memo: string | null;
+  /** ISO 시각 */
+  createdAt: string;
+  /** ISO 시각 */
+  updatedAt: string;
+}
+
+/** POST /admin/tax-free-dividends 본문. 같은 종목·시작일이 있으면 to·memo를 덮어쓴다 (생략 = null) */
+export interface RegisterTaxFreeDividendRequest {
+  securityId: string;
+  from: string;
+  to?: string;
+  /** 255자 이하 */
+  memo?: string;
+}
+
+/** DELETE /admin/tax-free-dividends 쿼리 */
+export interface TaxFreeDividendKey {
+  securityId: string;
+  from: string;
+}
+
 export interface ClientTokenItem {
   clientType: ClientType;
   /** ISO 시각 */
@@ -386,8 +421,10 @@ export interface DividendItem {
   amount: string;
   usdAmount: string | null;
   krwAmount: string | null;
-  /** 세금 (종목 통화). 일반 계좌 매수분에만 KRW 15.4%·USD 15%, ISA·IRP·연금저축은 0 */
+  /** 세금 (종목 통화). 일반 계좌 매수분에만 KRW 15.4%·USD 15%, ISA·IRP·연금저축은 0. 비과세 배당(taxFree)은 0 */
   taxAmount: string;
+  /** 관리자가 감액배당(비과세)으로 지정한 기간에 지급되는 배당이면 true (세금 0, 세후 = 세전) */
+  taxFree: boolean;
   /** 세후 배당금 (종목 통화) = amount − taxAmount */
   afterTaxAmount: string;
   /** 세후 달러 배당금 (KRW 종목은 null) */

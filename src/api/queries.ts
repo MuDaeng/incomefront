@@ -28,6 +28,9 @@ import type {
   RegisterBalanceRequest,
   SecurityMonthlyDividendResponse,
   SecuritySearchItem,
+  RegisterTaxFreeDividendRequest,
+  TaxFreeDividendItem,
+  TaxFreeDividendKey,
   SellBalanceRequest,
   UpdateExchangeRateRequest,
   UpdatePurchaseAccountRequest,
@@ -67,6 +70,8 @@ export const queryKeys = {
   priceSearches: ['admin', 'security-searches', 'price'] as const,
   /** 관리자 외부 API 토큰 갱신 시각 (잔고와 무관) */
   clientTokens: ['admin', 'client-tokens'] as const,
+  /** 관리자 감액배당(비과세) 지정 목록 */
+  taxFreeDividends: ['admin', 'tax-free-dividends'] as const,
 };
 
 /** 통합잔고. accountId를 주면 그 계좌 매수분만, 없으면 전체 */
@@ -337,3 +342,41 @@ export const useClientTokens = () =>
     queryKey: queryKeys.clientTokens,
     queryFn: ({ signal }) => request<ClientTokenItem[]>('/admin/client-tokens', { signal }),
   });
+
+/** GET /admin/tax-free-dividends (관리자 전용). 감액배당(비과세) 지정 기간 전체 */
+export const useTaxFreeDividends = () =>
+  useQuery({
+    queryKey: queryKeys.taxFreeDividends,
+    queryFn: ({ signal }) =>
+      request<TaxFreeDividendItem[]>('/admin/tax-free-dividends', { signal }),
+  });
+
+/** 지정이 바뀌면 배당 세후·기간 수익률 세후도 바뀌므로 balance 쿼리까지 무효화 */
+const useInvalidateTaxFree = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.taxFreeDividends }),
+      queryClient.invalidateQueries({ queryKey: BALANCE_KEY }),
+    ]);
+};
+
+/** POST /admin/tax-free-dividends (201). 없는 종목 404, KRW가 아니면 400, 같은 종목·시작일은 덮어쓴다 */
+export const useRegisterTaxFreeDividend = () => {
+  const invalidate = useInvalidateTaxFree();
+  return useMutation({
+    mutationFn: (body: RegisterTaxFreeDividendRequest) =>
+      request<TaxFreeDividendItem>('/admin/tax-free-dividends', { method: 'POST', body }),
+    onSuccess: invalidate,
+  });
+};
+
+/** DELETE /admin/tax-free-dividends?securityId&from (204, 없으면 404) */
+export const useDeleteTaxFreeDividend = () => {
+  const invalidate = useInvalidateTaxFree();
+  return useMutation({
+    mutationFn: ({ securityId, from }: TaxFreeDividendKey) =>
+      request('/admin/tax-free-dividends', { method: 'DELETE', query: { securityId, from } }),
+    onSuccess: invalidate,
+  });
+};

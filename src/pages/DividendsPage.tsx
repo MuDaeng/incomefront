@@ -456,6 +456,11 @@ function DividendRow({ item, today, taxMode }: { item: DividendItem; today: stri
           <Typography variant="body2" noWrap sx={{ maxWidth: 220, fontWeight: 600 }}>
             {item.name}
           </Typography>
+          {item.taxFree && (
+            <Tooltip title="관리자가 감액배당(비과세)으로 지정한 기간의 배당이라 세금이 0이에요.">
+              <Chip size="small" label="비과세" color="success" variant="outlined" sx={{ height: 20 }} />
+            </Tooltip>
+          )}
         </Stack>
       </TableCell>
       <TableCell>

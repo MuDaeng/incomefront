@@ -46,6 +46,7 @@ export const dividendItem = (overrides: Partial<DividendItem> = {}): DividendIte
   usdAmount: null,
   krwAmount: '36100',
   taxAmount: '5559',
+  taxFree: false,
   afterTaxAmount: '30541',
   afterTaxUsdAmount: null,
   afterTaxKrwAmount: '30541',

@@ -97,6 +97,18 @@ describe('DividendsPage', () => {
     expect(requestCalls('GET', '/balance/dividend-metrics')).toHaveLength(1);
   });
 
+  it('감액배당(비과세)으로 지정된 배당 행에는 비과세 표시가 붙는다', async () => {
+    const history = dividendHistory();
+    const taxFree = dividendItem({ name: '우리금융지주', taxFree: true, taxAmount: '0', afterTaxAmount: '36100', afterTaxKrwAmount: '36100' });
+    history.months = [{ ...history.months[0], items: [dividendItem(), taxFree] }];
+    setup(history);
+
+    expect(await screen.findByText('우리금융지주')).toBeInTheDocument();
+    const chips = screen.getAllByText('비과세');
+    expect(chips).toHaveLength(1);
+    expect(chips[0].closest('tr')).toHaveTextContent('우리금융지주');
+  });
+
   it('배당금 순위 탭은 기간 지급분을 종목별 원화 합이 큰 순서로 보여주고 세후로 바뀐다', async () => {
     const usd = dividendItem({
       securityId: 'US7561091049',

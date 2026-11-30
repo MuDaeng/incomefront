@@ -31,6 +31,7 @@ import { AdminBatchPage } from './pages/AdminBatchPage';
 import { AdminClientTokenPage } from './pages/AdminClientTokenPage';
 import { AdminLayout } from './pages/AdminLayout';
 import { AdminPriceSearchPage } from './pages/AdminPriceSearchPage';
+import { AdminTaxFreeDividendPage } from './pages/AdminTaxFreeDividendPage';
 import { SecurityDetailPage } from './pages/SecurityDetailPage';
 import { TossImportPage } from './pages/TossImportPage';
 import { theme } from './theme';
@@ -100,6 +101,7 @@ export default function App() {
                           <Route path="batches" element={<AdminBatchPage />} />
                           <Route path="price-searches" element={<AdminPriceSearchPage />} />
                           <Route path="client-tokens" element={<AdminClientTokenPage />} />
+                          <Route path="tax-free-dividends" element={<AdminTaxFreeDividendPage />} />
                         </Route>
                         <Route path="*" element={<NotFound />} />
                       </Route>

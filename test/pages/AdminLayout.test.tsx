@@ -12,6 +12,7 @@ const renderAdmin = (route: string) =>
           <Route path="batches" element={<p>배치 화면</p>} />
           <Route path="price-searches" element={<p>시세 화면</p>} />
           <Route path="client-tokens" element={<p>토큰 화면</p>} />
+          <Route path="tax-free-dividends" element={<p>비과세 화면</p>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -41,5 +42,14 @@ describe('AdminLayout', () => {
     expect(screen.getByText('시세 화면')).toBeInTheDocument();
     expect(screen.queryByText('배치 화면')).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '시세 조회 이력' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('감액배당(비과세) 탭으로 지정 화면을 연다', () => {
+    renderAdmin('/admin/batches');
+
+    fireEvent.click(screen.getByRole('tab', { name: '감액배당(비과세)' }));
+
+    expect(screen.getByText('비과세 화면')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: '감액배당(비과세)' })).toHaveAttribute('aria-selected', 'true');
   });
 });
