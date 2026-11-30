@@ -25,7 +25,8 @@ const JOBS = [
   { value: 'exchange-rates', label: '환율 (exchange-rates)' },
   { value: 'domestic-securities', label: '국내 종목 (domestic-securities)' },
   { value: 'overseas-securities', label: '해외 종목 (overseas-securities)' },
-  { value: 'us-daily-prices', label: '미국 시세 (us-daily-prices)' },
+  { value: 'us-daily-prices', label: '미국 시세·배당 (us-daily-prices)' },
+  { value: 'us-dividends-backfill', label: '미국 배당 백필 (us-dividends-backfill)' },
   { value: 'domestic-daily-prices', label: '국내 시세 (domestic-daily-prices)' },
   { value: 'expired-tokens', label: '만료 세션 정리 (expired-tokens)' },
 ];
