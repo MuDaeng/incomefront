@@ -191,7 +191,26 @@ export function SecurityDetailPage() {
           />
         </Grid>
         <Grid size={{ xs: 6, md: 3 }}>
-          <StatCard label="보유 원금" value={formatMoney(stats.cost, security.currency)} />
+          <StatCard
+            label="보유 원금"
+            value={formatMoney(stats.cost, security.currency)}
+            sub={
+              currentPrice !== null &&
+              stats.quantity > 0 && (
+                <Typography variant="caption" color="text.secondary">
+                  현재금액 {formatMoney(currentPrice * stats.quantity, security.currency)}
+                  {stats.cost > 0 && (
+                    <>
+                      {' '}
+                      <ProfitText value={(currentPrice * stats.quantity / stats.cost - 1) * 100} variant="caption">
+                        ({formatRate((currentPrice * stats.quantity / stats.cost - 1) * 100)})
+                      </ProfitText>
+                    </>
+                  )}
+                </Typography>
+              )
+            }
+          />
         </Grid>
         <Grid size={{ xs: 6, md: 3 }}>
           <StatCard label="매수 / 매도 건" value={`${stats.heldCount} / ${stats.soldCount}`} />
