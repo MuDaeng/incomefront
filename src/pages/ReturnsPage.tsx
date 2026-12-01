@@ -53,8 +53,8 @@ import {
 
 const PRESET_LIST = [
   PRESETS.last1d,
-  PRESETS.last1w,
-  PRESETS.last1m,
+  PRESETS.wtd,
+  PRESETS.mtd,
   PRESETS.qtd,
   PRESETS.ytd,
   PRESETS.last12m,
