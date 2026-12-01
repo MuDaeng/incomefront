@@ -49,20 +49,25 @@ export const PRESETS: Record<string, RangePreset> = {
     label: '하루',
     range: () => ({ from: today(), to: today() }),
   },
-  last1w: {
-    key: 'last1w',
-    label: '일주일',
-    range: () => ({ from: dayjs().subtract(1, 'week').add(1, 'day').format(ISO), to: today() }),
+  /** 이번 주 시작일(월요일) ~ 오늘 */
+  wtd: {
+    key: 'wtd',
+    label: '이번주',
+    range: () => {
+      const d = dayjs();
+      return { from: d.subtract((d.day() + 6) % 7, 'day').format(ISO), to: today() };
+    },
   },
-  last1m: {
-    key: 'last1m',
-    label: '한달',
-    range: () => ({ from: dayjs().subtract(1, 'month').add(1, 'day').format(ISO), to: today() }),
+  /** 이번 달 1일 ~ 오늘 */
+  mtd: {
+    key: 'mtd',
+    label: '이번달',
+    range: () => ({ from: dayjs().startOf('month').format(ISO), to: today() }),
   },
   /** 이번 분기 시작일(1·4·7·10월 1일) ~ 오늘 */
   qtd: {
     key: 'qtd',
-    label: '분기',
+    label: '이번분기',
     range: () => {
       const monthStart = dayjs().startOf('month');
       const quarterStart = monthStart.month(monthStart.month() - (monthStart.month() % 3));
