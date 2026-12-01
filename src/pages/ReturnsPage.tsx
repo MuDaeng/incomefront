@@ -57,6 +57,7 @@ const PRESET_LIST = [
   PRESETS.mtd,
   PRESETS.qtd,
   PRESETS.ytd,
+  PRESETS.lastYear,
   PRESETS.last12m,
   PRESETS.sinceStart,
 ];
