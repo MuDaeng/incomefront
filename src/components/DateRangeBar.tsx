@@ -1,4 +1,4 @@
-import { Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Box, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import dayjs, { Dayjs } from 'dayjs';
 
@@ -136,25 +136,25 @@ export function DateRangeBar({
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}>
         <DatePicker
           label="시작일"
           value={from}
           onChange={(v) => changeDate('from', v)}
           format="YYYY.MM.DD"
           slotProps={{
-            textField: { size: 'small', sx: { width: 160 } },
+            textField: { size: 'small', sx: { width: { xs: '100%', sm: required ? 160 : 200 } } },
             field: { clearable: !required },
           }}
         />
-        <span>~</span>
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>~</Box>
         <DatePicker
           label="종료일"
           value={to}
           onChange={(v) => changeDate('to', v)}
           format="YYYY.MM.DD"
           slotProps={{
-            textField: { size: 'small', sx: { width: 160 } },
+            textField: { size: 'small', sx: { width: { xs: '100%', sm: required ? 160 : 200 } } },
             field: { clearable: !required },
           }}
         />
