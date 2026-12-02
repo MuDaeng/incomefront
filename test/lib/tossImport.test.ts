@@ -1,7 +1,9 @@
 import type { TossTransaction } from '../../src/api/types';
 import {
   mergeTransferKeys,
+  parseTossImport,
   parseTossTransactions,
+  tossAccountBundles,
   summarizeTossTransactions,
   tossRequestBodySize,
   tossSkipReason,
@@ -87,6 +89,67 @@ describe('parseTossTransactions', () => {
     const result = parseTossTransactions(text);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toContain(message);
+  });
+});
+
+describe('parseTossImport (trgetter 계좌별 응답)', () => {
+  const bundles = [
+    { accountSeq: 1, transactionList: [raw, { ...raw, transactionType: 'SELL' }] },
+    { accountSeq: 2, transactionList: [] },
+    { accountSeq: 3, transactionList: [{ ...raw, symbol: 'AAPL' }] },
+  ];
+
+  it('거래가 있는 토스 계좌마다 그룹을 만들고 빈 계좌는 따로 돌려준다', () => {
+    const result = parseTossImport(JSON.stringify(bundles));
+    if (!result.ok) throw new Error(result.error);
+    expect(result.groups.map((g) => [g.accountSeq, g.transactions.length])).toEqual([
+      [1, 2],
+      [3, 1],
+    ]);
+    expect(result.groups[1].transactions[0]).toEqual(tx({ symbol: 'AAPL' }));
+    expect(result.emptyAccountSeqs).toEqual([2]);
+  });
+
+  it('계좌마다 거래 건수를 센다', () => {
+    expect(tossAccountBundles(JSON.stringify(bundles))).toEqual([
+      { accountSeq: 1, count: 2 },
+      { accountSeq: 2, count: 0 },
+      { accountSeq: 3, count: 1 },
+    ]);
+    expect(tossAccountBundles(JSON.stringify([raw]))).toBeNull();
+    expect(tossAccountBundles('{ not json')).toBeNull();
+  });
+
+  it('거래 배열 형식은 accountSeq null인 그룹 하나다', () => {
+    const result = parseTossImport(JSON.stringify({ transactionList: [raw] }));
+    expect(result).toEqual({ ok: true, groups: [{ accountSeq: null, transactions: [tx()] }], emptyAccountSeqs: [] });
+  });
+
+  it('검증 오류에 토스 계좌 번호를 붙인다', () => {
+    const result = parseTossImport(
+      JSON.stringify([{ accountSeq: 4, transactionList: [raw, { ...raw, settlementDate: '2025/01/29' }] }]),
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: "토스 계좌 #4의 2번째 거래의 settlementDate가 'YYYY-MM-DD' 형식이 아닙니다.",
+    });
+  });
+
+  it('모든 계좌가 비었거나 빈 배열이면 오류', () => {
+    expect(parseTossImport(JSON.stringify([{ accountSeq: 1, transactionList: [] }]))).toEqual({
+      ok: false,
+      error: '모든 토스 계좌의 거래 목록이 비어 있습니다.',
+    });
+    expect(parseTossImport('[]')).toEqual({ ok: false, error: '거래 목록이 비어 있습니다.' });
+  });
+
+  it('parseTossTransactions는 거래가 있는 계좌가 하나면 그 계좌를 쓴다', () => {
+    const one = [
+      { accountSeq: 1, transactionList: [] },
+      { accountSeq: 2, transactionList: [raw] },
+    ];
+    expect(parseTossTransactions(JSON.stringify(one))).toEqual({ ok: true, transactions: [tx()] });
+    expect(parseTossTransactions(JSON.stringify(bundles)).ok).toBe(false);
   });
 });
 

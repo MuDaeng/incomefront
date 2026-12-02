@@ -8,7 +8,9 @@ import {
   Checkbox,
   Chip,
   FormControlLabel,
+  MenuItem,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
@@ -16,6 +18,7 @@ import {
   TableHead,
   TablePagination,
   TableRow,
+  Tabs,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -23,8 +26,9 @@ import {
 } from '@mui/material';
 import { type ChangeEvent, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { useAccounts, useBulkRegisterToss } from '../api/queries';
+import { useAccounts, useBulkRegisterToss, useCreateAccount } from '../api/queries';
 import type {
+  Account,
   BulkRegisterTossResponse,
   Currency,
   TossTransaction,
@@ -45,8 +49,11 @@ import {
   RISE_COLOR,
 } from '../lib/format';
 import {
-  parseTossTransactions,
+  parseTossImport,
   summarizeTossTransactions,
+  type TossAccountBundle,
+  tossAccountBundles,
+  type TossImportGroup,
   TOSS_BODY_LIMIT_BYTES,
   TOSS_KIND_LABEL,
   type TossKind,
@@ -65,26 +72,60 @@ const IMPORT_COMPANIES: readonly SecurityCompany[] = [IMPORT_COMPANY];
 const numericSx ={ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
 const ROWS_PER_PAGE = 100;
 
+/**
+ * 등록할 계좌: 계좌 id, 'new' = 새 토스증권 일반 계좌를 먼저 만들어 등록,
+ * null = 서버 기본값(첫 토스증권 계좌, 없으면 새 일반 계좌, 거래 배열 형식에서만)
+ */
+type Target = number | 'new' | null;
+
+/** 한 번의 POST /balance/toss 단위 */
+interface Group extends TossImportGroup {
+  target: Target;
+  /** target 'new'로 만든 계좌 (다시 시도할 때 또 만들지 않는다) */
+  createdAccountId?: number;
+  result?: BulkRegisterTossResponse;
+  /** 지금까지 실제 출고로 확인해 매도 처리한 출고 */
+  confirmed: TossTransferKey[];
+}
+
+/** trgetter 계좌별 응답에서 토스 계좌마다 고른 값 */
+interface BundleChoice {
+  checked: boolean;
+  target: Target;
+}
+
 type Step =
   | { name: 'input' }
-  | { name: 'preview'; transactions: TossTransaction[] }
-  | {
-      name: 'result';
-      transactions: TossTransaction[];
-      result: BulkRegisterTossResponse;
-      /** 지금까지 실제 출고로 확인해 매도 처리한 출고 */
-      confirmed: TossTransferKey[];
-    };
+  | { name: 'preview'; groups: Group[] }
+  | { name: 'result'; groups: Group[] };
+
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const targetName = (group: Group, accounts: readonly Account[] | undefined): string => {
+  const id = group.result?.accountId ?? group.createdAccountId ?? group.target;
+  if (typeof id === 'number') {
+    const account = accounts?.find((a) => a.id === id);
+    return account ? accountLabel(account, accounts) : `토스증권 계좌 #${id}`;
+  }
+  if (id === 'new') return '새 토스증권 일반 계좌';
+  return accounts && accounts.length > 0 ? '첫 토스증권 계좌' : '새 토스증권 일반 계좌';
+};
+
+const groupTabLabel = (group: Group, accounts: readonly Account[] | undefined) =>
+  `토스 #${group.accountSeq} → ${targetName(group, accounts)} · ${group.transactions.length}건`;
 
 /**
  * Toss 거래내역 일괄등록: JSON(파일·붙여넣기) 입력 → 그리드 미리보기 → 확인 후 POST /balance/toss.
+ * trgetter 계좌별 응답이면 고른 토스 계좌마다 등록할 계좌를 정해 차례로 호출한다.
  * 미리보기까지는 서버를 호출하지 않는다
  */
 export function TossImportPage() {
   const [step, setStep] = useState<Step>({ name: 'input' });
   const [text, setText] = useState('');
-  // 등록할 Toss 계좌 (null = 첫 Toss 계좌, 없으면 서버가 일반 계좌를 새로 만든다)
+  // 등록할 Toss 계좌 (거래 배열 형식, null = 첫 Toss 계좌, 없으면 서버가 일반 계좌를 새로 만든다)
   const [accountId, setAccountId] = useState<number | null>(null);
+  // trgetter 계좌별 응답의 토스 계좌별 선택 (accountSeq → 선택)
+  const [choices, setChoices] = useState<ReadonlyMap<number, BundleChoice>>(() => new Map());
 
   return (
     <>
@@ -95,34 +136,36 @@ export function TossImportPage() {
       {step.name === 'input' && (
         <InputStep
           text={text}
-          onTextChange={setText}
+          onTextChange={(next) => {
+            setText(next);
+            setChoices(new Map());
+          }}
           accountId={accountId}
           onAccountChange={setAccountId}
-          onPreview={(transactions) => setStep({ name: 'preview', transactions })}
+          choices={choices}
+          onChoicesChange={setChoices}
+          onPreview={(groups) => setStep({ name: 'preview', groups })}
         />
       )}
       {step.name === 'preview' && (
         <PreviewStep
-          transactions={step.transactions}
-          accountId={accountId}
+          groups={step.groups}
+          onGroupsChange={(groups) => setStep({ name: 'preview', groups })}
           onBack={() => setStep({ name: 'input' })}
-          onDone={(result) =>
-            setStep({ name: 'result', transactions: step.transactions, result, confirmed: [] })
-          }
+          onDone={(groups) => setStep({ name: 'result', groups })}
         />
       )}
       {step.name === 'result' && (
-        <ResultStep
-          transactions={step.transactions}
-          result={step.result}
-          confirmed={step.confirmed}
-          onResubmitted={(result, confirmed) => {
+        <ResultTabs
+          groups={step.groups}
+          onGroupChange={(index, group) => {
             // 서버가 처음 등록 때 정한 계좌를 다음 요청에도 그대로 쓴다
-            setAccountId(result.accountId);
-            setStep({ name: 'result', transactions: step.transactions, result, confirmed });
+            if (step.groups.length === 1 && group.result) setAccountId(group.result.accountId);
+            setStep({ name: 'result', groups: step.groups.map((g, i) => (i === index ? group : g)) });
           }}
           onRestart={() => {
             setText('');
+            setChoices(new Map());
             setStep({ name: 'input' });
           }}
         />
@@ -136,18 +179,27 @@ function InputStep({
   onTextChange,
   accountId,
   onAccountChange,
+  choices,
+  onChoicesChange,
   onPreview,
 }: {
   text: string;
   onTextChange: (text: string) => void;
   accountId: number | null;
   onAccountChange: (accountId: number | null) => void;
-  onPreview: (transactions: TossTransaction[]) => void;
+  choices: ReadonlyMap<number, BundleChoice>;
+  onChoicesChange: (choices: ReadonlyMap<number, BundleChoice>) => void;
+  onPreview: (groups: Group[]) => void;
 }) {
   const { data: accounts } = useAccounts(IMPORT_COMPANY);
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const bundles = useMemo(() => tossAccountBundles(text), [text]);
+  const choiceOf = (bundle: TossAccountBundle): BundleChoice =>
+    choices.get(bundle.accountSeq) ?? { checked: bundle.count > 0, target: null };
+  const setChoice = (accountSeq: number, choice: BundleChoice) =>
+    onChoicesChange(new Map(choices).set(accountSeq, choice));
 
   const readFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -163,14 +215,42 @@ function InputStep({
     }
   };
 
+  /** 계좌별 응답에서 고른 토스 계좌와 등록할 계좌를 그룹으로 (문제가 있으면 오류 문구) */
+  const bundleGroups = (parsed: TossImportGroup[]): Group[] | string => {
+    const selected = parsed
+      .map((g) => ({ g, choice: choices.get(g.accountSeq!) ?? { checked: true, target: null } }))
+      .filter(({ choice }) => choice.checked);
+    if (selected.length === 0) return '등록할 토스 계좌를 하나 이상 고르세요.';
+    const missing = selected.find(({ choice }) => choice.target === null);
+    if (missing) return `토스 계좌 #${missing.g.accountSeq}을 등록할 계좌를 고르세요.`;
+    const used = new Set<number>();
+    for (const { choice } of selected) {
+      if (typeof choice.target !== 'number') continue;
+      if (used.has(choice.target)) {
+        const account = accounts?.find((a) => a.id === choice.target);
+        const name = account ? accountLabel(account, accounts) : `계좌 #${choice.target}`;
+        return `${name}을 두 토스 계좌에 함께 고를 수 없습니다. 나중 등록이 앞 등록을 덮어씁니다.`;
+      }
+      used.add(choice.target);
+    }
+    return selected.map(({ g, choice }) => ({ ...g, target: choice.target, confirmed: [] }));
+  };
+
   const preview = () => {
-    const parsed = parseTossTransactions(text);
+    const parsed = parseTossImport(text);
     if (!parsed.ok) {
       setError(parsed.error);
       return;
     }
+    const groups: Group[] | string = bundles
+      ? bundleGroups(parsed.groups)
+      : [{ ...parsed.groups[0], target: accountId, confirmed: [] }];
+    if (typeof groups === 'string') {
+      setError(groups);
+      return;
+    }
     setError(null);
-    onPreview(parsed.transactions);
+    onPreview(groups);
   };
 
   return (
@@ -187,20 +267,22 @@ function InputStep({
               size="small"
               width={240}
             />
-            <AccountSelect
-              value={accountId}
-              onChange={onAccountChange}
-              accounts={accounts}
-              allowAll
-              allLabel={accounts && accounts.length > 0 ? '첫 토스증권 계좌' : '새 일반 계좌'}
-              size="small"
-              width={240}
-              helperText={
-                accounts && accounts.length === 0
-                  ? '토스증권 계좌가 없어 등록할 때 일반 계좌가 만들어집니다.'
-                  : '이 계좌의 기록을 거래내역으로 다시 등록합니다.'
-              }
-            />
+            {!bundles && (
+              <AccountSelect
+                value={accountId}
+                onChange={onAccountChange}
+                accounts={accounts}
+                allowAll
+                allLabel={accounts && accounts.length > 0 ? '첫 토스증권 계좌' : '새 일반 계좌'}
+                size="small"
+                width={240}
+                helperText={
+                  accounts && accounts.length === 0
+                    ? '토스증권 계좌가 없어 등록할 때 일반 계좌가 만들어집니다.'
+                    : '이 계좌의 기록을 거래내역으로 다시 등록합니다.'
+                }
+              />
+            )}
           </Stack>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
             <Button
@@ -223,7 +305,7 @@ function InputStep({
           </Stack>
           <TextField
             label="거래내역 JSON"
-            placeholder='{ "transactionList": [ { "transactionType": "BUY", ... } ] }'
+            placeholder='[ { "accountSeq": 1, "transactionList": [ { "transactionType": "BUY", ... } ] } ]'
             value={text}
             onChange={(e) => {
               onTextChange(e.target.value);
@@ -235,6 +317,71 @@ function InputStep({
             fullWidth
             slotProps={{ htmlInput: { spellCheck: false, style: { fontFamily: 'monospace', fontSize: 13 } } }}
           />
+          {bundles && (
+            <Box>
+              <Typography variant="subtitle2">토스 계좌별 등록 대상</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                토스 계좌 번호는 이 서비스의 계좌와 다릅니다. 고른 계좌마다 기존 기록을 지우고 차례로 다시 등록합니다.
+              </Typography>
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell padding="checkbox" />
+                      <TableCell>토스 계좌</TableCell>
+                      <TableCell align="right">거래</TableCell>
+                      <TableCell>등록할 계좌</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {bundles.map((bundle) => {
+                      const choice = choiceOf(bundle);
+                      const empty = bundle.count === 0;
+                      return (
+                        <TableRow key={bundle.accountSeq}>
+                          <TableCell padding="checkbox">
+                            <Checkbox
+                              checked={!empty && choice.checked}
+                              disabled={empty}
+                              onChange={(e) => setChoice(bundle.accountSeq, { ...choice, checked: e.target.checked })}
+                              slotProps={{ input: { 'aria-label': `토스 계좌 #${bundle.accountSeq} 등록` } }}
+                            />
+                          </TableCell>
+                          <TableCell sx={{ fontWeight: 600 }}>토스 계좌 #{bundle.accountSeq}</TableCell>
+                          <TableCell align="right" sx={numericSx}>
+                            {bundle.count}건
+                          </TableCell>
+                          <TableCell>
+                            <TextField
+                              select
+                              size="small"
+                              label={`토스 계좌 #${bundle.accountSeq} 등록 대상`}
+                              value={choice.target === null ? '' : String(choice.target)}
+                              disabled={empty || !choice.checked}
+                              onChange={(e) =>
+                                setChoice(bundle.accountSeq, {
+                                  ...choice,
+                                  target: e.target.value === 'new' ? 'new' : Number(e.target.value),
+                                })
+                              }
+                              sx={{ width: 240 }}
+                            >
+                              {(accounts ?? []).map((a) => (
+                                <MenuItem key={a.id} value={String(a.id)}>
+                                  {accountLabel(a, accounts)}
+                                </MenuItem>
+                              ))}
+                              <MenuItem value="new">새 일반 계좌 만들기</MenuItem>
+                            </TextField>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Box>
+          )}
           {error && <Alert severity="error">{error}</Alert>}
           <Box>
             <Button variant="contained" onClick={preview} disabled={!text.trim()}>
@@ -263,25 +410,10 @@ function KindChip({ kind }: { kind: TossKind }) {
   );
 }
 
-function PreviewStep({
-  transactions,
-  accountId,
-  onBack,
-  onDone,
-}: {
-  transactions: TossTransaction[];
-  accountId: number | null;
-  onBack: () => void;
-  onDone: (result: BulkRegisterTossResponse) => void;
-}) {
-  const notify = useNotify();
-  const register = useBulkRegisterToss();
-  const { data: accounts } = useAccounts(IMPORT_COMPANY);
-  const account = accounts?.find((a) => a.id === accountId);
-  const targetName = account ? accountLabel(account, accounts) : '토스증권';
+/** 거래 목록 미리보기 표 (유형 필터 + 페이지) */
+function TransactionGrid({ transactions }: { transactions: TossTransaction[] }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [page, setPage] = useState(0);
-  const [confirmed, setConfirmed] = useState(false);
 
   const rows = useMemo(
     () =>
@@ -295,8 +427,6 @@ function PreviewStep({
     [transactions],
   );
   const summary = useMemo(() => summarizeTossTransactions(transactions), [transactions]);
-  const bodySize = useMemo(() => tossRequestBodySize(transactions), [transactions]);
-  const tooLarge = bodySize > TOSS_BODY_LIMIT_BYTES;
 
   const filtered = useMemo(
     () =>
@@ -319,119 +449,199 @@ function PreviewStep({
     { value: 'other', label: '기타', count: summary.other },
   ];
 
-  const submit = () => {
-    if (!confirmed || tooLarge || register.isPending) return;
-    register.mutate(
-      { accountId: accountId ?? undefined, transactionList: transactions },
-      {
-        onSuccess: (result) => {
-          notify(`Toss 거래내역 일괄등록을 마쳤습니다. (매수 ${result.boughtCount}건 · 매도 ${result.soldCount}건)`);
-          onDone(result);
-        },
-      },
+  return (
+    <Card>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ px: 2, pt: 2, pb: 1, flexWrap: 'wrap', rowGap: 1, alignItems: 'center' }}
+      >
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={filter}
+          onChange={(_, value: Filter | null) => {
+            if (value) {
+              setFilter(value);
+              setPage(0);
+            }
+          }}
+          sx={{ flexWrap: 'wrap' }}
+        >
+          {filters
+            .filter((f) => f.value === 'all' || f.count > 0)
+            .map((f) => (
+              <ToggleButton key={f.value} value={f.value} sx={{ px: 1.5 }}>
+                {f.label} {f.count}
+              </ToggleButton>
+            ))}
+        </ToggleButtonGroup>
+      </Stack>
+      {filtered.length === 0 ? (
+        <EmptyState title="해당하는 거래가 없습니다." />
+      ) : (
+        <>
+          <TableContainer sx={{ maxHeight: 560 }}>
+            <Table size="small" stickyHeader>
+              <TableHead>
+                <TableRow>
+                  <TableCell align="right">#</TableCell>
+                  <TableCell>거래일</TableCell>
+                  <TableCell>유형</TableCell>
+                  <TableCell>종목</TableCell>
+                  <TableCell>시장</TableCell>
+                  <TableCell align="right">수량</TableCell>
+                  <TableCell align="right">단가</TableCell>
+                  <TableCell align="right">환율</TableCell>
+                  <TableCell>결제</TableCell>
+                  <TableCell>비고</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {pageRows.map(({ index, tx, kind, tradeDate, skipReason }) => {
+                  const currency: Currency = tx.currency === 'KRW' ? 'KRW' : 'USD';
+                  return (
+                    <TableRow key={index} hover sx={skipReason ? { opacity: 0.55 } : undefined}>
+                      <TableCell align="right" sx={numericSx}>
+                        {index + 1}
+                      </TableCell>
+                      <TableCell sx={numericSx}>{formatDate(tradeDate)}</TableCell>
+                      <TableCell>
+                        <KindChip kind={kind} />
+                      </TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>{tx.symbol ?? '-'}</TableCell>
+                      <TableCell sx={numericSx}>
+                        {tx.marketCountry} · {tx.currency}
+                      </TableCell>
+                      <TableCell align="right" sx={numericSx}>
+                        {formatQuantity(tx.quantity)}
+                      </TableCell>
+                      <TableCell align="right" sx={numericSx}>
+                        {tx.filledPrice === null ? '-' : formatPrice(tx.filledPrice, currency)}
+                      </TableCell>
+                      <TableCell align="right" sx={numericSx}>
+                        {tx.exchangeRate === null ? '-' : formatExchangeRate(tx.exchangeRate)}
+                      </TableCell>
+                      <TableCell sx={numericSx}>{tx.settled ? '완료' : '미결제'}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                        {skipReason && (
+                          <Typography variant="caption" color="text.secondary">
+                            {skipReason}
+                          </Typography>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <TablePagination
+            component="div"
+            count={filtered.length}
+            page={page}
+            onPageChange={(_, next) => setPage(next)}
+            rowsPerPage={ROWS_PER_PAGE}
+            rowsPerPageOptions={[ROWS_PER_PAGE]}
+            labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${count}건`}
+          />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function PreviewStep({
+  groups,
+  onGroupsChange,
+  onBack,
+  onDone,
+}: {
+  groups: Group[];
+  onGroupsChange: (groups: Group[]) => void;
+  onBack: () => void;
+  onDone: (groups: Group[]) => void;
+}) {
+  const notify = useNotify();
+  const register = useBulkRegisterToss();
+  const createAccount = useCreateAccount();
+  const { data: accounts } = useAccounts(IMPORT_COMPANY);
+  const [tab, setTab] = useState(0);
+  const [confirmed, setConfirmed] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [failure, setFailure] = useState<{ index: number; message: string } | null>(null);
+
+  const multi = groups.length > 1;
+  const current = groups[Math.min(tab, groups.length - 1)];
+  const oversized = useMemo(
+    () =>
+      groups
+        .map((g) => ({ g, size: tossRequestBodySize(g.transactions) }))
+        .filter(({ size }) => size > TOSS_BODY_LIMIT_BYTES),
+    [groups],
+  );
+  const tooLarge = oversized.length > 0;
+  const started = groups.some((g) => g.result);
+
+  /** 아직 등록하지 않은 그룹을 순서대로 등록하고, 실패하면 거기서 멈춘다 */
+  const submit = async () => {
+    if (!confirmed || tooLarge || running) return;
+    setRunning(true);
+    setFailure(null);
+    let next = groups;
+    const update = (index: number, patch: Partial<Group>) => {
+      next = next.map((g, i) => (i === index ? { ...g, ...patch } : g));
+      onGroupsChange(next);
+    };
+    for (let i = 0; i < next.length; i++) {
+      const group = next[i];
+      if (group.result) continue;
+      try {
+        let accountId: number | undefined;
+        if (typeof group.target === 'number') accountId = group.target;
+        else if (group.target === 'new') {
+          accountId = group.createdAccountId;
+          if (accountId === undefined) {
+            accountId = (await createAccount.mutateAsync({ securityCompany: IMPORT_COMPANY })).id;
+            update(i, { createdAccountId: accountId });
+          }
+        }
+        const result = await register.mutateAsync({ accountId, transactionList: group.transactions });
+        update(i, { result });
+      } catch (error) {
+        setFailure({ index: i, message: errorMessage(error) });
+        setTab(i);
+        setRunning(false);
+        return;
+      }
+    }
+    setRunning(false);
+    const bought = next.reduce((sum, g) => sum + (g.result?.boughtCount ?? 0), 0);
+    const sold = next.reduce((sum, g) => sum + (g.result?.soldCount ?? 0), 0);
+    notify(
+      `Toss 거래내역 일괄등록을 마쳤습니다.${multi ? ` (${next.length}개 계좌)` : ''} (매수 ${bought}건 · 매도 ${sold}건)`,
     );
+    onDone(next);
   };
+
+  const single = groups[0];
+  const singleName = single.target === null ? '토스증권' : targetName(single, accounts);
 
   return (
     <Stack spacing={2}>
-      <Card>
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ px: 2, pt: 2, pb: 1, flexWrap: 'wrap', rowGap: 1, alignItems: 'center' }}
+      {multi && (
+        <Tabs
+          value={Math.min(tab, groups.length - 1)}
+          onChange={(_, value: number) => setTab(value)}
+          variant="scrollable"
+          allowScrollButtonsMobile
         >
-          <ToggleButtonGroup
-            size="small"
-            exclusive
-            value={filter}
-            onChange={(_, value: Filter | null) => {
-              if (value) {
-                setFilter(value);
-                setPage(0);
-              }
-            }}
-            sx={{ flexWrap: 'wrap' }}
-          >
-            {filters
-              .filter((f) => f.value === 'all' || f.count > 0)
-              .map((f) => (
-                <ToggleButton key={f.value} value={f.value} sx={{ px: 1.5 }}>
-                  {f.label} {f.count}
-                </ToggleButton>
-              ))}
-          </ToggleButtonGroup>
-        </Stack>
-        {filtered.length === 0 ? (
-          <EmptyState title="해당하는 거래가 없습니다." />
-        ) : (
-          <>
-            <TableContainer sx={{ maxHeight: 560 }}>
-              <Table size="small" stickyHeader>
-                <TableHead>
-                  <TableRow>
-                    <TableCell align="right">#</TableCell>
-                    <TableCell>거래일</TableCell>
-                    <TableCell>유형</TableCell>
-                    <TableCell>종목</TableCell>
-                    <TableCell>시장</TableCell>
-                    <TableCell align="right">수량</TableCell>
-                    <TableCell align="right">단가</TableCell>
-                    <TableCell align="right">환율</TableCell>
-                    <TableCell>결제</TableCell>
-                    <TableCell>비고</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {pageRows.map(({ index, tx, kind, tradeDate, skipReason }) => {
-                    const currency: Currency = tx.currency === 'KRW' ? 'KRW' : 'USD';
-                    return (
-                      <TableRow key={index} hover sx={skipReason ? { opacity: 0.55 } : undefined}>
-                        <TableCell align="right" sx={numericSx}>
-                          {index + 1}
-                        </TableCell>
-                        <TableCell sx={numericSx}>{formatDate(tradeDate)}</TableCell>
-                        <TableCell>
-                          <KindChip kind={kind} />
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 600 }}>{tx.symbol ?? '-'}</TableCell>
-                        <TableCell sx={numericSx}>
-                          {tx.marketCountry} · {tx.currency}
-                        </TableCell>
-                        <TableCell align="right" sx={numericSx}>
-                          {formatQuantity(tx.quantity)}
-                        </TableCell>
-                        <TableCell align="right" sx={numericSx}>
-                          {tx.filledPrice === null ? '-' : formatPrice(tx.filledPrice, currency)}
-                        </TableCell>
-                        <TableCell align="right" sx={numericSx}>
-                          {tx.exchangeRate === null ? '-' : formatExchangeRate(tx.exchangeRate)}
-                        </TableCell>
-                        <TableCell sx={numericSx}>{tx.settled ? '완료' : '미결제'}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                          {skipReason && (
-                            <Typography variant="caption" color="text.secondary">
-                              {skipReason}
-                            </Typography>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </TableContainer>
-            <TablePagination
-              component="div"
-              count={filtered.length}
-              page={page}
-              onPageChange={(_, next) => setPage(next)}
-              rowsPerPage={ROWS_PER_PAGE}
-              rowsPerPageOptions={[ROWS_PER_PAGE]}
-              labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${count}건`}
-            />
-          </>
-        )}
-      </Card>
+          {groups.map((g, i) => (
+            <Tab key={g.accountSeq ?? i} label={`${groupTabLabel(g, accounts)}${g.result ? ' · 완료' : ''}`} />
+          ))}
+        </Tabs>
+      )}
+      <TransactionGrid key={current.accountSeq ?? 'single'} transactions={current.transactions} />
 
       <Card>
         <CardContent>
@@ -443,28 +653,51 @@ function PreviewStep({
               주식이 나간 출고(타사 이체 등)는 등록 후 결과 화면에서 골라 매도로 다시 등록할 수 있습니다.
               입고는 체결가가 없어 입고일 이전 최근 종가로 등록되고, 시세가 없으면 서버에서 제외됩니다.
             </Typography>
-            {tooLarge && (
-              <Alert severity="error">
-                요청 크기가 {(bodySize / 1024 / 1024).toFixed(2)}MB로 서버 한도(1MB)를 넘습니다.
+            {oversized.map(({ g, size }) => (
+              <Alert key={g.accountSeq ?? 'single'} severity="error">
+                {multi ? `토스 계좌 #${g.accountSeq}의 ` : ''}요청 크기가 {(size / 1024 / 1024).toFixed(2)}MB로 서버
+                한도(1MB)를 넘습니다.
+              </Alert>
+            ))}
+            {multi ? (
+              <Alert severity="warning">
+                아래 계좌마다 기존 매수·매도 기록을 모두 지우고 해당 토스 계좌의 거래내역으로 차례로 다시 등록합니다.
+                한 계좌에서 매도할 보유 수량이 모자라면 그 계좌는 바뀌지 않지만, 앞에서 등록을 마친 계좌는 이미 반영된
+                상태로 남습니다.
+                <Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5 }}>
+                  {groups.map((g, i) => (
+                    <li key={g.accountSeq ?? i}>
+                      {groupTabLabel(g, accounts)}
+                      {g.result ? ' (등록 완료)' : failure?.index === i ? ' (실패)' : ''}
+                    </li>
+                  ))}
+                </Box>
+              </Alert>
+            ) : (
+              <Alert severity="warning">
+                일괄등록하면 {singleName} 계좌의 기존 매수·매도 기록을 모두 지우고 이 거래내역{' '}
+                {single.transactions.length}건으로 다시 등록합니다. 매도할 보유 수량이 모자라면 아무것도 바뀌지 않습니다.
               </Alert>
             )}
-            <Alert severity="warning">
-              일괄등록하면 {targetName} 계좌의 기존 매수·매도 기록을 모두 지우고 이 거래내역 {summary.total}건으로
-              다시 등록합니다. 매도할 보유 수량이 모자라면 아무것도 바뀌지 않습니다.
-            </Alert>
             <FormControlLabel
               control={
                 <Checkbox checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
               }
-              label={`위 거래내역을 확인했고, 기존 ${targetName} 기록을 덮어씁니다.`}
+              label={
+                multi
+                  ? `위 거래내역을 확인했고, ${groups.length}개 계좌의 기존 기록을 덮어씁니다.`
+                  : `위 거래내역을 확인했고, 기존 ${singleName} 기록을 덮어씁니다.`
+              }
             />
-            {register.error && (
+            {failure && (
               <Alert severity="error" sx={{ whiteSpace: 'pre-line' }}>
-                {register.error.message}
+                {multi
+                  ? `${groupTabLabel(groups[failure.index], accounts)} 등록에 실패했습니다.\n${failure.message}`
+                  : failure.message}
               </Alert>
             )}
             <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-              <Button color="inherit" onClick={onBack} disabled={register.isPending}>
+              <Button color="inherit" onClick={onBack} disabled={running || started}>
                 다시 입력
               </Button>
               <Button
@@ -472,14 +705,51 @@ function PreviewStep({
                 color="error"
                 onClick={submit}
                 disabled={!confirmed || tooLarge}
-                loading={register.isPending}
+                loading={running}
               >
-                일괄등록
+                {started ? '남은 계좌 다시 시도' : multi ? `일괄등록 (${groups.length}개 계좌)` : '일괄등록'}
               </Button>
             </Stack>
           </Stack>
         </CardContent>
       </Card>
+    </Stack>
+  );
+}
+
+/** 결과: 그룹이 여럿이면 탭으로 나눠 그룹마다 ResultStep */
+function ResultTabs({
+  groups,
+  onGroupChange,
+  onRestart,
+}: {
+  groups: Group[];
+  onGroupChange: (index: number, group: Group) => void;
+  onRestart: () => void;
+}) {
+  const { data: accounts } = useAccounts(IMPORT_COMPANY);
+  const [tab, setTab] = useState(0);
+  const index = Math.min(tab, groups.length - 1);
+  const group = groups[index];
+  return (
+    <Stack spacing={2}>
+      {groups.length > 1 && (
+        <Tabs value={index} onChange={(_, value: number) => setTab(value)} variant="scrollable" allowScrollButtonsMobile>
+          {groups.map((g, i) => (
+            <Tab key={g.accountSeq ?? i} label={groupTabLabel(g, accounts)} />
+          ))}
+        </Tabs>
+      )}
+      {group.result && (
+        <ResultStep
+          key={group.accountSeq ?? 'single'}
+          transactions={group.transactions}
+          result={group.result}
+          confirmed={group.confirmed}
+          onResubmitted={(result, confirmed) => onGroupChange(index, { ...group, result, confirmed })}
+          onRestart={onRestart}
+        />
+      )}
     </Stack>
   );
 }

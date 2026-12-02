@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import type { BulkRegisterTossResponse } from '../../src/api/types';
 import { TossImportPage } from '../../src/pages/TossImportPage';
 import { accountList, accounts } from '../fixtures';
-import { mockApi, renderPage, requestCalls } from '../testUtils';
+import { apiError, mockApi, renderPage, requestCalls } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
 
@@ -123,5 +123,91 @@ describe('TossImportPage', () => {
     expect(second.confirmedTransfersOut).toEqual([lentKey]);
     // 다시 등록한 결과에는 대여 중 출고가 없다
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: '실제 출고' })).toBeNull());
+  });
+
+  describe('trgetter 계좌별 응답', () => {
+    const usBuy = { ...buy, marketCountry: 'US', currency: 'USD', symbol: 'AAPL', isinCode: 'US0378331005' };
+    const bundles = [
+      { accountSeq: 1, transactionList: [buy, transferOut] },
+      { accountSeq: 2, transactionList: [] },
+      { accountSeq: 3, transactionList: [usBuy] },
+    ];
+
+    const setupBundles = (toss: () => unknown = () => result({ lentTransfers: [] })) => {
+      mockApi({
+        'GET /accounts': accountList([accounts[0]]),
+        'POST /accounts': { id: 9, securityCompany: 'TOSS', accountType: 'NORMAL' },
+        'POST /balance/toss': toss,
+      });
+      renderPage(<TossImportPage />, { route: '/toss-import' });
+      fireEvent.change(screen.getByRole('textbox', { name: '거래내역 JSON' }), {
+        target: { value: JSON.stringify(bundles) },
+      });
+    };
+
+    const chooseTarget = async (accountSeq: number, option: string) => {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: `토스 계좌 #${accountSeq} 등록 대상` }));
+      fireEvent.click(await screen.findByRole('option', { name: option }));
+    };
+
+    const previewAndSubmit = async () => {
+      fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: /위 거래내역을 확인했고, 2개 계좌/ }));
+      fireEvent.click(screen.getByRole('button', { name: '일괄등록 (2개 계좌)' }));
+    };
+
+    it('등록할 계좌를 고르지 않으면 미리보기로 가지 않고, 빈 계좌는 고를 수 없다', async () => {
+      setupBundles();
+      expect(screen.getByRole('checkbox', { name: '토스 계좌 #2 등록' })).toBeDisabled();
+      expect(screen.queryByRole('combobox', { name: '계좌' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+      expect(await screen.findByText('토스 계좌 #1을 등록할 계좌를 고르세요.')).toBeInTheDocument();
+    });
+
+    it('같은 계좌를 두 토스 계좌에 고르면 막는다', async () => {
+      setupBundles();
+      await chooseTarget(1, '토스증권 · 일반');
+      await chooseTarget(3, '토스증권 · 일반');
+      fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+      expect(await screen.findByText(/토스증권 · 일반을 두 토스 계좌에 함께 고를 수 없습니다/)).toBeInTheDocument();
+    });
+
+    it('고른 계좌마다 차례로 등록하고, 새 일반 계좌는 먼저 만든다', async () => {
+      setupBundles();
+      await chooseTarget(1, '토스증권 · 일반');
+      await chooseTarget(3, '새 일반 계좌 만들기');
+      await previewAndSubmit();
+
+      await waitFor(() => expect(requestCalls('POST', '/balance/toss')).toHaveLength(2));
+      expect(requestCalls('POST', '/accounts')[0].body).toEqual({ securityCompany: 'TOSS' });
+      const [first, second] = requestCalls('POST', '/balance/toss').map(
+        (c) => c.body as { accountId?: number; transactionList: { symbol: string }[] },
+      );
+      expect(first.accountId).toBe(1);
+      expect(first.transactionList).toHaveLength(2);
+      expect(second.accountId).toBe(9);
+      expect(second.transactionList.map((t) => t.symbol)).toEqual(['AAPL']);
+      expect(await screen.findByRole('link', { name: '통합잔고로' })).toBeInTheDocument();
+    });
+
+    it('중간에 실패하면 멈추고, 다시 시도하면 남은 계좌만 보낸다', async () => {
+      let posts = 0;
+      setupBundles(() => (++posts === 2 ? apiError(400, '보유 수량이 부족합니다.') : result({ lentTransfers: [] })));
+      await chooseTarget(1, '토스증권 · 일반');
+      await chooseTarget(3, '새 일반 계좌 만들기');
+      await previewAndSubmit();
+
+      expect(await screen.findByText(/보유 수량이 부족합니다/)).toBeInTheDocument();
+      expect(screen.getByText(/\(등록 완료\)/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '남은 계좌 다시 시도' }));
+
+      await waitFor(() => expect(requestCalls('POST', '/balance/toss')).toHaveLength(3));
+      const third = requestCalls('POST', '/balance/toss')[2].body as { accountId?: number; transactionList: unknown[] };
+      expect(third.accountId).toBe(9);
+      expect(third.transactionList).toHaveLength(1);
+      // 새 계좌는 한 번만 만든다
+      expect(requestCalls('POST', '/accounts')).toHaveLength(1);
+      expect(await screen.findByRole('link', { name: '통합잔고로' })).toBeInTheDocument();
+    });
   });
 });

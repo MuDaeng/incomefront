@@ -13,8 +13,32 @@ export const TOSS_KIND_LABEL: Record<TossKind, string> = {
   other: '기타',
 };
 
+/** trgetter 계좌별 응답의 계좌 하나 (accountSeq는 토스 계좌 번호, 이 서비스의 계좌 id와 다름) */
+export interface TossAccountBundle {
+  accountSeq: number;
+  /** 그 계좌의 거래 건수 */
+  count: number;
+}
+
+/** 등록 단위: 한 번의 POST /balance/toss로 보낼 거래 목록 */
+export interface TossImportGroup {
+  /** trgetter 계좌별 응답의 토스 계좌 번호, 거래 배열 형식이면 null */
+  accountSeq: number | null;
+  transactions: TossTransaction[];
+}
+
 export type ParseResult =
   | { ok: true; transactions: TossTransaction[] }
+  | { ok: false; error: string };
+
+export type ImportParseResult =
+  | {
+      ok: true;
+      /** 거래가 있는 계좌만, 계좌 목록 순서 (거래 배열 형식이면 accountSeq null 하나) */
+      groups: TossImportGroup[];
+      /** 계좌별 응답에서 거래가 없는 토스 계좌 */
+      emptyAccountSeqs: number[];
+    }
   | { ok: false; error: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -30,33 +54,46 @@ const extractList = (data: unknown): unknown[] | null => {
   return null;
 };
 
+/**
+ * trgetter `GET /tr/toss`의 계좌별 응답 `[{ accountSeq, transactionList }, …]`이면 계좌 목록, 아니면 null.
+ * 빈 배열은 거래 배열로 본다
+ */
+const extractAccountLists = (data: unknown): { accountSeq: number; list: unknown[] }[] | null => {
+  if (!Array.isArray(data) || data.length === 0) return null;
+  const lists: { accountSeq: number; list: unknown[] }[] = [];
+  for (const item of data) {
+    if (!isRecord(item) || typeof item.accountSeq !== 'number' || !Array.isArray(item.transactionList)) {
+      return null;
+    }
+    lists.push({ accountSeq: item.accountSeq, list: item.transactionList });
+  }
+  return lists;
+};
+
+/** JSON이 trgetter 계좌별 응답이면 계좌마다 거래 건수, 아니면(형식 오류 포함) null */
+export const tossAccountBundles = (text: string): TossAccountBundle[] | null => {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  return (
+    extractAccountLists(data)?.map(({ accountSeq, list }) => ({ accountSeq, count: list.length })) ?? null
+  );
+};
+
 const stringOrNull = (value: unknown): string | null => {
   if (value === null || value === undefined || value === '') return null;
   return typeof value === 'number' ? String(value) : typeof value === 'string' ? value : null;
 };
 
-/**
- * 붙여넣거나 파일로 읽은 Toss 거래내역 JSON을 요청용 거래 목록으로 바꾼다.
- * 백엔드가 쓰는 13개 필드만 남겨 body를 줄인다 (amount·commission·tax 등은 버림)
- */
-export const parseTossTransactions = (text: string): ParseResult => {
-  if (!text.trim()) return { ok: false, error: 'JSON을 입력하거나 파일을 선택하세요.' };
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    return { ok: false, error: 'JSON 형식이 올바르지 않습니다.' };
-  }
-  const list = extractList(data);
-  if (!list) {
-    return { ok: false, error: '거래 목록(transactionList 배열)을 찾을 수 없습니다.' };
-  }
-  if (list.length === 0) return { ok: false, error: '거래 목록이 비어 있습니다.' };
-
+/** 거래 객체 배열을 검증하고 백엔드가 읽는 13개 필드만 남긴다. 오류 메시지 앞에 prefix를 붙인다 */
+const toTransactions = (list: unknown[], prefix = ''): ParseResult => {
   const transactions: TossTransaction[] = [];
   for (let i = 0; i < list.length; i++) {
     const item = list[i];
-    const at = `${i + 1}번째 거래`;
+    const at = `${prefix}${i + 1}번째 거래`;
     if (!isRecord(item)) return { ok: false, error: `${at}가 객체가 아닙니다.` };
     if (typeof item.transactionType !== 'string' || !item.transactionType) {
       return { ok: false, error: `${at}에 transactionType이 없습니다.` };
@@ -81,6 +118,55 @@ export const parseTossTransactions = (text: string): ParseResult => {
     });
   }
   return { ok: true, transactions };
+};
+
+/**
+ * 붙여넣거나 파일로 읽은 Toss 거래내역 JSON을 등록 단위(그룹)로 나눈다.
+ * trgetter 계좌별 응답이면 거래가 있는 토스 계좌마다 그룹 하나, 그 밖의 형식(거래 배열, { transactionList } 등)은 그룹 하나.
+ * 백엔드가 쓰는 13개 필드만 남겨 body를 줄인다 (amount·commission·tax 등은 버림)
+ */
+export const parseTossImport = (text: string): ImportParseResult => {
+  if (!text.trim()) return { ok: false, error: 'JSON을 입력하거나 파일을 선택하세요.' };
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, error: 'JSON 형식이 올바르지 않습니다.' };
+  }
+  const accountLists = extractAccountLists(data);
+  if (accountLists) {
+    const groups: TossImportGroup[] = [];
+    const emptyAccountSeqs: number[] = [];
+    for (const { accountSeq, list } of accountLists) {
+      if (list.length === 0) {
+        emptyAccountSeqs.push(accountSeq);
+        continue;
+      }
+      const parsed = toTransactions(list, `토스 계좌 #${accountSeq}의 `);
+      if (!parsed.ok) return parsed;
+      groups.push({ accountSeq, transactions: parsed.transactions });
+    }
+    if (groups.length === 0) return { ok: false, error: '모든 토스 계좌의 거래 목록이 비어 있습니다.' };
+    return { ok: true, groups, emptyAccountSeqs };
+  }
+  const list = extractList(data);
+  if (!list) {
+    return { ok: false, error: '거래 목록(transactionList 배열)을 찾을 수 없습니다.' };
+  }
+  if (list.length === 0) return { ok: false, error: '거래 목록이 비어 있습니다.' };
+  const parsed = toTransactions(list);
+  if (!parsed.ok) return parsed;
+  return { ok: true, groups: [{ accountSeq: null, transactions: parsed.transactions }], emptyAccountSeqs: [] };
+};
+
+/** 거래 목록 하나만 꺼낸다. 계좌별 응답에 거래가 있는 계좌가 여럿이면 오류 */
+export const parseTossTransactions = (text: string): ParseResult => {
+  const parsed = parseTossImport(text);
+  if (!parsed.ok) return parsed;
+  if (parsed.groups.length > 1) {
+    return { ok: false, error: '거래가 있는 토스 계좌가 여러 개입니다. 등록할 계좌를 고르세요.' };
+  }
+  return { ok: true, transactions: parsed.groups[0].transactions };
 };
 
 /** Toss settlementDate(결제일)는 체결일보다 이만큼 거래일 늦다 */
