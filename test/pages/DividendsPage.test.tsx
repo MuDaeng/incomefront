@@ -1,4 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import dayjs from 'dayjs';
 import { DividendsPage } from '../../src/pages/DividendsPage';
 import {
   accountList,
@@ -24,6 +25,22 @@ const setup = (history = dividendHistory()) => {
 beforeEach(() => localStorage.clear());
 
 describe('DividendsPage', () => {
+  it('이번분기에서 이전 기간을 누르면 이전 분기 전체를 조회한다', async () => {
+    setup();
+    expect(await screen.findByText('총 배당금 (세전)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '이번분기' }));
+    fireEvent.click(screen.getByRole('button', { name: '이전 기간' }));
+    const monthStart = dayjs().startOf('month');
+    const prevQuarter = monthStart.month(monthStart.month() - (monthStart.month() % 3)).subtract(3, 'month');
+    await waitFor(() =>
+      expect(requestCalls('GET', '/balance/dividends').at(-1)?.query).toMatchObject({
+        from: prevQuarter.format('YYYY-MM-DD'),
+        to: prevQuarter.add(2, 'month').endOf('month').format('YYYY-MM-DD'),
+      }),
+    );
+    expect(screen.getByRole('button', { name: '다음 기간' })).toBeEnabled();
+  });
+
   it('세후를 누르면 금액이 세후로 바뀌고 세금 열이 생긴다', async () => {
     setup();
     expect(await screen.findByText('총 배당금 (세전)')).toBeInTheDocument();

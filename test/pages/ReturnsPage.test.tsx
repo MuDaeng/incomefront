@@ -87,6 +87,33 @@ describe('ReturnsPage', () => {
     );
   });
 
+  it('하루에서 이전 기간을 누르면 하루씩 앞으로 가고, 다음 기간은 오늘에서 멈춘다', async () => {
+    setup();
+    expect(await screen.findByText(/^총수익 세전/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '하루' }));
+    const lastQuery = () => requestCalls('GET', '/balance/returns').at(-1)?.query;
+    const day = (n: number) => dayjs().subtract(n, 'day').format('YYYY-MM-DD');
+
+    expect(screen.getByRole('button', { name: '다음 기간' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: '이전 기간' }));
+    fireEvent.click(screen.getByRole('button', { name: '이전 기간' }));
+    await waitFor(() => expect(lastQuery()).toMatchObject({ from: day(2), to: day(2) }));
+
+    fireEvent.click(screen.getByRole('button', { name: '다음 기간' }));
+    await waitFor(() => expect(lastQuery()).toMatchObject({ from: day(1), to: day(1) }));
+    fireEvent.click(screen.getByRole('button', { name: '다음 기간' }));
+    await waitFor(() => expect(lastQuery()).toMatchObject({ from: day(0), to: day(0) }));
+    expect(screen.getByRole('button', { name: '다음 기간' })).toBeDisabled();
+  });
+
+  it('전체 프리셋에서는 이전/다음 기간 버튼이 없다', async () => {
+    setup(periodReturn({ from: null }));
+    expect(await screen.findByRole('button', { name: '이전 기간' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '전체' }));
+    expect(screen.queryByRole('button', { name: '이전 기간' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '다음 기간' })).toBeNull();
+  });
+
   it('전체 프리셋은 시작일 없이 오늘까지 조회하고, 월별 추이는 최근 120개월을 조회한다', async () => {
     setup(periodReturn({ from: null }));
     expect(await screen.findByText(/^총수익 세전 \(처음부터 ~ /)).toBeInTheDocument();
