@@ -63,18 +63,18 @@ export const dividendSumView = (i: DividendSumItem | DividendSumSummary, mode: T
     ? { usdAmount: i.afterTaxUsdAmount, krwAmount: i.afterTaxKrwAmount }
     : { usdAmount: i.usdAmount, krwAmount: i.krwAmount };
 
-/** 기간 수익률 종합(종목별·전체) 중 선택한 기준의 배당·총액·수익금·수익률 */
+/** 기간 수익률 종합(종목별·전체) 중 선택한 기준의 배당·실제 원금·수익금·수익률 */
 export const totalReturnView = (t: TotalReturnItem | TotalReturnSummary, mode: TaxMode) =>
   mode === 'after'
     ? {
         dividendAmount: t.afterTaxDividendAmount,
-        totalAmount: t.afterTaxTotalAmount,
+        principalAmount: t.afterTaxPrincipalAmount,
         profit: t.afterTaxProfit,
         returnRate: t.afterTaxReturnRate,
       }
     : {
         dividendAmount: t.dividendAmount,
-        totalAmount: t.totalAmount,
+        principalAmount: t.principalAmount,
         profit: t.profit,
         returnRate: t.returnRate,
       };

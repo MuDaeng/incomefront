@@ -63,7 +63,7 @@ type TotalSortKey =
   | 'baseAmount'
   | 'evaluationAmount'
   | 'dividendAmount'
-  | 'totalAmount'
+  | 'principalAmount'
   | 'profit'
   | 'returnRate';
 type EvaluationSortKey =
@@ -110,7 +110,7 @@ export function ReturnsPage() {
     <>
       <PageHeader
         title="기간 수익률"
-        subtitle={`종료일 보유분 평가손익 + 기간 중 받은 배당금(${TAX_MODE_LABEL[taxMode]}) = 기간 시작 시점 기준금액 대비 총수익`}
+        subtitle={`종료일 보유분 평가손익 + 기간 중 받은 배당금(${TAX_MODE_LABEL[taxMode]}) = 총수익. 배당은 전액 재투자했다고 보고 수익률은 실제 원금(기준금액 − 배당금) 대비`}
         action={
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <TaxModeToggle value={taxMode} onChange={setTaxMode} />
@@ -186,7 +186,7 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
               <>
                 <KeyValue label="원금" value={formatKrw(t.purchaseAmount)} />
                 <KeyValue label="기준금액" value={formatKrw(t.baseAmount)} />
-                <KeyValue label={`평가금액 + 배당금(${taxLabel})`} value={formatKrw(tv.totalAmount)} />
+                <KeyValue label={`실제 원금(${taxLabel})`} value={formatKrw(tv.principalAmount)} />
               </>
             }
           />
@@ -321,7 +321,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
       baseAmount: (i) => num(i.baseAmount),
       evaluationAmount: (i) => num(i.evaluationAmount),
       dividendAmount: (i) => num(totalReturnView(i, taxMode).dividendAmount),
-      totalAmount: (i) => num(totalReturnView(i, taxMode).totalAmount),
+      principalAmount: (i) => num(totalReturnView(i, taxMode).principalAmount),
       profit: (i) => num(totalReturnView(i, taxMode).profit),
       returnRate: (i) => num(totalReturnView(i, taxMode).returnRate),
     };
@@ -340,7 +340,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
             {header('baseAmount', '기준금액')}
             {header('evaluationAmount', '평가금액')}
             {header('dividendAmount', `배당금(${TAX_MODE_LABEL[taxMode]})`)}
-            {header('totalAmount', '평가 + 배당')}
+            {header('principalAmount', '실제 원금')}
             {header('profit', '수익금')}
             {header('returnRate', '수익률')}
           </TableRow>
@@ -355,7 +355,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
                 <TableCell align="right">{formatKrw(i.baseAmount)}</TableCell>
                 <TableCell align="right">{formatKrw(i.evaluationAmount)}</TableCell>
                 <TableCell align="right">{formatKrw(v.dividendAmount)}</TableCell>
-                <TableCell align="right">{formatKrw(v.totalAmount)}</TableCell>
+                <TableCell align="right">{formatKrw(v.principalAmount)}</TableCell>
                 <TableCell align="right">
                   <ProfitText value={v.profit}>{formatSignedKrw(v.profit)}</ProfitText>
                 </TableCell>
@@ -371,7 +371,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
               formatKrw(t.baseAmount),
               formatKrw(t.evaluationAmount),
               formatKrw(tv.dividendAmount),
-              formatKrw(tv.totalAmount),
+              formatKrw(tv.principalAmount),
               <ProfitText value={tv.profit}>{formatSignedKrw(tv.profit)}</ProfitText>,
               <ProfitText value={tv.returnRate} />,
             ]}

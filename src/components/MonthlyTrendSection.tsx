@@ -25,15 +25,15 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useMonthlyBalance } from '../api/queries';
 import type { MonthlyBalanceMonth } from '../api/types';
 import { CHART_COLORS } from '../lib/chart';
-import { formatDate, formatKrw, formatKrwCompact, formatQuantity, formatRate, toNumber } from '../lib/format';
-import { MAX_MONTHS, monthsForDateRange, totalReturnRate, trimLeadingEmptyMonths } from '../lib/months';
+import { formatDate, formatKrw, formatKrwCompact, formatQuantity, formatSignedKrw, toNumber } from '../lib/format';
+import { MAX_MONTHS, monthsForDateRange, trimLeadingEmptyMonths } from '../lib/months';
 import { securityDetailPath } from '../lib/account';
 import { EmptyState, ErrorAlert, Loading, ProfitText } from './common';
 import { CurrencyChip } from './SecuritySearch';
 
 const PURCHASE_COLOR = '#9A9A9A';
 const EVALUATION_COLOR = CHART_COLORS[2];
-const TOTAL_COLOR = CHART_COLORS[0];
+const PRINCIPAL_COLOR = CHART_COLORS[0];
 
 const shortMonth = (month: string) => dayjs(`${month}-01`).format('YY.MM');
 const dotMonth = (month: string) => dayjs(`${month}-01`).format('YYYY.MM');
@@ -71,7 +71,7 @@ export function MonthlyTrendSection({
         `${dotMonth(trimmed ? months[0].month : range.from)} ~ ${dotMonth(range.to)}`,
         range.cappedToCurrentMonth && '(이번 달까지)',
         range.cappedToMaxMonths && !trimmed && `(최근 ${MAX_MONTHS}개월)`,
-        '· 매월 말 기준, 누적배당금(세전) 포함',
+        '· 매월 말 기준, 배당(세전)은 전액 재투자했다고 보고 실제 원금 = 원금 − 누적배당금',
       ]
         .filter(Boolean)
         .join(' ')
@@ -103,7 +103,7 @@ export function MonthlyTrendSection({
 }
 
 function TrendChart({ months }: { months: MonthlyBalanceMonth[] }) {
-  const series = (key: 'purchaseAmount' | 'evaluationAmount' | 'totalAmount') =>
+  const series = (key: 'purchaseAmount' | 'evaluationAmount' | 'principalAmount') =>
     months.map((m) => toNumber(m.total[key]));
   const showMark = months.length <= 24;
   const krw = (v: number | null) => (v === null ? '-' : formatKrw(v));
@@ -117,12 +117,12 @@ function TrendChart({ months }: { months: MonthlyBalanceMonth[] }) {
       yAxis={[{ width: 64, valueFormatter: (v: number) => formatKrwCompact(v) }]}
       // 선 아래를 채우지 않는다 (채우면 다른 선이 가려짐)
       series={[
-        { id: 'total', label: '평가금액 + 누적배당금', data: series('totalAmount'), color: TOTAL_COLOR, showMark, valueFormatter: krw },
         { id: 'evaluation', label: '평가금액', data: series('evaluationAmount'), color: EVALUATION_COLOR, showMark, valueFormatter: krw },
+        { id: 'principal', label: '실제 원금', data: series('principalAmount'), color: PRINCIPAL_COLOR, showMark: false, valueFormatter: krw },
         { id: 'purchase', label: '원금', data: series('purchaseAmount'), color: PURCHASE_COLOR, showMark: false, valueFormatter: krw },
       ]}
       sx={{
-        '& path[data-series="total"]': { strokeWidth: 2.5 },
+        '& path[data-series="evaluation"]': { strokeWidth: 2.5 },
         '& path[data-series="purchase"]': { strokeDasharray: '4 4', strokeWidth: 1.5 },
       }}
     />
@@ -148,16 +148,16 @@ function MonthTable({
             <TableCell padding="checkbox" />
             <TableCell>년월</TableCell>
             <TableCell align="right">원금</TableCell>
+            <TableCell align="right">실제 원금</TableCell>
             <TableCell align="right">평가금액</TableCell>
             <TableCell align="right">누적배당금</TableCell>
-            <TableCell align="right">평가 + 배당</TableCell>
+            <TableCell align="right">수익금</TableCell>
             <TableCell align="right">수익률</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {rows.map((m) => {
             const isOpen = open === m.month;
-            const rate = totalReturnRate(m.total.totalAmount, m.total.purchaseAmount);
             return (
               <Fragment key={m.month}>
                 <TableRow
@@ -176,17 +176,18 @@ function MonthTable({
                     </Tooltip>
                   </TableCell>
                   <TableCell align="right">{formatKrw(m.total.purchaseAmount)}</TableCell>
+                  <TableCell align="right">{formatKrw(m.total.principalAmount)}</TableCell>
                   <TableCell align="right">{formatKrw(m.total.evaluationAmount)}</TableCell>
                   <TableCell align="right">{formatKrw(m.total.dividendAmount)}</TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 600 }}>
-                    {formatKrw(m.total.totalAmount)}
+                  <TableCell align="right">
+                    <ProfitText value={m.total.profit}>{formatSignedKrw(m.total.profit)}</ProfitText>
                   </TableCell>
                   <TableCell align="right">
-                    {rate === null ? '-' : <ProfitText value={rate}>{formatRate(rate)}</ProfitText>}
+                    <ProfitText value={m.total.returnRate} />
                   </TableCell>
                 </TableRow>
                 <TableRow>
-                  <TableCell colSpan={7} sx={{ py: 0, ...(isOpen ? {} : { borderBottom: 'none' }) }}>
+                  <TableCell colSpan={8} sx={{ py: 0, ...(isOpen ? {} : { borderBottom: 'none' }) }}>
                     <Collapse in={isOpen} timeout="auto" unmountOnExit>
                       <Box sx={{ py: 1.5 }}>
                         <ItemTable month={m} accountId={accountId} />
@@ -226,7 +227,8 @@ function ItemTable({
           <TableCell align="right">원금</TableCell>
           <TableCell align="right">평가금액</TableCell>
           <TableCell align="right">누적배당금</TableCell>
-          <TableCell align="right">평가 + 배당</TableCell>
+          <TableCell align="right">수익금</TableCell>
+          <TableCell align="right">수익률</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -250,7 +252,12 @@ function ItemTable({
             <TableCell align="right">{formatKrw(i.purchaseAmount)}</TableCell>
             <TableCell align="right">{formatKrw(i.evaluationAmount)}</TableCell>
             <TableCell align="right">{formatKrw(i.dividendAmount)}</TableCell>
-            <TableCell align="right">{formatKrw(i.totalAmount)}</TableCell>
+            <TableCell align="right">
+              <ProfitText value={i.profit}>{formatSignedKrw(i.profit)}</ProfitText>
+            </TableCell>
+            <TableCell align="right">
+              <ProfitText value={i.returnRate} />
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>

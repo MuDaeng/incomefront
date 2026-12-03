@@ -455,9 +455,7 @@ function DividendHistoryCard({
       ) ?? null,
     [monthlyData, security.id],
   );
-  const monthlyGain = monthlyItem
-    ? toNumber(monthlyItem.totalAmount) - toNumber(monthlyItem.purchaseAmount)
-    : 0;
+  const monthlyGain = monthlyItem ? toNumber(monthlyItem.profit) : 0;
   const recovery = useMemo(
     () => (metrics && monthlyItem ? (dividendRecoveryItems([monthlyItem], [metrics])[0] ?? null) : null),
     [monthlyItem, metrics],
@@ -516,8 +514,8 @@ function DividendHistoryCard({
                 <Tooltip title={RECOVERY_NOTE}>
                   <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'action.hover' }}>
                     <Typography variant="caption" color="text.secondary">
-                      배당으로 원금 회복 (평가금액 + 누적 배당금 {formatKrw(recovery.totalAmount)} / 원금{' '}
-                      {formatKrw(recovery.purchaseAmount)})
+                      배당으로 원금 회복 (평가금액 {formatKrw(recovery.evaluationAmount)} / 실제 원금{' '}
+                      {formatKrw(recovery.principalAmount)})
                     </Typography>
                     <Typography variant="body1" sx={{ fontWeight: 700 }}>
                       손실 <ProfitText value={-recovery.loss}>{formatKrw(-recovery.loss)}</ProfitText>
@@ -535,8 +533,8 @@ function DividendHistoryCard({
               <Grid size={12}>
                 <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'action.hover' }}>
                   <Typography variant="caption" color="text.secondary">
-                    배당으로 원금 회복 (평가금액 + 누적 배당금 {formatKrw(monthlyItem.totalAmount)} / 원금{' '}
-                    {formatKrw(monthlyItem.purchaseAmount)})
+                    배당으로 원금 회복 (평가금액 {formatKrw(monthlyItem.evaluationAmount)} / 실제 원금{' '}
+                    {formatKrw(monthlyItem.principalAmount)})
                   </Typography>
                   <Typography variant="body1" sx={{ fontWeight: 700 }}>
                     배당 포함 손실이 없어요 (

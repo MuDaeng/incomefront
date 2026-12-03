@@ -462,8 +462,12 @@ export interface MonthlyBalanceTotal {
   evaluationAmount: string;
   /** 누적배당금: 처음부터 기준일까지 지급된 배당금 합계 (from 이전 포함) */
   dividendAmount: string;
-  /** 평가금액 + 누적배당금 */
-  totalAmount: string;
+  /** 실제 원금 = 원금 − 누적배당금 (배당은 전액 재투자해 원금에 들어 있다고 봄) */
+  principalAmount: string;
+  /** 실제 수익금 = (평가금액 − 원금) + 누적배당금 */
+  profit: string;
+  /** 실제 수익률(%) = 실제 수익금 / 실제 원금. 실제 원금이 0 이하면 null */
+  returnRate: string | null;
 }
 
 export interface MonthlyBalanceItem extends MonthlyBalanceTotal {
@@ -672,10 +676,12 @@ export interface DividendSumSummary {
 /** 세후 필드: 평가금액은 같고 배당만 세후 */
 export interface AfterTaxReturnFields {
   afterTaxDividendAmount: string;
-  /** 평가금액 + 세후 배당금 */
-  afterTaxTotalAmount: string;
+  /** 세후 실제 원금 = 기준금액 − 세후 배당금 */
+  afterTaxPrincipalAmount: string;
+  /** (평가금액 − 기준금액) + 세후 배당금 */
   afterTaxProfit: string;
-  afterTaxReturnRate: string;
+  /** 세후 실제 원금 대비 수익률(%). 0 이하면 null */
+  afterTaxReturnRate: string | null;
 }
 
 export interface TotalReturnItem extends AfterTaxReturnFields {
@@ -686,11 +692,12 @@ export interface TotalReturnItem extends AfterTaxReturnFields {
   baseAmount: string;
   evaluationAmount: string;
   dividendAmount: string;
-  totalAmount: string;
-  /** 평가금액 + 배당금 − 기준금액 */
+  /** 실제 원금 = 기준금액 − 배당금 (배당은 전액 재투자해 기준금액에 들어 있다고 봄) */
+  principalAmount: string;
+  /** 실제 수익금 = (평가금액 − 기준금액) + 배당금 */
   profit: string;
-  /** 기준금액 대비 수익률(%) */
-  returnRate: string;
+  /** 실제 원금 대비 수익률(%). 실제 원금이 0 이하면 null */
+  returnRate: string | null;
 }
 
 export interface TotalReturnSummary extends AfterTaxReturnFields {
@@ -698,9 +705,9 @@ export interface TotalReturnSummary extends AfterTaxReturnFields {
   baseAmount: string;
   evaluationAmount: string;
   dividendAmount: string;
-  totalAmount: string;
+  principalAmount: string;
   profit: string;
-  returnRate: string;
+  returnRate: string | null;
 }
 
 export interface PeriodReturnResponse {

@@ -1,5 +1,4 @@
 import dayjs from 'dayjs';
-import { toNumber } from './format';
 
 /** GET /balance/monthly 한 번에 조회할 수 있는 최대 개월 수 (백엔드 MAX_MONTHS) */
 export const MAX_MONTHS = 120;
@@ -44,17 +43,6 @@ export function monthsForDateRange(
   if (cappedToMaxMonths) fromMonth = earliest;
 
   return { from: fromMonth, to: toMonth, cappedToCurrentMonth, cappedToMaxMonths };
-}
-
-/** 원금 대비 총수익률(%) = (평가금액+누적배당금 − 원금) ÷ 원금 × 100. 원금이 0이면 null */
-export function totalReturnRate(
-  totalAmount: string | number,
-  purchaseAmount: string | number,
-): number | null {
-  const purchase = toNumber(purchaseAmount);
-  const total = toNumber(totalAmount);
-  if (!purchase || Number.isNaN(purchase) || Number.isNaN(total)) return null;
-  return ((total - purchase) / purchase) * 100;
 }
 
 /** 앞쪽의 빈 달(보유·배당 종목이 없는 달, 첫 매수 전)을 잘라낸다. 중간·뒤쪽 빈 달은 그대로 둔다 */

@@ -128,7 +128,7 @@ export const dividendMetrics = (): DividendMetricsResponse => ({
 
 export const monthlyBalance = (): MonthlyBalanceResponse => ({ from: '2026-01', to: '2026-11', months: [] });
 
-/** 원금 100,000 · 기준금액 105,000 · 평가 110,000 → 평가손익 +5,000(+4.76%), 총수익 세전 +16,000원(+15.23%) / 세후 +14,500원(+13.80%) */
+/** 원금 100,000 · 기준금액 105,000 · 평가 110,000 → 평가손익 +5,000(+4.76%), 총수익 세전 +16,000원, 실제 원금 94,000원 대비 +17.02% / 세후 +14,500원, 실제 원금 95,500원 대비 +15.18% */
 export const periodReturn = (overrides: Partial<PeriodReturnResponse> = {}): PeriodReturnResponse => ({
   from: '2026-01-01',
   to: '2026-11-22',
@@ -188,13 +188,13 @@ export const periodReturn = (overrides: Partial<PeriodReturnResponse> = {}): Per
         baseAmount: '105000',
         evaluationAmount: '110000',
         dividendAmount: '11000',
-        totalAmount: '121000',
+        principalAmount: '94000',
         profit: '16000',
-        returnRate: '15.23',
+        returnRate: '17.02',
         afterTaxDividendAmount: '9500',
-        afterTaxTotalAmount: '119500',
+        afterTaxPrincipalAmount: '95500',
         afterTaxProfit: '14500',
-        afterTaxReturnRate: '13.80',
+        afterTaxReturnRate: '15.18',
       },
     ],
     total: {
@@ -202,13 +202,13 @@ export const periodReturn = (overrides: Partial<PeriodReturnResponse> = {}): Per
       baseAmount: '105000',
       evaluationAmount: '110000',
       dividendAmount: '11000',
-      totalAmount: '121000',
+      principalAmount: '94000',
       profit: '16000',
-      returnRate: '15.23',
+      returnRate: '17.02',
       afterTaxDividendAmount: '9500',
-      afterTaxTotalAmount: '119500',
+      afterTaxPrincipalAmount: '95500',
       afterTaxProfit: '14500',
-      afterTaxReturnRate: '13.80',
+      afterTaxReturnRate: '15.18',
     },
   },
   ...overrides,
@@ -288,22 +288,36 @@ export const purchases = (overrides: Partial<PurchaseHistoryResponse> = {}): Pur
   ...overrides,
 });
 
-/** GET /balance/monthly 이번 달 한 달치 (원금·평가금액·누적배당금은 항목 합) */
+/** 실제 원금·수익금·수익률을 서버처럼 계산 (실제 원금 = 원금 − 누적배당금) */
+const realReturnOf = (purchase: number, evaluation: number, dividend: number) => {
+  const principal = purchase - dividend;
+  const profit = evaluation - principal;
+  return {
+    principalAmount: String(principal),
+    profit: String(profit),
+    returnRate: principal > 0 ? (Math.trunc((profit / principal) * 10000) / 100).toFixed(2) : null,
+  };
+};
+
+/**
+ * GET /balance/monthly 이번 달 한 달치 (원금·평가금액·누적배당금은 항목 합).
+ * 실제 원금·수익금·수익률은 주지 않으면 원금·평가금액·누적배당금으로 계산한다
+ */
 export const currentMonthBalance = (
   items: Array<Partial<MonthlyBalanceItem> & Pick<MonthlyBalanceItem, 'securityId' | 'name'>>,
   month = '2026-11',
 ): MonthlyBalanceResponse => {
-  const full: MonthlyBalanceItem[] = items.map((i) => ({
-    currency: 'KRW',
-    quantity: '1',
-    purchaseAmount: '0',
-    evaluationAmount: '0',
-    dividendAmount: '0',
-    totalAmount: '0',
-    ...i,
-  }));
-  const sum = (key: 'purchaseAmount' | 'evaluationAmount' | 'dividendAmount' | 'totalAmount') =>
-    String(full.reduce((acc, i) => acc + Number(i[key]), 0));
+  const full: MonthlyBalanceItem[] = items.map((i) => {
+    const base = { purchaseAmount: '0', evaluationAmount: '0', dividendAmount: '0', ...i };
+    return {
+      currency: 'KRW',
+      quantity: '1',
+      ...realReturnOf(Number(base.purchaseAmount), Number(base.evaluationAmount), Number(base.dividendAmount)),
+      ...base,
+    };
+  });
+  const sum = (key: 'purchaseAmount' | 'evaluationAmount' | 'dividendAmount') =>
+    full.reduce((acc, i) => acc + Number(i[key]), 0);
   return {
     from: month,
     to: month,
@@ -312,10 +326,10 @@ export const currentMonthBalance = (
         month,
         date: `${month}-22`,
         total: {
-          purchaseAmount: sum('purchaseAmount'),
-          evaluationAmount: sum('evaluationAmount'),
-          dividendAmount: sum('dividendAmount'),
-          totalAmount: sum('totalAmount'),
+          purchaseAmount: String(sum('purchaseAmount')),
+          evaluationAmount: String(sum('evaluationAmount')),
+          dividendAmount: String(sum('dividendAmount')),
+          ...realReturnOf(sum('purchaseAmount'), sum('evaluationAmount'), sum('dividendAmount')),
         },
         items: full,
       },

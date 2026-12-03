@@ -13,7 +13,9 @@ const monthly = (o: Partial<MonthlyBalanceItem> & Pick<MonthlyBalanceItem, 'secu
   purchaseAmount: '100000',
   evaluationAmount: '80000',
   dividendAmount: '5000',
-  totalAmount: '85000',
+  principalAmount: '95000',
+  profit: '-15000',
+  returnRate: '-15.78',
   ...o,
 });
 
@@ -57,8 +59,8 @@ describe('dividendRecoveryItems', () => {
     const items = dividendRecoveryItems(
       [
         monthly({ securityId: 'A' }), // 손실 15,000 / 연 6,000 → 30개월
-        monthly({ securityId: 'B', totalAmount: '99000' }), // 손실 1,000 / 연 6,000 → 2개월
-        monthly({ securityId: 'C', totalAmount: '120000' }), // 이익 → 제외
+        monthly({ securityId: 'B', profit: '-1000' }), // 손실 1,000 / 연 6,000 → 2개월
+        monthly({ securityId: 'C', profit: '20000' }), // 이익 → 제외
         monthly({ securityId: 'D', quantity: '0' }), // 매도 후 배당만 → 제외
         monthly({ securityId: 'E' }), // 배당 없음 → null
         monthly({ securityId: 'F' }), // 지표 없음 → 제외
@@ -70,7 +72,7 @@ describe('dividendRecoveryItems', () => {
       ['A', 30],
       ['E', null],
     ]);
-    expect(items[1]).toMatchObject({ symbol: 'SYM-A', loss: 15000, purchaseAmount: 100000, totalAmount: 85000 });
+    expect(items[1]).toMatchObject({ symbol: 'SYM-A', loss: 15000, principalAmount: 95000, evaluationAmount: 80000 });
   });
 });
 

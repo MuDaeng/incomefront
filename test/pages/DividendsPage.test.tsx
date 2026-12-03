@@ -172,7 +172,7 @@ describe('DividendsPage', () => {
     expect(screen.getByRole('tab', { name: '배당금 순위' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('평가금액 + 누적 배당금이 원금보다 적은 종목은 배당으로 원금 회복 예상 기간을 보여준다', async () => {
+  it('평가금액이 실제 원금(원금 − 누적 배당금)보다 적은 종목은 배당으로 원금 회복 예상 기간을 보여준다', async () => {
     const metrics = dividendMetrics();
     const metricsItem = (securityId: string, symbol: string, name: string, krwAnnualDividend: string) => ({
       securityId,
@@ -205,8 +205,8 @@ describe('DividendsPage', () => {
       'GET /balance/dividend-metrics': metrics,
       'GET /balance/monthly': currentMonthBalance([
         // 손실 15,000 / 연 6,000 → 30개월
-        { securityId: 'KR7000001111', name: '손실종목', purchaseAmount: '100000', totalAmount: '85000' },
-        { securityId: 'KR7000002222', name: '이익종목', purchaseAmount: '100000', totalAmount: '130000' },
+        { securityId: 'KR7000001111', name: '손실종목', purchaseAmount: '100000', evaluationAmount: '80000', dividendAmount: '5000' },
+        { securityId: 'KR7000002222', name: '이익종목', purchaseAmount: '100000', evaluationAmount: '130000' },
       ]),
     });
     renderPage(<DividendsPage />, { route: '/dividends?accountId=2&tab=metrics' });
@@ -252,7 +252,7 @@ describe('DividendsPage', () => {
       'GET /accounts': accountList(),
       'GET /balance/dividend-metrics': heldMetrics(),
       'GET /balance/monthly': currentMonthBalance([
-        { securityId: 'KR7000002222', name: '이익종목', purchaseAmount: '100000', totalAmount: '130000' },
+        { securityId: 'KR7000002222', name: '이익종목', purchaseAmount: '100000', evaluationAmount: '130000' },
       ]),
     });
     renderPage(<DividendsPage />, { route: '/dividends?tab=metrics' });

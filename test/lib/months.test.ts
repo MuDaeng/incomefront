@@ -1,4 +1,4 @@
-import { MAX_MONTHS, monthsForDateRange, totalReturnRate, trimLeadingEmptyMonths } from '../../src/lib/months';
+import { MAX_MONTHS, monthsForDateRange, trimLeadingEmptyMonths } from '../../src/lib/months';
 
 const TODAY = '2026-11-14';
 
@@ -64,14 +64,3 @@ describe('trimLeadingEmptyMonths', () => {
   });
 });
 
-describe('totalReturnRate', () => {
-  it('원금 대비 총수익률(%)', () => {
-    expect(totalReturnRate('1100000', '1000000')).toBeCloseTo(10);
-    expect(totalReturnRate('900000', '1000000')).toBeCloseTo(-10);
-  });
-
-  it('원금이 0이거나 숫자가 아니면 null', () => {
-    expect(totalReturnRate('5000', '0')).toBeNull();
-    expect(totalReturnRate('abc', '1000')).toBeNull();
-  });
-});

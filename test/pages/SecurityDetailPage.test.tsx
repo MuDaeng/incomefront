@@ -141,17 +141,16 @@ function heldMetrics() {
   return metrics;
 }
 
-/** 이번 달 삼성전자 원금 350,000원, 평가금액 + 누적배당금 = totalAmount (누적배당 5,000원) */
-function monthlyFor(totalAmount: string) {
+/** 이번 달 삼성전자 원금 350,000원(실제 원금 345,000원), 평가금액 + 누적배당금 = withDividend (누적배당 5,000원) */
+function monthlyFor(withDividend: string) {
   return currentMonthBalance([
     {
       securityId: 'KR7005930003',
       name: '삼성전자',
       quantity: '5',
       purchaseAmount: '350000',
-      evaluationAmount: String(Number(totalAmount) - 5000),
+      evaluationAmount: String(Number(withDividend) - 5000),
       dividendAmount: '5000',
-      totalAmount,
     },
   ]);
 }

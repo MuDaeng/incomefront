@@ -2,17 +2,20 @@ import dayjs from 'dayjs';
 import type { Currency, DividendMetricsItem, MonthlyBalanceItem } from '../api/types';
 import { toNumber } from './format';
 
-/** 배당으로 원금 회복 예상 (현재 보유 중이고 평가금액 + 누적배당금 < 원금인 종목) */
+/**
+ * 배당으로 원금 회복 예상 (현재 보유 중이고 평가금액 < 실제 원금인 종목).
+ * 배당은 전액 재투자했다고 보므로 실제 원금 = 원금 − 누적배당금 (GET /balance/monthly 서버 값)
+ */
 export interface DividendRecoveryItem {
   securityId: string;
   symbol: string;
   name: string;
   currency: Currency;
-  /** 원금 (현재 보유분, 원화) */
-  purchaseAmount: number;
-  /** 평가금액 + 누적배당금 (원화) */
-  totalAmount: number;
-  /** 원금 − (평가금액 + 누적배당금), 항상 > 0 */
+  /** 실제 원금 = 원금 − 누적배당금 (원화) */
+  principalAmount: number;
+  /** 평가금액 (원화) */
+  evaluationAmount: number;
+  /** 실제 원금 − 평가금액 (= −실제 수익금), 항상 > 0 */
   loss: number;
   /** 예상 연배당 (원화, 세전) */
   krwAnnualDividend: number;
@@ -28,7 +31,7 @@ export const recoveryMonths = (loss: number, annualDividend: number): number | n
 };
 
 /**
- * 이번 달 월별 잔고(원금·평가금액·누적배당금)와 배당 지표(예상 연배당)를 종목별로 합쳐,
+ * 이번 달 월별 잔고(실제 원금·평가금액·실제 수익금)와 배당 지표(예상 연배당)를 종목별로 합쳐,
  * 손실 중인 보유 종목의 원금 회복 예상을 만든다. 회복 기간이 짧은 순, 회복 불가(배당 없음)는 맨 뒤.
  */
 export function dividendRecoveryItems(
@@ -41,9 +44,7 @@ export function dividendRecoveryItems(
     if (!(toNumber(item.quantity) > 0)) continue;
     const metrics = metricsById.get(item.securityId);
     if (!metrics) continue;
-    const purchaseAmount = toNumber(item.purchaseAmount);
-    const totalAmount = toNumber(item.totalAmount);
-    const loss = purchaseAmount - totalAmount;
+    const loss = -toNumber(item.profit);
     if (!(loss > 0)) continue;
     const krwAnnualDividend = toNumber(metrics.krwAnnualDividend) || 0;
     result.push({
@@ -51,8 +52,8 @@ export function dividendRecoveryItems(
       symbol: metrics.symbol,
       name: metrics.name || item.name,
       currency: item.currency,
-      purchaseAmount,
-      totalAmount,
+      principalAmount: toNumber(item.principalAmount),
+      evaluationAmount: toNumber(item.evaluationAmount),
       loss,
       krwAnnualDividend,
       months: recoveryMonths(loss, krwAnnualDividend),

@@ -55,31 +55,31 @@ describe('dividendTax', () => {
     expect(dividendItemView(item, 'after')).toEqual({ amount: '8.500000', usdAmount: '8.500000', krwAmount: null });
   });
 
-  it('기간 수익률: 배당·총액·수익금·수익률만 세후로', () => {
+  it('기간 수익률: 배당·실제 원금·수익금·수익률만 세후로', () => {
     const t: TotalReturnSummary = {
       purchaseAmount: '100000',
       baseAmount: '100000',
       evaluationAmount: '110000',
       dividendAmount: '1000',
-      totalAmount: '111000',
+      principalAmount: '99000',
       profit: '11000',
-      returnRate: '11.00',
+      returnRate: '11.11',
       afterTaxDividendAmount: '846',
-      afterTaxTotalAmount: '110846',
+      afterTaxPrincipalAmount: '99154',
       afterTaxProfit: '10846',
-      afterTaxReturnRate: '10.84',
+      afterTaxReturnRate: '10.93',
     };
     expect(totalReturnView(t, 'pre')).toEqual({
       dividendAmount: '1000',
-      totalAmount: '111000',
+      principalAmount: '99000',
       profit: '11000',
-      returnRate: '11.00',
+      returnRate: '11.11',
     });
     expect(totalReturnView(t, 'after')).toEqual({
       dividendAmount: '846',
-      totalAmount: '110846',
+      principalAmount: '99154',
       profit: '10846',
-      returnRate: '10.84',
+      returnRate: '10.93',
     });
     const sum = { usdAmount: '2.000000', krwAmount: '2700', afterTaxUsdAmount: '1.700000', afterTaxKrwAmount: '2295' };
     expect(dividendSumView(sum, 'after')).toEqual({ usdAmount: '1.700000', krwAmount: '2295' });
