@@ -31,6 +31,7 @@ import {
 } from '../components/common';
 import { DateRange, DateRangeBar, PRESETS } from '../components/DateRangeBar';
 import { MonthlyTrendSection } from '../components/MonthlyTrendSection';
+import { SortableHeaderCell } from '../components/SortableHeaderCell';
 import { AccountSelect } from '../components/AccountSelect';
 import { useAccountParam } from '../lib/useAccountParam';
 import { useTaxMode } from '../lib/useTaxMode';
@@ -50,6 +51,38 @@ import {
   formatUsd,
   toNumber,
 } from '../lib/format';
+import { applySort, nextSort, type SortState, type SortValue } from '../lib/tableSort';
+
+type TotalItem = PeriodReturnResponse['total']['items'][number];
+type EvaluationItem = PeriodReturnResponse['evaluation']['items'][number];
+type DividendItem = PeriodReturnResponse['dividend']['items'][number];
+
+type TotalSortKey =
+  | 'name'
+  | 'purchaseAmount'
+  | 'baseAmount'
+  | 'evaluationAmount'
+  | 'dividendAmount'
+  | 'totalAmount'
+  | 'profit'
+  | 'returnRate';
+type EvaluationSortKey =
+  | 'name'
+  | 'quantity'
+  | 'purchaseAmount'
+  | 'baseAmount'
+  | 'evaluationAmount'
+  | 'profit'
+  | 'returnRate';
+type DividendSortKey = 'name' | 'usdAmount' | 'krwAmount';
+
+/** 정렬 상태와 열 제목 클릭 처리 (표마다 따로, 탭을 바꾸면 초기화) */
+const useSort = <K extends string>() => {
+  const [sort, setSort] = useState<SortState<K>>(null);
+  return { sort, onSort: (key: K) => setSort((current) => nextSort(current, key)) };
+};
+
+const num = (value: string | null | undefined): SortValue => (value ? toNumber(value) : null);
 
 const PRESET_LIST = [
   PRESETS.last1d,
@@ -280,23 +313,40 @@ function ContributionChart({ data, taxMode }: { data: PeriodReturnResponse; taxM
 function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: TaxMode }) {
   const t = data.total.total;
   const tv = totalReturnView(t, taxMode);
+  const { sort, onSort } = useSort<TotalSortKey>();
+  const items = useMemo(() => {
+    const values: Record<TotalSortKey, (i: TotalItem) => SortValue> = {
+      name: (i) => i.name,
+      purchaseAmount: (i) => num(i.purchaseAmount),
+      baseAmount: (i) => num(i.baseAmount),
+      evaluationAmount: (i) => num(i.evaluationAmount),
+      dividendAmount: (i) => num(totalReturnView(i, taxMode).dividendAmount),
+      totalAmount: (i) => num(totalReturnView(i, taxMode).totalAmount),
+      profit: (i) => num(totalReturnView(i, taxMode).profit),
+      returnRate: (i) => num(totalReturnView(i, taxMode).returnRate),
+    };
+    return applySort(data.total.items, sort, values);
+  }, [data.total.items, sort, taxMode]);
+  const header = (key: TotalSortKey, label: React.ReactNode, align: 'left' | 'right' = 'right') => (
+    <SortableHeaderCell label={label} sortKey={key} sort={sort} onSort={onSort} align={align} />
+  );
   return (
     <TableContainer>
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>종목</TableCell>
-            <TableCell align="right">원금</TableCell>
-            <TableCell align="right">기준금액</TableCell>
-            <TableCell align="right">평가금액</TableCell>
-            <TableCell align="right">배당금({TAX_MODE_LABEL[taxMode]})</TableCell>
-            <TableCell align="right">평가 + 배당</TableCell>
-            <TableCell align="right">수익금</TableCell>
-            <TableCell align="right">수익률</TableCell>
+            {header('name', '종목', 'left')}
+            {header('purchaseAmount', '원금')}
+            {header('baseAmount', '기준금액')}
+            {header('evaluationAmount', '평가금액')}
+            {header('dividendAmount', `배당금(${TAX_MODE_LABEL[taxMode]})`)}
+            {header('totalAmount', '평가 + 배당')}
+            {header('profit', '수익금')}
+            {header('returnRate', '수익률')}
           </TableRow>
         </TableHead>
         <TableBody>
-          {data.total.items.map((i) => {
+          {items.map((i) => {
             const v = totalReturnView(i, taxMode);
             return (
               <TableRow key={i.securityId} hover>
@@ -334,23 +384,40 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
 
 function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
   const t = data.evaluation.total;
+  const { sort, onSort } = useSort<EvaluationSortKey>();
+  const items = useMemo(() => {
+    const values: Record<EvaluationSortKey, (i: EvaluationItem) => SortValue> = {
+      name: (i) => i.name,
+      quantity: (i) => num(i.quantity),
+      purchaseAmount: (i) => num(i.krwPurchaseAmount),
+      baseAmount: (i) => num(i.krwBaseAmount),
+      evaluationAmount: (i) => num(i.krwEvaluationAmount),
+      profit: (i) => num(i.profit),
+      returnRate: (i) => num(i.returnRate),
+    };
+    return applySort(data.evaluation.items, sort, values);
+  }, [data.evaluation.items, sort]);
+  const header = (key: EvaluationSortKey, label: string, align: 'left' | 'right' = 'right') => (
+    <SortableHeaderCell label={label} sortKey={key} sort={sort} onSort={onSort} align={align} />
+  );
   return (
     <TableContainer>
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>종목</TableCell>
-            <TableCell align="right">보유 수량</TableCell>
+            {header('name', '종목', 'left')}
+            {header('quantity', '보유 수량')}
+            {/* 원화·달러 종가가 섞여 있어 정렬하지 않는다 */}
             <TableCell align="right">종료 종가</TableCell>
-            <TableCell align="right">원금</TableCell>
-            <TableCell align="right">기준금액</TableCell>
-            <TableCell align="right">평가금액</TableCell>
-            <TableCell align="right">평가손익</TableCell>
-            <TableCell align="right">수익률</TableCell>
+            {header('purchaseAmount', '원금')}
+            {header('baseAmount', '기준금액')}
+            {header('evaluationAmount', '평가금액')}
+            {header('profit', '평가손익')}
+            {header('returnRate', '수익률')}
           </TableRow>
         </TableHead>
         <TableBody>
-          {data.evaluation.items.map((i) => (
+          {items.map((i) => (
             <TableRow key={i.securityId} hover>
               <NameCell name={i.name} currency={i.currency} />
               <TableCell align="right">{formatQuantity(i.quantity)}</TableCell>
@@ -408,6 +475,15 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
 function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: TaxMode }) {
   const total = dividendSumView(data.dividend.total, taxMode);
   const taxLabel = TAX_MODE_LABEL[taxMode];
+  const { sort, onSort } = useSort<DividendSortKey>();
+  const items = useMemo(() => {
+    const values: Record<DividendSortKey, (i: DividendItem) => SortValue> = {
+      name: (i) => i.name,
+      usdAmount: (i) => num(dividendSumView(i, taxMode).usdAmount),
+      krwAmount: (i) => num(dividendSumView(i, taxMode).krwAmount),
+    };
+    return applySort(data.dividend.items, sort, values);
+  }, [data.dividend.items, sort, taxMode]);
   if (data.dividend.items.length === 0) {
     return <EmptyState title="이 기간에 받은 배당금이 없어요" />;
   }
@@ -416,13 +492,25 @@ function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode:
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>종목</TableCell>
-            <TableCell align="right">달러 배당금({taxLabel})</TableCell>
-            <TableCell align="right">원화 배당금({taxLabel})</TableCell>
+            <SortableHeaderCell label="종목" sortKey="name" sort={sort} onSort={onSort} />
+            <SortableHeaderCell
+              label={`달러 배당금(${taxLabel})`}
+              sortKey="usdAmount"
+              sort={sort}
+              onSort={onSort}
+              align="right"
+            />
+            <SortableHeaderCell
+              label={`원화 배당금(${taxLabel})`}
+              sortKey="krwAmount"
+              sort={sort}
+              onSort={onSort}
+              align="right"
+            />
           </TableRow>
         </TableHead>
         <TableBody>
-          {data.dividend.items.map((i) => {
+          {items.map((i) => {
             const v = dividendSumView(i, taxMode);
             return (
               <TableRow key={i.securityId} hover>

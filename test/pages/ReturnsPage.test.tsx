@@ -156,4 +156,65 @@ describe('ReturnsPage', () => {
     expect(requestCalls('GET', '/balance/returns').at(-1)?.query?.accountId).toBe(1);
     expect(requestCalls('GET', '/balance/monthly').at(-1)?.query?.accountId).toBe(1);
   });
+
+  describe('표 정렬', () => {
+    /** 종목 두 개: 수익금은 삼성전자가 크고, 세후 배당금은 순서가 뒤바뀐다 */
+    const twoItems = () => {
+      const base = periodReturn();
+      const samsung = base.total.items[0];
+      const hynix = {
+        ...samsung,
+        securityId: 'KR7000660001',
+        name: 'SK하이닉스',
+        profit: '3000',
+        returnRate: '2.00',
+        afterTaxProfit: '2500',
+        afterTaxReturnRate: '1.50',
+      };
+      const samsungDividend = base.dividend.items[0];
+      const hynixDividend = {
+        ...samsungDividend,
+        securityId: 'KR7000660001',
+        name: 'SK하이닉스',
+        krwAmount: '10000',
+        afterTaxKrwAmount: '9800',
+      };
+      return periodReturn({
+        total: { ...base.total, items: [hynix, samsung] },
+        dividend: { ...base.dividend, items: [hynixDividend, samsungDividend] },
+      });
+    };
+    const bodyRows = () =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        // 이름 칸의 통화 칩(국내·미국) 글자는 뺀다
+        .map((row) => within(row).getAllByRole('cell')[0].textContent?.replace(/^(국내|미국)/, ''));
+
+    it('열 제목을 누르면 내림차순, 다시 누르면 오름차순이고 합계는 맨 아래에 남는다', async () => {
+      setup(twoItems());
+      expect(await screen.findByRole('tab', { name: '종합' })).toBeInTheDocument();
+      expect(bodyRows()).toEqual(['SK하이닉스', '삼성전자', '합계']);
+
+      fireEvent.click(screen.getByRole('button', { name: '수익금' }));
+      expect(bodyRows()).toEqual(['삼성전자', 'SK하이닉스', '합계']);
+      expect(screen.getByRole('columnheader', { name: /수익금/ })).toHaveAttribute('aria-sort', 'descending');
+
+      fireEvent.click(screen.getByRole('button', { name: '수익금' }));
+      expect(bodyRows()).toEqual(['SK하이닉스', '삼성전자', '합계']);
+      expect(screen.getByRole('columnheader', { name: /수익금/ })).toHaveAttribute('aria-sort', 'ascending');
+    });
+
+    it('배당금 탭 정렬은 세전/세후 선택값을 따른다', async () => {
+      setup(twoItems());
+      fireEvent.click(await screen.findByRole('tab', { name: '배당금' }));
+      fireEvent.click(screen.getByRole('button', { name: '원화 배당금(세전)' }));
+      // 세전: 삼성전자 11,000 > SK하이닉스 10,000
+      expect(bodyRows()).toEqual(['삼성전자', 'SK하이닉스', '합계']);
+
+      fireEvent.click(screen.getByRole('button', { name: '세후' }));
+      // 세후: SK하이닉스 9,800 > 삼성전자 9,500
+      expect(bodyRows()).toEqual(['SK하이닉스', '삼성전자', '합계']);
+    });
+  });
 });
