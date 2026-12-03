@@ -158,6 +158,8 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
   // 평가손익은 서버 값(평가금액 − 기준금액)을 그대로 쓴다
   const evalProfit = data.evaluation.total.profit;
   const baseAmount = toNumber(t.baseAmount);
+  // 시작일이 없으면(전체) 모든 매수분의 기준금액이 원금이라 따로 보여 주지 않는다
+  const hasBase = data.from !== null;
 
   if (data.total.items.length === 0) {
     return (
@@ -185,7 +187,7 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
             footer={
               <>
                 <KeyValue label="원금" value={formatKrw(t.purchaseAmount)} />
-                <KeyValue label="기준금액" value={formatKrw(t.baseAmount)} />
+                {hasBase && <KeyValue label="기준금액" value={formatKrw(t.baseAmount)} />}
                 <KeyValue label={`실제 원금(${taxLabel})`} value={formatKrw(tv.principalAmount)} />
               </>
             }
@@ -205,7 +207,7 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
             value={formatKrw(tv.dividendAmount)}
             sub={
               <Typography variant="body2" color="text.secondary">
-                기준금액 대비{' '}
+                {hasBase ? '기준금액' : '원금'} 대비{' '}
                 {baseAmount > 0 ? `${((toNumber(tv.dividendAmount) / baseAmount) * 100).toFixed(2)}%` : '-'}
               </Typography>
             }
@@ -234,8 +236,8 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
         {tab === 'dividend' && <DividendTable data={data} taxMode={taxMode} />}
       </Card>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-        시작일 전 매수분은 시작일 전날 종가, 시작일 당일·기간 중 매수분은 원금을 기준금액으로 계산해요 · 국내 종목은
-        15:30 전이면 전날 종가
+        {hasBase && '시작일 전 매수분은 시작일 전날 종가, 시작일 당일·기간 중 매수분은 원금을 기준금액으로 계산해요 · '}
+        국내 종목은 15:30 전이면 전날 종가
       </Typography>
       {(data.exchangeRate || data.startExchangeRate) && (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
@@ -312,6 +314,7 @@ function ContributionChart({ data, taxMode }: { data: PeriodReturnResponse; taxM
 
 function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: TaxMode }) {
   const t = data.total.total;
+  const hasBase = data.from !== null;
   const tv = totalReturnView(t, taxMode);
   const { sort, onSort } = useSort<TotalSortKey>();
   const items = useMemo(() => {
@@ -337,7 +340,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
           <TableRow>
             {header('name', '종목', 'left')}
             {header('purchaseAmount', '원금')}
-            {header('baseAmount', '기준금액')}
+            {hasBase && header('baseAmount', '기준금액')}
             {header('evaluationAmount', '평가금액')}
             {header('dividendAmount', `배당금(${TAX_MODE_LABEL[taxMode]})`)}
             {header('principalAmount', '실제 원금')}
@@ -352,7 +355,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
               <TableRow key={i.securityId} hover>
                 <NameCell name={i.name} />
                 <TableCell align="right">{formatKrw(i.purchaseAmount)}</TableCell>
-                <TableCell align="right">{formatKrw(i.baseAmount)}</TableCell>
+                {hasBase && <TableCell align="right">{formatKrw(i.baseAmount)}</TableCell>}
                 <TableCell align="right">{formatKrw(i.evaluationAmount)}</TableCell>
                 <TableCell align="right">{formatKrw(v.dividendAmount)}</TableCell>
                 <TableCell align="right">{formatKrw(v.principalAmount)}</TableCell>
@@ -368,7 +371,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
           <TotalRow
             cells={[
               formatKrw(t.purchaseAmount),
-              formatKrw(t.baseAmount),
+              ...(hasBase ? [formatKrw(t.baseAmount)] : []),
               formatKrw(t.evaluationAmount),
               formatKrw(tv.dividendAmount),
               formatKrw(tv.principalAmount),
@@ -384,6 +387,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
 
 function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
   const t = data.evaluation.total;
+  const hasBase = data.from !== null;
   const { sort, onSort } = useSort<EvaluationSortKey>();
   const items = useMemo(() => {
     const values: Record<EvaluationSortKey, (i: EvaluationItem) => SortValue> = {
@@ -410,7 +414,7 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
             {/* 원화·달러 종가가 섞여 있어 정렬하지 않는다 */}
             <TableCell align="right">종료 종가</TableCell>
             {header('purchaseAmount', '원금')}
-            {header('baseAmount', '기준금액')}
+            {hasBase && header('baseAmount', '기준금액')}
             {header('evaluationAmount', '평가금액')}
             {header('profit', '평가손익')}
             {header('returnRate', '수익률')}
@@ -433,16 +437,18 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
                 {formatKrw(i.krwPurchaseAmount)}
                 {i.usdPurchaseAmount && <Sub>{formatUsd(i.usdPurchaseAmount)}</Sub>}
               </TableCell>
-              <TableCell align="right">
-                {formatKrw(i.krwBaseAmount)}
-                {i.usdBaseAmount && <Sub>{formatUsd(i.usdBaseAmount)}</Sub>}
-                {i.startClosingPrice && (
-                  <Sub>
-                    시작 {formatPrice(i.startClosingPrice, i.currency)}
-                    {i.startPriceDate && ` · ${formatDate(i.startPriceDate)}`}
-                  </Sub>
-                )}
-              </TableCell>
+              {hasBase && (
+                <TableCell align="right">
+                  {formatKrw(i.krwBaseAmount)}
+                  {i.usdBaseAmount && <Sub>{formatUsd(i.usdBaseAmount)}</Sub>}
+                  {i.startClosingPrice && (
+                    <Sub>
+                      시작 {formatPrice(i.startClosingPrice, i.currency)}
+                      {i.startPriceDate && ` · ${formatDate(i.startPriceDate)}`}
+                    </Sub>
+                  )}
+                </TableCell>
+              )}
               <TableCell align="right">
                 {formatKrw(i.krwEvaluationAmount)}
                 {i.usdEvaluationAmount && <Sub>{formatUsd(i.usdEvaluationAmount)}</Sub>}
@@ -460,7 +466,7 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
               '',
               '',
               formatKrw(t.purchaseAmount),
-              formatKrw(t.baseAmount),
+              ...(hasBase ? [formatKrw(t.baseAmount)] : []),
               formatKrw(t.evaluationAmount),
               <ProfitText value={t.profit}>{formatSignedKrw(t.profit)}</ProfitText>,
               <ProfitText value={t.returnRate} />,

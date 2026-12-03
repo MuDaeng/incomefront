@@ -91,6 +91,19 @@ describe('ReturnsPage', () => {
     expect(screen.getByText(/^시작 10,500원/)).toBeInTheDocument();
   });
 
+  it('시작일이 없으면(전체) 원금과 같은 기준금액은 숨기고 배당금은 원금 대비로 보여준다', async () => {
+    setup(periodReturn({ from: null }));
+    expect(await screen.findByText(/^총수익 세전 \(처음부터/)).toBeInTheDocument();
+    expect(screen.queryByText('기준금액')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: '기준금액' })).toBeNull();
+    expect(screen.getByText('원금 대비 10.48%')).toBeInTheDocument();
+    expect(screen.queryByText(/시작일 전 매수분은/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: '평가금액' }));
+    expect(screen.queryByRole('columnheader', { name: '기준금액' })).toBeNull();
+    expect(screen.queryByText(/^시작 10,500원/)).toBeNull();
+  });
+
   it('시작 환율이 있으면 캡션에 함께 보여준다', async () => {
     setup(periodReturn({ startExchangeRate: '1450.50', startExchangeRateDate: '2025-12-31' }));
     expect(await screen.findByText(/시작일 전 매수분 기준금액 환율/)).toBeInTheDocument();
