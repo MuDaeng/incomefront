@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import type { BulkRegisterTossResponse } from '../../src/api/types';
 import { TossImportPage } from '../../src/pages/TossImportPage';
 import { accountList, accounts } from '../fixtures';
-import { apiError, mockApi, renderPage, requestCalls } from '../testUtils';
+import { apiError, mockApi, renderPage, requestCalls, selectOption } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
 
@@ -208,6 +208,105 @@ describe('TossImportPage', () => {
       // 새 계좌는 한 번만 만든다
       expect(requestCalls('POST', '/accounts')).toHaveLength(1);
       expect(await screen.findByRole('link', { name: '통합잔고로' })).toBeInTheDocument();
+    });
+  });
+
+  describe('한국투자증권·키움증권', () => {
+    const kis = {
+      market: 'DOMESTIC',
+      orderDate: '2026-01-05',
+      orderNo: '1',
+      side: 'BUY',
+      symbol: '005930',
+      name: '삼성전자',
+      exchange: 'KRX',
+      currency: 'KRW',
+      executedQuantity: '10',
+      executedPrice: '70000',
+      executedAmount: '700000',
+    };
+    const kisAccount = { id: 3, securityCompany: 'KOREA_INVESTMENT' as const, accountType: 'NORMAL' as const };
+    const tradesResult = (accountId: number, skipped: unknown[] = []) => ({
+      accountId,
+      deletedCount: 0,
+      boughtCount: 1,
+      soldCount: 0,
+      skipped,
+    });
+
+    it('한국투자증권 계좌가 여럿이면 계좌마다 등록할 계좌를 골라 차례로 POST /balance/kis', async () => {
+      mockApi({
+        'GET /accounts': accountList([kisAccount]),
+        'POST /accounts': { id: 9, securityCompany: 'KOREA_INVESTMENT', accountType: 'NORMAL' },
+        'POST /balance/kis': (options: { body?: unknown }) =>
+          tradesResult((options.body as { accountId: number }).accountId),
+      });
+      renderPage(<TossImportPage />, { route: '/toss-import' });
+      selectOption('증권사', '한국투자증권');
+      fireEvent.change(screen.getByRole('textbox', { name: '거래내역 JSON' }), {
+        target: {
+          value: JSON.stringify([
+            { accountNo: '111-01', transactionList: [kis] },
+            { accountNo: '222-01', transactionList: [{ ...kis, side: 'SELL', symbol: '000660' }] },
+          ]),
+        },
+      });
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: '계좌 111-01 등록 대상' }));
+      fireEvent.click(await screen.findByRole('option', { name: '한국투자증권 · 일반' }));
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: '계좌 222-01 등록 대상' }));
+      fireEvent.click(await screen.findByRole('option', { name: '새 일반 계좌 만들기' }));
+      fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+
+      expect(await screen.findByRole('tab', { name: /계좌 111-01 → 한국투자증권 · 일반 · 1건/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('checkbox', { name: /2개 계좌의 기존 기록/ }));
+      fireEvent.click(screen.getByRole('button', { name: '일괄등록 (2개 계좌)' }));
+
+      await waitFor(() => expect(requestCalls('POST', '/balance/kis')).toHaveLength(2));
+      expect(requestCalls('POST', '/accounts')[0].body).toEqual({ securityCompany: 'KOREA_INVESTMENT' });
+      const [first, second] = requestCalls('POST', '/balance/kis').map(
+        (c) => c.body as { accountId: number; transactionList: Record<string, unknown>[] },
+      );
+      expect(first.accountId).toBe(3);
+      expect(first.transactionList[0]).not.toHaveProperty('name');
+      expect(first.transactionList[0]).not.toHaveProperty('executedAmount');
+      expect(second.accountId).toBe(9);
+      expect(second.transactionList.map((t) => t.symbol)).toEqual(['000660']);
+      expect(await screen.findByRole('link', { name: '통합잔고로' })).toBeInTheDocument();
+      expect(requestCalls('POST', '/balance/toss')).toHaveLength(0);
+    });
+
+    it('키움증권 단일 계좌는 POST /balance/kiwoom 한 번이고, 건너뛴 거래를 보여준다', async () => {
+      mockApi({
+        'GET /accounts': accountList([accounts[1]]),
+        'POST /balance/kiwoom': tradesResult(2, [
+          { side: 'BUY', symbol: 'ZZZZ', isinCode: 'US0000000000', tradeDate: '2026-01-07', tradeNo: '3', reason: '종목을 찾을 수 없음' },
+        ]),
+      });
+      renderPage(<TossImportPage />, { route: '/toss-import' });
+      selectOption('증권사', '키움증권');
+      fireEvent.change(screen.getByRole('textbox', { name: '거래내역 JSON' }), {
+        target: {
+          value: JSON.stringify([
+            {
+              accountNo: '5555',
+              transactionList: [
+                { market: 'US', tradeDate: '2026-01-07', executionDate: null, side: 'BUY', symbol: 'ZZZZ', isinCode: 'US0000000000', quantity: '1', price: '10', commission: '0.1' },
+              ],
+            },
+          ]),
+        },
+      });
+      fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: /기존 키움증권 기록을 덮어씁니다/ }));
+      fireEvent.click(screen.getByRole('button', { name: '일괄등록' }));
+
+      expect(await screen.findByText('종목을 찾을 수 없음')).toBeInTheDocument();
+      const calls = requestCalls('POST', '/balance/kiwoom');
+      expect(calls).toHaveLength(1);
+      const body = calls[0].body as { accountId?: number; transactionList: Record<string, unknown>[] };
+      expect(body.accountId).toBeUndefined();
+      expect(body.transactionList[0]).not.toHaveProperty('commission');
+      expect(screen.getByText('키움증권 · ISA')).toBeInTheDocument();
     });
   });
 });

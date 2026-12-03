@@ -24,7 +24,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { type ChangeEvent, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useAccounts, useBulkRegisterToss, useCreateAccount } from '../api/queries';
 import type {
@@ -35,6 +35,7 @@ import type {
   TossTransferKey,
 } from '../api/types';
 import { AccountSelect } from '../components/AccountSelect';
+import { BrokerImportFlow } from '../components/BrokerImportFlow';
 import { EmptyState, KeyValue, PageHeader } from '../components/common';
 import { useNotify } from '../components/Notifier';
 import { SecurityCompanySelect } from '../components/SecurityCompanySelect';
@@ -65,9 +66,10 @@ import {
   mergeTransferKeys,
 } from '../lib/tossImport';
 
-/** 일괄등록을 지원하는 증권사. 지금은 백엔드에 POST /balance/toss만 있어 토스증권 고정 */
+/** 토스 흐름의 증권사 */
 const IMPORT_COMPANY: SecurityCompany = 'TOSS';
-const IMPORT_COMPANIES: readonly SecurityCompany[] = [IMPORT_COMPANY];
+/** 일괄등록을 지원하는 증권사 (POST /balance/toss, /balance/kis, /balance/kiwoom) */
+const IMPORT_COMPANIES: readonly SecurityCompany[] = [IMPORT_COMPANY, 'KOREA_INVESTMENT', 'KIWOOM'];
 
 const numericSx ={ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
 const ROWS_PER_PAGE = 100;
@@ -115,11 +117,41 @@ const groupTabLabel = (group: Group, accounts: readonly Account[] | undefined) =
   `토스 #${group.accountSeq} → ${targetName(group, accounts)} · ${group.transactions.length}건`;
 
 /**
+ * 증권사 거래내역 일괄등록. 토스증권은 이 파일의 흐름, 한국투자증권·키움증권은 BrokerImportFlow.
+ * 증권사를 바꾸면 흐름을 새로 시작한다
+ */
+export function TossImportPage() {
+  const [company, setCompany] = useState<SecurityCompany>(IMPORT_COMPANY);
+  const companySelect = (
+    <SecurityCompanySelect
+      value={company}
+      companies={IMPORT_COMPANIES}
+      onChange={(next) => next && setCompany(next)}
+      size="small"
+      width={240}
+    />
+  );
+  return (
+    <>
+      <PageHeader
+        title="일괄등록"
+        subtitle="증권사 거래내역 JSON으로 매수·매도 기록을 다시 등록합니다."
+      />
+      {company === 'KOREA_INVESTMENT' || company === 'KIWOOM' ? (
+        <BrokerImportFlow key={company} company={company} companySelect={companySelect} />
+      ) : (
+        <TossImportFlow companySelect={companySelect} />
+      )}
+    </>
+  );
+}
+
+/**
  * Toss 거래내역 일괄등록: JSON(파일·붙여넣기) 입력 → 그리드 미리보기 → 확인 후 POST /balance/toss.
  * trgetter 계좌별 응답이면 고른 토스 계좌마다 등록할 계좌를 정해 차례로 호출한다.
  * 미리보기까지는 서버를 호출하지 않는다
  */
-export function TossImportPage() {
+function TossImportFlow({ companySelect }: { companySelect: ReactNode }) {
   const [step, setStep] = useState<Step>({ name: 'input' });
   const [text, setText] = useState('');
   // 등록할 Toss 계좌 (거래 배열 형식, null = 첫 Toss 계좌, 없으면 서버가 일반 계좌를 새로 만든다)
@@ -129,12 +161,9 @@ export function TossImportPage() {
 
   return (
     <>
-      <PageHeader
-        title="일괄등록"
-        subtitle="증권사 거래내역 JSON으로 매수·매도 기록을 다시 등록합니다."
-      />
       {step.name === 'input' && (
         <InputStep
+          companySelect={companySelect}
           text={text}
           onTextChange={(next) => {
             setText(next);
@@ -175,6 +204,7 @@ export function TossImportPage() {
 }
 
 function InputStep({
+  companySelect,
   text,
   onTextChange,
   accountId,
@@ -183,6 +213,7 @@ function InputStep({
   onChoicesChange,
   onPreview,
 }: {
+  companySelect: ReactNode;
   text: string;
   onTextChange: (text: string) => void;
   accountId: number | null;
@@ -258,15 +289,7 @@ function InputStep({
       <CardContent>
         <Stack spacing={2}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <SecurityCompanySelect
-              value={IMPORT_COMPANY}
-              companies={IMPORT_COMPANIES}
-              onChange={() => {}}
-              disabled
-              helperText="다른 증권사는 추후 출시 예정입니다."
-              size="small"
-              width={240}
-            />
+            {companySelect}
             {!bundles && (
               <AccountSelect
                 value={accountId}

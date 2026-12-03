@@ -11,6 +11,10 @@ import type {
   AccountListResponse,
   BatchHistoryItem,
   BatchStatus,
+  BulkRegisterKisRequest,
+  BulkRegisterKisResponse,
+  BulkRegisterKiwoomRequest,
+  BulkRegisterKiwoomResponse,
   BulkRegisterTossRequest,
   BulkRegisterTossResponse,
   BulkSellBalanceRequest,
@@ -233,6 +237,26 @@ export const useBulkRegisterToss = () => {
   return useMutation({
     mutationFn: (body: BulkRegisterTossRequest) =>
       request<BulkRegisterTossResponse>('/balance/toss', { method: 'POST', body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: BALANCE_KEY }),
+  });
+};
+
+/** 한국투자증권 주문체결내역으로 한국투자증권 계좌 하나 잔고 일괄 재등록 (계좌마다 호출, 실패하면 그 계좌만 롤백) */
+export const useBulkRegisterKis = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BulkRegisterKisRequest) =>
+      request<BulkRegisterKisResponse>('/balance/kis', { method: 'POST', body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: BALANCE_KEY }),
+  });
+};
+
+/** 키움증권 매매 거래내역으로 키움증권 계좌 하나 잔고 일괄 재등록 (계좌마다 호출, 실패하면 그 계좌만 롤백) */
+export const useBulkRegisterKiwoom = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BulkRegisterKiwoomRequest) =>
+      request<BulkRegisterKiwoomResponse>('/balance/kiwoom', { method: 'POST', body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: BALANCE_KEY }),
   });
 };

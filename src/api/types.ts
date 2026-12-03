@@ -346,6 +346,91 @@ export interface BulkRegisterTossResponse {
   lentTransfers: TossLentTransfer[];
 }
 
+/** 한국투자증권 주문체결 한 건 (trgetter `GET /tr/kis`의 transactionList 원소 중 백엔드가 읽는 필드) */
+export interface KisOrderExecution {
+  /** DOMESTIC·OVERSEAS (모르는 값도 올 수 있음) */
+  market: string;
+  /** 주문일 YYYY-MM-DD (해외는 현지 날짜). 매수일·매도일로 쓴다 */
+  orderDate: string;
+  orderNo?: string | null;
+  /** BUY·SELL (그 외는 서버가 건너뜀) */
+  side: string;
+  /** 국내 6자리 / 해외 티커 (클래스주는 'BRK/B') */
+  symbol: string;
+  /** 거래소 (KRX·NXT, NASD·NYSE·AMEX 등) */
+  exchange?: string | null;
+  /** KRW·USD */
+  currency: string;
+  executedQuantity: string | null;
+  /** 체결 평균가 */
+  executedPrice: string | null;
+}
+
+/** POST /balance/kis 본문 (계좌 하나) */
+export interface BulkRegisterKisRequest {
+  /** 등록할 내 한국투자증권 계좌. 생략하면 첫 한국투자증권 계좌, 없으면 일반 계좌를 새로 만든다 */
+  accountId?: number;
+  /** trgetter 응답의 계좌번호 (서버는 저장하지 않음) */
+  accountNo?: string;
+  transactionList: KisOrderExecution[];
+}
+
+export interface KisSkippedTransaction {
+  side: string;
+  symbol: string;
+  orderDate: string;
+  orderNo: string | null;
+  reason: string;
+}
+
+/** 키움증권 매매 거래 한 건 (trgetter `GET /tr/kiwoom`의 transactionList 원소 중 백엔드가 읽는 필드) */
+export interface KiwoomTransaction {
+  /** DOMESTIC·US */
+  market: string;
+  /** 키움 원장 거래일자 YYYY-MM-DD (국내는 결제일) */
+  tradeDate: string;
+  /** 체결일 YYYY-MM-DD (국내만). 있으면 tradeDate 대신 매수일·매도일로 쓴다 */
+  executionDate?: string | null;
+  tradeNo?: string | null;
+  /** BUY·SELL, 그 외는 키움 적요명 그대로 */
+  side?: string | null;
+  symbol?: string | null;
+  /** 종목은 ISIN으로 찾는다 */
+  isinCode?: string | null;
+  quantity?: string | null;
+  price?: string | null;
+}
+
+/** POST /balance/kiwoom 본문 (계좌 하나) */
+export interface BulkRegisterKiwoomRequest {
+  /** 등록할 내 키움증권 계좌. 생략하면 첫 키움증권 계좌, 없으면 일반 계좌를 새로 만든다 */
+  accountId?: number;
+  accountNo?: string;
+  transactionList: KiwoomTransaction[];
+}
+
+export interface KiwoomSkippedTransaction {
+  side: string | null;
+  symbol: string | null;
+  isinCode: string | null;
+  /** 서버가 쓴 날짜 (체결일, 없으면 거래일자) */
+  tradeDate: string;
+  tradeNo: string | null;
+  reason: string;
+}
+
+/** POST /balance/kis·/balance/kiwoom 결과 */
+export interface BulkRegisterTradesResponse<S> {
+  accountId: number;
+  deletedCount: number;
+  boughtCount: number;
+  soldCount: number;
+  skipped: S[];
+}
+
+export type BulkRegisterKisResponse = BulkRegisterTradesResponse<KisSkippedTransaction>;
+export type BulkRegisterKiwoomResponse = BulkRegisterTradesResponse<KiwoomSkippedTransaction>;
+
 /** 매수분 하나를 내 다른 계좌로 이동 (PATCH /balance/purchases/account 본문) */
 export interface UpdatePurchaseAccountRequest {
   securityId: string;
