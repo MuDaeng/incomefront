@@ -38,9 +38,11 @@ import { useTaxMode } from '../lib/useTaxMode';
 import { CurrencyChip } from '../components/SecuritySearch';
 import { TaxModeToggle } from '../components/TaxModeToggle';
 import { KRW_COLOR, USD_COLOR } from '../lib/chart';
+import { exchangeRateChange } from '../lib/exchangeRate';
 import { dividendSumView, TAX_MODE_LABEL, type TaxMode, totalReturnView } from '../lib/dividendTax';
 import {
   formatDate,
+  formatExchangeRate,
   formatKrw,
   formatKrwCompact,
   formatPercent,
@@ -171,6 +173,7 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
 
   return (
     <>
+      <ExchangeRateLine data={data} />
       <Grid container spacing={2} sx={{ mb: 2 }}>
         <Grid size={{ xs: 12, md: 5 }}>
           <StatCard
@@ -254,6 +257,40 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
         {tab === 'dividend' && <DividendTable data={data} taxMode={taxMode} />}
       </Card>
     </>
+  );
+}
+
+/** 기준환율(시작일 전날) → 현재환율(종료일 평가) 과 변동률. 미국 종목이 없어 둘 다 없으면 숨김 */
+function ExchangeRateLine({ data }: { data: PeriodReturnResponse }) {
+  const { startExchangeRate, startExchangeRateDate, exchangeRate, exchangeRateDate } = data;
+  if (!startExchangeRate && !exchangeRate) return null;
+  const change = exchangeRateChange(startExchangeRate, exchangeRate);
+  const rate = (label: string, value: string, date: string | null) => (
+    <span>
+      <Typography component="span" variant="body2" color="text.secondary">
+        {label}{' '}
+      </Typography>
+      <Typography component="span" variant="body2" sx={{ fontWeight: 600 }}>
+        {formatExchangeRate(value)}
+      </Typography>
+      {date && (
+        <Typography component="span" variant="caption" color="text.secondary">
+          {' '}({formatDate(date)})
+        </Typography>
+      )}
+    </span>
+  );
+  return (
+    <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'baseline', flexWrap: 'wrap', mb: 1.5 }}>
+      {startExchangeRate && rate('기준환율', startExchangeRate, startExchangeRateDate)}
+      {startExchangeRate && exchangeRate && (
+        <Typography component="span" variant="body2" color="text.secondary">
+          →
+        </Typography>
+      )}
+      {exchangeRate && rate('현재환율', exchangeRate, exchangeRateDate)}
+      {change !== null && <ProfitText value={change.toFixed(2)} />}
+    </Stack>
   );
 }
 

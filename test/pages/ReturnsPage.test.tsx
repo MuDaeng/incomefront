@@ -145,6 +145,31 @@ describe('ReturnsPage', () => {
     expect(screen.queryByText(/^시작 10,500원/)).toBeNull();
   });
 
+  it('기간 선택 아래에 기준환율 → 현재환율과 변동률을 보여 준다', async () => {
+    setup(
+      periodReturn({
+        startExchangeRate: '1400.00',
+        startExchangeRateDate: '2025-12-31',
+        exchangeRate: '1428.00',
+        exchangeRateDate: '2026-01-15',
+      }),
+    );
+    expect(await screen.findByText('기준환율')).toBeInTheDocument();
+    expect(screen.getByText('1,400.00원')).toBeInTheDocument();
+    expect(screen.getByText('1,428.00원')).toBeInTheDocument();
+    expect(screen.getByText('+2.00%')).toBeInTheDocument();
+  });
+
+  it('시작일이 없으면 현재환율만, 환율이 없으면 줄을 숨긴다', async () => {
+    const { unmount } = setup(periodReturn({ from: null, exchangeRate: '1428.00', exchangeRateDate: '2026-01-15' }));
+    expect(await screen.findByText('현재환율')).toBeInTheDocument();
+    expect(screen.queryByText('기준환율')).toBeNull();
+    unmount();
+    setup();
+    expect(await screen.findByText(/^총수익 세전/)).toBeInTheDocument();
+    expect(screen.queryByText('현재환율')).toBeNull();
+  });
+
   it('하루 프리셋은 오늘부터 오늘까지 조회한다 (기준은 시작일 전날 종가)', async () => {
     setup();
     expect(await screen.findByText(/^총수익 세전/)).toBeInTheDocument();
