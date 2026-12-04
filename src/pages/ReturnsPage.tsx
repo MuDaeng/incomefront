@@ -189,6 +189,7 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
               <>
                 <KeyValue label="원금" value={formatKrw(t.purchaseAmount)} />
                 {hasBase && <KeyValue label="기준금액" value={formatKrw(t.baseAmount)} />}
+                <KeyValue label="평가금액" value={formatKrw(t.evaluationAmount)} />
                 {/* 첫 매수일부터 to까지의 세후 배당 누계로 원금을 나눔 (세전/세후 토글·기간과 무관) */}
                 <KeyValue
                   label="배당금(세후 누적)"

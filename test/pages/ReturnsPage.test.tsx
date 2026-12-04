@@ -94,6 +94,13 @@ describe('ReturnsPage', () => {
     expect(screen.getByText('기준금액 대비 10.48%')).toBeInTheDocument();
   });
 
+  it('총수익 카드에 평가금액을 보여준다', async () => {
+    setup();
+    const card = (await screen.findByText(/^총수익 세전/)).closest('.MuiCard-root') as HTMLElement;
+    const row = within(card).getByText('평가금액').parentElement as HTMLElement;
+    expect(within(row).getByText('110,000원')).toBeInTheDocument();
+  });
+
   it('평가금액 탭에 기준금액과 시작 종가를 보여준다', async () => {
     setup();
     fireEvent.click(await screen.findByRole('tab', { name: '평가금액' }));
