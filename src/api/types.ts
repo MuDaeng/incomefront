@@ -639,6 +639,10 @@ export interface EvaluationItem {
   krwPurchaseAmount: string;
   /** 원화 기준금액: 시작일 전 매수분은 시작일 전날 종가 × 수량(USD는 시작일 전날 환율), 시작일 당일·기간 중 매수분은 원금 */
   krwBaseAmount: string;
+  /** 원화 기준금액 중 기존 보유분 (시작일 전 매수분, 시작일 전날 평가). from이 null이면 0 */
+  krwHeldBaseAmount: string;
+  /** 원화 기준금액 중 기간 중 매수분 (시작일 당일·이후 매수분의 원금). 기존 보유분 + 이 값 = krwBaseAmount */
+  krwBoughtBaseAmount: string;
   krwEvaluationAmount: string;
   /** 평가금액 − 기준금액 */
   profit: string;
@@ -651,6 +655,8 @@ export interface EvaluationSummary {
   purchaseAmount: string;
   /** 기준금액 합계 (수익률의 분모) */
   baseAmount: string;
+  heldBaseAmount: string;
+  boughtBaseAmount: string;
   evaluationAmount: string;
   profit: string;
   returnRate: string;
@@ -686,6 +692,13 @@ export interface AfterTaxReturnFields {
   afterTaxReturnRate: string | null;
 }
 
+/** 기준금액 = 기존 보유분(시작일 전 매수분, 시작일 전날 평가) + 기간 중 매수분(시작일 당일·이후 매수분의 원금) */
+export interface BaseSplitFields {
+  /** 기존 보유분. from이 null이면 0 */
+  heldBaseAmount: string;
+  boughtBaseAmount: string;
+}
+
 /**
  * 원금 = 세후 배당 누계 + 실제 원금 (배당 전액 재투자 기준). 기간(from)과 무관하게 첫 매수일부터 to까지,
  * 세전/세후 표시와 무관하게 항상 세후 배당
@@ -701,7 +714,7 @@ export interface CumulativeShareFields {
   cumulativePrincipalShare: string | null;
 }
 
-export interface TotalReturnItem extends AfterTaxReturnFields, CumulativeShareFields {
+export interface TotalReturnItem extends AfterTaxReturnFields, CumulativeShareFields, BaseSplitFields {
   securityId: string;
   name: string;
   purchaseAmount: string;
@@ -717,7 +730,7 @@ export interface TotalReturnItem extends AfterTaxReturnFields, CumulativeShareFi
   returnRate: string | null;
 }
 
-export interface TotalReturnSummary extends AfterTaxReturnFields, CumulativeShareFields {
+export interface TotalReturnSummary extends AfterTaxReturnFields, CumulativeShareFields, BaseSplitFields {
   purchaseAmount: string;
   baseAmount: string;
   evaluationAmount: string;

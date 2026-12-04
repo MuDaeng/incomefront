@@ -1,4 +1,5 @@
 import type { TossTransaction, TossTransferKey } from '../api/types';
+import { addIsoDays } from './isoDate';
 
 /** 백엔드 Express JSON body 한도 (main.ts의 1mb) */
 export const TOSS_BODY_LIMIT_BYTES = 1024 * 1024;
@@ -171,13 +172,6 @@ export const parseTossTransactions = (text: string): ParseResult => {
 
 /** Toss settlementDate(결제일)는 체결일보다 이만큼 거래일 늦다 */
 const TOSS_SETTLEMENT_LAG_DAYS = 2;
-
-/** 'YYYY-MM-DD'에 days일을 더한 날짜 (UTC 날짜 계산이라 시간대 영향 없음) */
-const addIsoDays = (isoDate: string, days: number): string => {
-  const date = new Date(`${isoDate}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-};
 
 const isWeekend = (isoDate: string): boolean => {
   const day = new Date(`${isoDate}T00:00:00Z`).getUTCDay();

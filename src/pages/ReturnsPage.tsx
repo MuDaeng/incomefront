@@ -52,6 +52,7 @@ import {
   formatUsd,
   toNumber,
 } from '../lib/format';
+import { addIsoDays } from '../lib/isoDate';
 import { applySort, nextSort, type SortState, type SortValue } from '../lib/tableSort';
 
 type TotalItem = PeriodReturnResponse['total']['items'][number];
@@ -188,7 +189,16 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
             footer={
               <>
                 <KeyValue label="원금" value={formatKrw(t.purchaseAmount)} />
-                {hasBase && <KeyValue label="기준금액" value={formatKrw(t.baseAmount)} />}
+                {hasBase && data.from && (
+                  <>
+                    <KeyValue label="기준금액" value={formatKrw(t.baseAmount)} />
+                    <BaseSplitLine
+                      label={`기존 보유분 (${formatDate(startValuationDate(data.from))} 평가)`}
+                      value={formatKrw(t.heldBaseAmount)}
+                    />
+                    <BaseSplitLine label="기간 중 매수분" value={formatKrw(t.boughtBaseAmount)} />
+                  </>
+                )}
                 <KeyValue label="평가금액" value={formatKrw(t.evaluationAmount)} />
                 {/* 첫 매수일부터 to까지의 세후 배당 누계로 원금을 나눔 (세전/세후 토글·기간과 무관) */}
                 <KeyValue
@@ -246,7 +256,8 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
         {tab === 'dividend' && <DividendTable data={data} taxMode={taxMode} />}
       </Card>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-        {hasBase && '시작일 전 매수분은 시작일 전날 종가, 시작일 당일·기간 중 매수분은 원금을 기준금액으로 계산해요 · '}
+        {hasBase &&
+          '기준금액 = 기존 보유분(시작일 전 매수분, 시작일 전날 종가로 평가) + 기간 중 매수분(시작일 당일·이후 매수분의 원금) · '}
         국내 종목은 15:30 전이면 전날 종가
       </Typography>
       {(data.exchangeRate || data.startExchangeRate) && (
@@ -365,7 +376,11 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
               <TableRow key={i.securityId} hover>
                 <NameCell name={i.name} />
                 <TableCell align="right">{formatKrw(i.purchaseAmount)}</TableCell>
-                {hasBase && <TableCell align="right">{formatKrw(i.baseAmount)}</TableCell>}
+                {hasBase && (
+                  <TableCell align="right">
+                    <BaseAmountCell amounts={i} />
+                  </TableCell>
+                )}
                 <TableCell align="right">{formatKrw(i.evaluationAmount)}</TableCell>
                 <TableCell align="right">
                   <AmountWithShare amount={i.cumulativeAfterTaxDividendAmount} share={i.cumulativeDividendShare} />
@@ -385,7 +400,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
           <TotalRow
             cells={[
               formatKrw(t.purchaseAmount),
-              ...(hasBase ? [formatKrw(t.baseAmount)] : []),
+              ...(hasBase ? [<BaseAmountCell amounts={t} />] : []),
               formatKrw(t.evaluationAmount),
               <AmountWithShare amount={t.cumulativeAfterTaxDividendAmount} share={t.cumulativeDividendShare} />,
               <AmountWithShare amount={t.cumulativePrincipalAmount} share={t.cumulativePrincipalShare} />,
@@ -587,6 +602,36 @@ function AmountWithShare({ amount, share }: { amount: string; share: string | nu
           ({formatPercent(share)})
         </Typography>
       )}
+    </>
+  );
+}
+
+/** 기준금액을 잡는 날 = 시작일 전날 (서버 startValuationDate와 같음) */
+const startValuationDate = (from: string): string => addIsoDays(from, -1);
+
+/** 총수익 카드: 기준금액 아래에 들여 쓴 작은 글씨 한 줄 */
+function BaseSplitLine({ label, value }: { label: string; value: string }) {
+  return (
+    <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 2, pl: 1.5, opacity: 0.75 }}>
+      <Typography variant="caption">{label}</Typography>
+      <Typography variant="caption" sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>
+        {value}
+      </Typography>
+    </Stack>
+  );
+}
+
+/** 종합 표 기준금액 칸: 금액 아래에 기존 보유분·기간 중 매수분 */
+function BaseAmountCell({
+  amounts,
+}: {
+  amounts: { baseAmount: string; heldBaseAmount: string; boughtBaseAmount: string };
+}) {
+  return (
+    <>
+      {formatKrw(amounts.baseAmount)}
+      <Sub>기존 보유 {formatKrw(amounts.heldBaseAmount)}</Sub>
+      <Sub>기간 매수 {formatKrw(amounts.boughtBaseAmount)}</Sub>
     </>
   );
 }

@@ -59,6 +59,8 @@ describe('dividendTax', () => {
     const t: TotalReturnSummary = {
       purchaseAmount: '100000',
       baseAmount: '100000',
+      heldBaseAmount: '0',
+      boughtBaseAmount: '100000',
       evaluationAmount: '110000',
       dividendAmount: '1000',
       principalAmount: '99000',

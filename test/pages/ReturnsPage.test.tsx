@@ -101,6 +101,26 @@ describe('ReturnsPage', () => {
     expect(within(row).getByText('110,000원')).toBeInTheDocument();
   });
 
+  it('총수익 카드와 종합 표의 기준금액 아래에 기존 보유분과 기간 중 매수분을 나눠 보여준다', async () => {
+    const data = periodReturn();
+    // 기존 보유분 80,000 (2025.12.31 평가) + 기간 중 매수분 25,000 = 기준금액 105,000
+    const split = { heldBaseAmount: '80000', boughtBaseAmount: '25000' };
+    setup({
+      ...data,
+      total: { items: [{ ...data.total.items[0], ...split }], total: { ...data.total.total, ...split } },
+    });
+    const card = (await screen.findByText(/^총수익 세전/)).closest('.MuiCard-root') as HTMLElement;
+    const line = (label: string) => within(card).getByText(label).parentElement as HTMLElement;
+    expect(within(line('기존 보유분 (2025.12.31 평가)')).getByText('80,000원')).toBeInTheDocument();
+    expect(within(line('기간 중 매수분')).getByText('25,000원')).toBeInTheDocument();
+
+    const totalRow = screen.getByText('합계').closest('tr') as HTMLElement;
+    expect(within(totalRow).getByText('기존 보유 80,000원')).toBeInTheDocument();
+    expect(within(totalRow).getByText('기간 매수 25,000원')).toBeInTheDocument();
+    expect(screen.getAllByText('기존 보유 80,000원')).toHaveLength(2);
+    expect(screen.getByText(/기준금액 = 기존 보유분/)).toBeInTheDocument();
+  });
+
   it('평가금액 탭에 기준금액과 시작 종가를 보여준다', async () => {
     setup();
     fireEvent.click(await screen.findByRole('tab', { name: '평가금액' }));
@@ -118,7 +138,9 @@ describe('ReturnsPage', () => {
     expect(screen.getByText('원금 대비 10.48%')).toBeInTheDocument();
     expect(screen.getByText('12,000원 (원금 대비 12.00%)')).toBeInTheDocument();
     expect(screen.getByText('88,000원 (원금 대비 88.00%)')).toBeInTheDocument();
-    expect(screen.queryByText(/시작일 전 매수분은/)).toBeNull();
+    expect(screen.queryByText(/기준금액 = 기존 보유분/)).toBeNull();
+    expect(screen.queryByText(/^기존 보유/)).toBeNull();
+    expect(screen.queryByText(/^기간 (중 )?매수/)).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: '평가금액' }));
     expect(screen.queryByRole('columnheader', { name: '기준금액' })).toBeNull();
