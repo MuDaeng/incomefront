@@ -13,6 +13,7 @@ const monthly = (o: Partial<MonthlyBalanceItem> & Pick<MonthlyBalanceItem, 'secu
   purchaseAmount: '100000',
   evaluationAmount: '80000',
   dividendAmount: '5000',
+  afterTaxDividendAmount: '5000',
   principalAmount: '95000',
   profit: '-15000',
   returnRate: '-15.78',
