@@ -118,7 +118,6 @@ describe('ReturnsPage', () => {
     expect(within(totalRow).getByText('기존 보유 80,000원')).toBeInTheDocument();
     expect(within(totalRow).getByText('기간 매수 25,000원')).toBeInTheDocument();
     expect(screen.getAllByText('기존 보유 80,000원')).toHaveLength(2);
-    expect(screen.getByText(/기준금액 = 기존 보유분/)).toBeInTheDocument();
   });
 
   it('평가금액 탭에 기준금액과 시작 종가를 보여준다', async () => {
@@ -138,18 +137,12 @@ describe('ReturnsPage', () => {
     expect(screen.getByText('원금 대비 10.48%')).toBeInTheDocument();
     expect(screen.getByText('12,000원 (원금 대비 12.00%)')).toBeInTheDocument();
     expect(screen.getByText('88,000원 (원금 대비 88.00%)')).toBeInTheDocument();
-    expect(screen.queryByText(/기준금액 = 기존 보유분/)).toBeNull();
     expect(screen.queryByText(/^기존 보유/)).toBeNull();
     expect(screen.queryByText(/^기간 (중 )?매수/)).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: '평가금액' }));
     expect(screen.queryByRole('columnheader', { name: '기준금액' })).toBeNull();
     expect(screen.queryByText(/^시작 10,500원/)).toBeNull();
-  });
-
-  it('시작 환율이 있으면 캡션에 함께 보여준다', async () => {
-    setup(periodReturn({ startExchangeRate: '1450.50', startExchangeRateDate: '2025-12-31' }));
-    expect(await screen.findByText(/시작일 전 매수분 기준금액 환율/)).toBeInTheDocument();
   });
 
   it('하루 프리셋은 오늘부터 오늘까지 조회한다 (기준은 시작일 전날 종가)', async () => {

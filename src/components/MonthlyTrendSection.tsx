@@ -71,7 +71,6 @@ export function MonthlyTrendSection({
         `${dotMonth(trimmed ? months[0].month : range.from)} ~ ${dotMonth(range.to)}`,
         range.cappedToCurrentMonth && '(이번 달까지)',
         range.cappedToMaxMonths && !trimmed && `(최근 ${MAX_MONTHS}개월)`,
-        '· 매월 말 기준, 배당(세전)은 전액 재투자했다고 보고 실제 원금 = 원금 − 세후 누적배당금',
       ]
         .filter(Boolean)
         .join(' ')

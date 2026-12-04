@@ -41,7 +41,6 @@ import { KRW_COLOR, USD_COLOR } from '../lib/chart';
 import { dividendSumView, TAX_MODE_LABEL, type TaxMode, totalReturnView } from '../lib/dividendTax';
 import {
   formatDate,
-  formatExchangeRate,
   formatKrw,
   formatKrwCompact,
   formatPercent,
@@ -112,7 +111,6 @@ export function ReturnsPage() {
     <>
       <PageHeader
         title="기간 수익률"
-        subtitle={`종료일 보유분 평가손익 + 기간 중 받은 배당금(${TAX_MODE_LABEL[taxMode]}) = 총수익. 배당은 전액 재투자했다고 보고 수익률은 실제 원금(기준금액 − 세후 배당금) 대비. 배당금·실제 원금 비율은 첫 매수일부터의 세후 배당 누계로 원금을 나눈 값`}
         action={
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <TaxModeToggle value={taxMode} onChange={setTaxMode} />
@@ -255,20 +253,6 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
         {tab === 'evaluation' && <EvaluationTable data={data} />}
         {tab === 'dividend' && <DividendTable data={data} taxMode={taxMode} />}
       </Card>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-        {hasBase &&
-          '기준금액 = 기존 보유분(시작일 전 매수분, 시작일 전날 종가로 평가) + 기간 중 매수분(시작일 당일·이후 매수분의 원금) · '}
-        국내 종목은 15:30 전이면 전날 종가
-      </Typography>
-      {(data.exchangeRate || data.startExchangeRate) && (
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-          {data.exchangeRate &&
-            `미국 종목 평가 환율 ${formatExchangeRate(data.exchangeRate)} (${formatDate(data.exchangeRateDate)} 기준) · 원금은 매수일 환율로 환산`}
-          {data.exchangeRate && data.startExchangeRate && ' · '}
-          {data.startExchangeRate &&
-            `시작일 전 매수분 기준금액 환율 ${formatExchangeRate(data.startExchangeRate)} (${formatDate(data.startExchangeRateDate)} 기준)`}
-        </Typography>
-      )}
     </>
   );
 }
