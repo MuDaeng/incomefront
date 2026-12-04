@@ -68,6 +68,10 @@ describe('dividendTax', () => {
       afterTaxPrincipalAmount: '99154',
       afterTaxProfit: '10846',
       afterTaxReturnRate: '10.93',
+      cumulativeAfterTaxDividendAmount: '846',
+      cumulativePrincipalAmount: '99154',
+      cumulativeDividendShare: '0.84',
+      cumulativePrincipalShare: '99.15',
     };
     expect(totalReturnView(t, 'pre')).toEqual({
       dividendAmount: '1000',

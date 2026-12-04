@@ -686,7 +686,22 @@ export interface AfterTaxReturnFields {
   afterTaxReturnRate: string | null;
 }
 
-export interface TotalReturnItem extends AfterTaxReturnFields {
+/**
+ * 원금 = 세후 배당 누계 + 실제 원금 (배당 전액 재투자 기준). 기간(from)과 무관하게 첫 매수일부터 to까지,
+ * 세전/세후 표시와 무관하게 항상 세후 배당
+ */
+export interface CumulativeShareFields {
+  /** 첫 매수일부터 to까지 받은 세후 배당금 */
+  cumulativeAfterTaxDividendAmount: string;
+  /** 원금 − 세후 배당 누계 */
+  cumulativePrincipalAmount: string;
+  /** 원금 대비 세후 배당 누계 비율(%), 원금 0이면 null */
+  cumulativeDividendShare: string | null;
+  /** 원금 대비 실제 원금 비율(%), 원금 0이면 null */
+  cumulativePrincipalShare: string | null;
+}
+
+export interface TotalReturnItem extends AfterTaxReturnFields, CumulativeShareFields {
   securityId: string;
   name: string;
   purchaseAmount: string;
@@ -702,7 +717,7 @@ export interface TotalReturnItem extends AfterTaxReturnFields {
   returnRate: string | null;
 }
 
-export interface TotalReturnSummary extends AfterTaxReturnFields {
+export interface TotalReturnSummary extends AfterTaxReturnFields, CumulativeShareFields {
   purchaseAmount: string;
   baseAmount: string;
   evaluationAmount: string;

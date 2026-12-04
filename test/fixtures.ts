@@ -195,6 +195,11 @@ export const periodReturn = (overrides: Partial<PeriodReturnResponse> = {}): Per
         afterTaxPrincipalAmount: '95500',
         afterTaxProfit: '14500',
         afterTaxReturnRate: '15.18',
+        // 첫 매수일부터의 세후 배당 누계 12,000 (기간 세후 배당 9,500보다 큼)
+        cumulativeAfterTaxDividendAmount: '12000',
+        cumulativePrincipalAmount: '88000',
+        cumulativeDividendShare: '12.00',
+        cumulativePrincipalShare: '88.00',
       },
     ],
     total: {
@@ -209,6 +214,10 @@ export const periodReturn = (overrides: Partial<PeriodReturnResponse> = {}): Per
       afterTaxPrincipalAmount: '95500',
       afterTaxProfit: '14500',
       afterTaxReturnRate: '15.18',
+      cumulativeAfterTaxDividendAmount: '12000',
+      cumulativePrincipalAmount: '88000',
+      cumulativeDividendShare: '12.00',
+      cumulativePrincipalShare: '88.00',
     },
   },
   ...overrides,

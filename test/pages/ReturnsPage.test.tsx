@@ -34,21 +34,32 @@ describe('ReturnsPage', () => {
     expect(screen.queryByText('+16,000원')).toBeNull();
   });
 
-  it('총수익 카드와 종합 표에 실제 원금(기준금액 − 세후 배당금)을 세전/세후로 보여준다', async () => {
+  it('총수익 카드와 종합 표의 배당금·실제 원금은 세전/세후·기간과 관계없이 첫 매수일부터의 세후 배당 누계로 원금 대비 비율', async () => {
     setup();
-    expect(await screen.findByText('실제 원금(세전)')).toBeInTheDocument();
+    expect((await screen.findAllByText('실제 원금')).length).toBeGreaterThan(0);
     const totalRow = () => screen.getByText('합계').closest('tr') as HTMLElement;
-    // 세전 표시여도 실제 원금은 재투자한 세후 배당으로 계산 (105,000 − 9,500)
-    expect(within(totalRow()).getByText('95,500원')).toBeInTheDocument();
+    const check = () => {
+      // 카드: 원금 100,000 = 세후 배당 누계 12,000 (12%) + 실제 원금 88,000 (88%)
+      expect(screen.getAllByText('배당금(세후 누적)').length).toBe(2);
+      expect(screen.getByText('12,000원 (원금 대비 12.00%)')).toBeInTheDocument();
+      expect(screen.getByText('88,000원 (원금 대비 88.00%)')).toBeInTheDocument();
+      // 종합 표: 금액 오른쪽에 원금 대비 %
+      expect(screen.getByRole('columnheader', { name: '배당금(세후 누적)' })).toBeInTheDocument();
+      expect(within(totalRow()).getByText('12,000원')).toBeInTheDocument();
+      expect(within(totalRow()).getByText('(12.00%)')).toBeInTheDocument();
+      expect(within(totalRow()).getByText('88,000원')).toBeInTheDocument();
+      expect(within(totalRow()).getByText('(88.00%)')).toBeInTheDocument();
+    };
+    check();
 
     fireEvent.click(screen.getByRole('button', { name: '세후' }));
-    expect(screen.getByText('실제 원금(세후)')).toBeInTheDocument();
-    expect(within(totalRow()).getByText('95,500원')).toBeInTheDocument();
+    expect(screen.queryByText(/^실제 원금\(/)).toBeNull();
+    check();
   });
 
   it('실제 원금이 0 이하라 수익률이 null이면 -로 보여준다', async () => {
     const data = periodReturn();
-    const item = { ...data.total.items[0], principalAmount: '-1000', returnRate: null };
+    const item = { ...data.total.items[0], cumulativePrincipalAmount: '-1000', returnRate: null };
     setup({ ...data, total: { ...data.total, items: [item] } });
     const row = (await screen.findAllByText('삼성전자'))
       .map((el) => el.closest('tr') as HTMLElement)
@@ -98,6 +109,8 @@ describe('ReturnsPage', () => {
     expect(screen.queryByText('기준금액')).toBeNull();
     expect(screen.queryByRole('columnheader', { name: '기준금액' })).toBeNull();
     expect(screen.getByText('원금 대비 10.48%')).toBeInTheDocument();
+    expect(screen.getByText('12,000원 (원금 대비 12.00%)')).toBeInTheDocument();
+    expect(screen.getByText('88,000원 (원금 대비 88.00%)')).toBeInTheDocument();
     expect(screen.queryByText(/시작일 전 매수분은/)).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: '평가금액' }));
@@ -188,9 +201,9 @@ describe('ReturnsPage', () => {
 
   it('월별 추이 표는 서버의 실제 원금·수익금·수익률을 보여 준다', async () => {
     const month = dayjs().format('YYYY-MM');
-    // 원금 100,000 − 누적배당 10,000 = 실제 원금 90,000, 평가 99,000 → 수익금 +9,000 (+10.00%)
+    // 원금 100,000 − 세후 누적배당 8,460 = 실제 원금 91,540, 평가 99,000 + 세전 누적배당 10,000 − 원금 → 수익금 +9,000 (+9.83%)
     const current = currentMonthBalance(
-      [{ securityId: 'KR1', name: '삼성전자', purchaseAmount: '100000', evaluationAmount: '99000', dividendAmount: '10000' }],
+      [{ securityId: 'KR1', name: '삼성전자', purchaseAmount: '100000', evaluationAmount: '99000', dividendAmount: '10000', afterTaxDividendAmount: '8460' }],
       month,
     );
     mockApi({
@@ -200,9 +213,9 @@ describe('ReturnsPage', () => {
     });
     renderPage(<ReturnsPage />, { route: '/returns' });
     const monthRow = (await screen.findByText(dayjs().format('YYYY년 M월'))).closest('tr') as HTMLElement;
-    expect(within(monthRow).getByText('90,000원')).toBeInTheDocument();
+    expect(within(monthRow).getByText('91,540원')).toBeInTheDocument();
     expect(within(monthRow).getByText('+9,000원')).toBeInTheDocument();
-    expect(within(monthRow).getByText('+10.00%')).toBeInTheDocument();
+    expect(within(monthRow).getByText('+9.83%')).toBeInTheDocument();
   });
 
   it('URL의 계좌 필터를 수익률·월별 추이 요청에 넣는다', async () => {
