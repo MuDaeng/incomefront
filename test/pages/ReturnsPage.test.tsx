@@ -22,23 +22,24 @@ describe('ReturnsPage', () => {
     setup();
     expect(await screen.findByText(/^총수익 세전/)).toBeInTheDocument();
     expect(screen.getAllByText('+16,000원').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('+17.02%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('+16.75%').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: '세후' }));
 
     expect(screen.getByText(/^총수익 세후/)).toBeInTheDocument();
     expect(screen.getAllByText('+14,500원').length).toBeGreaterThan(0);
     expect(screen.getAllByText('+15.18%').length).toBeGreaterThan(0);
-    expect(screen.queryByText('+17.02%')).toBeNull();
+    expect(screen.queryByText('+16.75%')).toBeNull();
     expect(screen.getByText('배당금 (세후)')).toBeInTheDocument();
     expect(screen.queryByText('+16,000원')).toBeNull();
   });
 
-  it('총수익 카드와 종합 표에 실제 원금(기준금액 − 배당금)을 세전/세후로 보여준다', async () => {
+  it('총수익 카드와 종합 표에 실제 원금(기준금액 − 세후 배당금)을 세전/세후로 보여준다', async () => {
     setup();
     expect(await screen.findByText('실제 원금(세전)')).toBeInTheDocument();
     const totalRow = () => screen.getByText('합계').closest('tr') as HTMLElement;
-    expect(within(totalRow()).getByText('94,000원')).toBeInTheDocument();
+    // 세전 표시여도 실제 원금은 재투자한 세후 배당으로 계산 (105,000 − 9,500)
+    expect(within(totalRow()).getByText('95,500원')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '세후' }));
     expect(screen.getByText('실제 원금(세후)')).toBeInTheDocument();

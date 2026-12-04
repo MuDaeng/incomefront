@@ -110,7 +110,7 @@ export function ReturnsPage() {
     <>
       <PageHeader
         title="기간 수익률"
-        subtitle={`종료일 보유분 평가손익 + 기간 중 받은 배당금(${TAX_MODE_LABEL[taxMode]}) = 총수익. 배당은 전액 재투자했다고 보고 수익률은 실제 원금(기준금액 − 배당금) 대비`}
+        subtitle={`종료일 보유분 평가손익 + 기간 중 받은 배당금(${TAX_MODE_LABEL[taxMode]}) = 총수익. 배당은 전액 재투자했다고 보고 수익률은 실제 원금(기준금액 − 세후 배당금) 대비`}
         action={
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <TaxModeToggle value={taxMode} onChange={setTaxMode} />

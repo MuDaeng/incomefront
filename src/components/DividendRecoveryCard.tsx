@@ -27,7 +27,7 @@ export const RECOVERY_NOTE =
   '현재 주가와 최근 12개월 배당(세전)이 유지된다고 가정한 추정이에요. 누적 배당금에는 이미 매도한 수량이 받은 배당도 포함돼요.';
 
 /**
- * 평가금액이 실제 원금(원금 − 누적배당금)보다 적은 보유 종목과, 지금 배당으로 손실을 메우기까지의 예상 기간.
+ * 평가금액이 실제 원금(원금 − 세후 누적배당금)보다 적은 보유 종목과, 지금 배당으로 손실을 메우기까지의 예상 기간.
  * 손실 종목이 없거나 조회에 실패하면 카드 안에 안내 문구를 보여 준다.
  */
 export function DividendRecoveryCard({
@@ -50,7 +50,7 @@ export function DividendRecoveryCard({
     <Card sx={{ mt: 2 }}>
       <CardHeader
         title="배당으로 원금 회복"
-        subheader={`평가금액이 실제 원금(원금 − 누적 배당금, 배당 재투자 가정)보다 적은 종목 · ${RECOVERY_NOTE}`}
+        subheader={`평가금액이 실제 원금(원금 − 세후 누적 배당금, 배당 재투자 가정)보다 적은 종목 · ${RECOVERY_NOTE}`}
         slotProps={{ title: { variant: 'h6' }, subheader: { variant: 'caption' } }}
       />
       {isLoading ? (

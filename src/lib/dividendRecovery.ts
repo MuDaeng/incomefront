@@ -4,14 +4,14 @@ import { toNumber } from './format';
 
 /**
  * 배당으로 원금 회복 예상 (현재 보유 중이고 평가금액 < 실제 원금인 종목).
- * 배당은 전액 재투자했다고 보므로 실제 원금 = 원금 − 누적배당금 (GET /balance/monthly 서버 값)
+ * 배당은 전액 재투자했다고 보므로 실제 원금 = 원금 − 세후 누적배당금 (GET /balance/monthly 서버 값)
  */
 export interface DividendRecoveryItem {
   securityId: string;
   symbol: string;
   name: string;
   currency: Currency;
-  /** 실제 원금 = 원금 − 누적배당금 (원화) */
+  /** 실제 원금 = 원금 − 세후 누적배당금 (원화) */
   principalAmount: number;
   /** 평가금액 (원화) */
   evaluationAmount: number;

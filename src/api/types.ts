@@ -462,9 +462,11 @@ export interface MonthlyBalanceTotal {
   evaluationAmount: string;
   /** 누적배당금: 처음부터 기준일까지 지급된 배당금 합계 (from 이전 포함) */
   dividendAmount: string;
-  /** 실제 원금 = 원금 − 누적배당금 (배당은 전액 재투자해 원금에 들어 있다고 봄) */
+  /** 세후 누적배당금. 재투자하는 돈이므로 실제 원금은 항상 이 값으로 계산 */
+  afterTaxDividendAmount: string;
+  /** 실제 원금 = 원금 − 세후 누적배당금 (세후 배당을 전액 재투자해 원금에 들어 있다고 봄) */
   principalAmount: string;
-  /** 실제 수익금 = (평가금액 − 원금) + 누적배당금 */
+  /** 실제 수익금 = (평가금액 − 원금) + 누적배당금(세전) */
   profit: string;
   /** 실제 수익률(%) = 실제 수익금 / 실제 원금. 실제 원금이 0 이하면 null */
   returnRate: string | null;
@@ -692,9 +694,9 @@ export interface TotalReturnItem extends AfterTaxReturnFields {
   baseAmount: string;
   evaluationAmount: string;
   dividendAmount: string;
-  /** 실제 원금 = 기준금액 − 배당금 (배당은 전액 재투자해 기준금액에 들어 있다고 봄) */
+  /** 실제 원금 = 기준금액 − 세후 배당금 (세전/세후 표시와 관계없이 재투자한 세후 배당으로 계산) */
   principalAmount: string;
-  /** 실제 수익금 = (평가금액 − 기준금액) + 배당금 */
+  /** 실제 수익금 = (평가금액 − 기준금액) + 배당금(세전) */
   profit: string;
   /** 실제 원금 대비 수익률(%). 실제 원금이 0 이하면 null */
   returnRate: string | null;
