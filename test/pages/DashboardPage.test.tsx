@@ -1,8 +1,14 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { BalanceItem } from '../../src/api/types';
 import { DashboardPage } from '../../src/pages/DashboardPage';
 import { accountList, dividendMetrics, integratedBalance, periodReturn } from '../fixtures';
 import { apiError, mockApi, renderPage, requestCalls } from '../testUtils';
 
+const navigateMock = vi.hoisted(() => vi.fn());
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNavigate: () => navigateMock,
+}));
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
 
 const setup = (balance = integratedBalance(), route = '/', returns: unknown = periodReturn()) => {
@@ -18,6 +24,8 @@ const setup = (balance = integratedBalance(), route = '/', returns: unknown = pe
 };
 
 describe('DashboardPage', () => {
+  beforeEach(() => navigateMock.mockClear());
+
   it('보유 종목은 이름·심볼과 계좌별 수량 칩으로 보여주고 ISIN은 숨긴다', async () => {
     setup();
     expect((await screen.findAllByText('삼성전자')).length).toBeGreaterThan(0);
@@ -119,6 +127,85 @@ describe('DashboardPage', () => {
       expect(await screen.findByText('서버 오류')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: '다시 시도' }));
       await waitFor(() => expect(requestCalls('GET', '/balance/returns').length).toBeGreaterThan(1));
+    });
+  });
+
+  describe('보유 종목 표 정렬', () => {
+    const holding = (overrides: Partial<BalanceItem>): BalanceItem => ({ ...integratedBalance().items[0], ...overrides });
+    const balance = () =>
+      integratedBalance({
+        items: [
+          holding({ securityId: 'A', name: '가나다', krwEvaluationAmount: '300000', krwPurchaseAmount: '250000', returnRate: '20.00' }),
+          holding({
+            securityId: 'B',
+            name: '라마바',
+            currency: 'USD',
+            currentPrice: '100',
+            krwEvaluationAmount: '900000',
+            krwPurchaseAmount: '1000000',
+            returnRate: '-10.00',
+          }),
+          holding({ securityId: 'C', name: '사아자', krwEvaluationAmount: '500000', krwPurchaseAmount: '480000', returnRate: '4.17' }),
+        ],
+      });
+    const names = () =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell')[0].textContent ?? '')
+        .map((text) => ['가나다', '라마바', '사아자'].find((n) => text.includes(n)));
+    const header = (name: string) => screen.getByRole('columnheader', { name });
+    const ready = async () => {
+      setup(balance());
+      await screen.findByRole('columnheader', { name: '평가금액' });
+    };
+
+    it('처음에는 평가금액 내림차순이고 평가금액 헤더에 정렬 표시가 있다', async () => {
+      await ready();
+      expect(names()).toEqual(['라마바', '사아자', '가나다']);
+      expect(header('평가금액')).toHaveAttribute('aria-sort', 'descending');
+      fireEvent.click(within(header('평가금액')).getByRole('button'));
+      expect(names()).toEqual(['가나다', '사아자', '라마바']);
+      expect(header('평가금액')).toHaveAttribute('aria-sort', 'ascending');
+    });
+
+    it('수익률 헤더는 처음 누르면 내림차순, 다시 누르면 오름차순', async () => {
+      await ready();
+      fireEvent.click(within(header('수익률')).getByRole('button'));
+      expect(names()).toEqual(['가나다', '사아자', '라마바']);
+      expect(header('수익률')).toHaveAttribute('aria-sort', 'descending');
+      expect(header('평가금액')).not.toHaveAttribute('aria-sort');
+      fireEvent.click(within(header('수익률')).getByRole('button'));
+      expect(names()).toEqual(['라마바', '사아자', '가나다']);
+    });
+
+    it('평가손익은 원화 환산 손익으로 정렬한다', async () => {
+      await ready();
+      fireEvent.click(within(header('평가손익')).getByRole('button'));
+      // 가나다 +50,000 / 사아자 +20,000 / 라마바 -100,000
+      expect(names()).toEqual(['가나다', '사아자', '라마바']);
+    });
+
+    it('현재가 헤더에는 정렬 버튼이 없다', async () => {
+      await ready();
+      expect(within(header('현재가')).queryByRole('button')).toBeNull();
+      expect(within(header('종목')).getByRole('button')).toBeInTheDocument();
+    });
+
+    it('정렬 헤더를 눌러도 종목 행 클릭(상세 이동)은 일어나지 않는다', async () => {
+      await ready();
+      fireEvent.click(within(header('수익률')).getByRole('button'));
+      expect(navigateMock).not.toHaveBeenCalled();
+    });
+
+    it('전체·국내·미국 필터를 바꿔도 정렬을 유지한다', async () => {
+      await ready();
+      fireEvent.click(within(header('수익률')).getByRole('button'));
+      fireEvent.click(screen.getByRole('button', { name: '국내' }));
+      expect(names()).toEqual(['가나다', '사아자']);
+      expect(header('수익률')).toHaveAttribute('aria-sort', 'descending');
+      fireEvent.click(screen.getByRole('button', { name: '전체' }));
+      expect(names()).toEqual(['가나다', '사아자', '라마바']);
     });
   });
 

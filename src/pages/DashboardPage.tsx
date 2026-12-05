@@ -36,6 +36,7 @@ import {
 import { useLayout } from '../components/Layout';
 import { AccountAmountChips } from '../components/SecurityCompanySelect';
 import { CurrencyChip, SymbolChip } from '../components/SecuritySearch';
+import { SortableHeaderCell } from '../components/SortableHeaderCell';
 import {
   formatDate,
   formatExchangeRate,
@@ -53,6 +54,8 @@ import { accountLabel, securityDetailPath } from '../lib/account';
 import { useAccountParam } from '../lib/useAccountParam';
 import { monthlyAverage } from '../lib/dividendMetrics';
 import { principalAllocation } from '../lib/principalAllocation';
+import { DEFAULT_HOLDINGS_SORT, HOLDINGS_SORT_VALUES, type HoldingsSortKey } from '../lib/holdingsSort';
+import { applySort, nextSort, type SortState } from '../lib/tableSort';
 
 type Filter = 'ALL' | 'KRW' | 'USD';
 
@@ -67,12 +70,17 @@ export function DashboardPage() {
   const selectedAccount = accounts?.find((a) => a.id === accountId);
   const [filter, setFilter] = useState<Filter>('ALL');
 
+  // 정렬은 전체/국내/미국 필터를 바꿔도 유지한다
+  const [sort, setSort] = useState<SortState<HoldingsSortKey>>(DEFAULT_HOLDINGS_SORT);
+
   const items = useMemo(
     () =>
-      (data?.items ?? [])
-        .filter((i) => filter === 'ALL' || i.currency === filter)
-        .sort((a, b) => toNumber(b.krwEvaluationAmount) - toNumber(a.krwEvaluationAmount)),
-    [data, filter],
+      applySort(
+        (data?.items ?? []).filter((i) => filter === 'ALL' || i.currency === filter),
+        sort,
+        HOLDINGS_SORT_VALUES,
+      ),
+    [data, filter, sort],
   );
 
   const registerButton = (
@@ -238,7 +246,13 @@ export function DashboardPage() {
                 </ToggleButtonGroup>
               }
             />
-            <HoldingsTable items={items} accountId={accountId} accounts={accounts} />
+            <HoldingsTable
+              items={items}
+              sort={sort}
+              onSort={(key) => setSort((current) => nextSort(current, key))}
+              accountId={accountId}
+              accounts={accounts}
+            />
           </Card>
         </Grid>
       </Grid>
@@ -253,10 +267,14 @@ const formatRateRaw = (v: string) => {
 
 function HoldingsTable({
   items,
+  sort,
+  onSort,
   accountId,
   accounts,
 }: {
-  items: BalanceItem[];
+  items: readonly BalanceItem[];
+  sort: SortState<HoldingsSortKey>;
+  onSort: (key: HoldingsSortKey) => void;
   /** 상세 화면에도 같은 계좌 필터를 넘긴다 */
   accountId?: number;
   /** 계좌 칩 이름에서 같은 증권사·타입 계좌를 구분할 때 쓴다 */
@@ -268,13 +286,14 @@ function HoldingsTable({
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>종목</TableCell>
-            <TableCell align="right">보유수량</TableCell>
+            <SortableHeaderCell label="종목" sortKey="name" sort={sort} onSort={onSort} />
+            <SortableHeaderCell label="보유수량" sortKey="amount" sort={sort} onSort={onSort} align="right" />
+            {/* 현재가는 원화·달러가 섞여 있어 정렬하지 않는다 */}
             <TableCell align="right">현재가</TableCell>
-            <TableCell align="right">매입평균가</TableCell>
-            <TableCell align="right">평가금액</TableCell>
-            <TableCell align="right">평가손익</TableCell>
-            <TableCell align="right">수익률</TableCell>
+            <SortableHeaderCell label="매입평균가" sortKey="averagePrice" sort={sort} onSort={onSort} align="right" />
+            <SortableHeaderCell label="평가금액" sortKey="evaluation" sort={sort} onSort={onSort} align="right" />
+            <SortableHeaderCell label="평가손익" sortKey="profit" sort={sort} onSort={onSort} align="right" />
+            <SortableHeaderCell label="수익률" sortKey="returnRate" sort={sort} onSort={onSort} align="right" />
           </TableRow>
         </TableHead>
         <TableBody>
