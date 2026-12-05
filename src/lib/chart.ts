@@ -11,3 +11,7 @@ export const CHART_COLORS = [
 
 export const KRW_COLOR = CHART_COLORS[0];
 export const USD_COLOR = CHART_COLORS[1];
+
+/** 자산 구성 카드 원금 탭: 실제 원금 / 세후 배당금 */
+export const PRINCIPAL_COLOR = CHART_COLORS[2];
+export const DIVIDEND_COLOR = CHART_COLORS[1];

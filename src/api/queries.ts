@@ -128,10 +128,16 @@ export const useDividendMetrics = (accountId?: number) =>
     placeholderData: keepPreviousData,
   });
 
-/** 기간 수익률. from을 생략하면 처음부터(모든 매수분의 기준금액 = 원금). accountId를 주면 그 계좌 매수분·보유 수량으로만 계산 */
-export const usePeriodReturn = (from: string | undefined, to: string, accountId?: number) =>
+/** 기간 수익률. from을 생략하면 처음부터(모든 매수분의 기준금액 = 원금). accountId를 주면 그 계좌 매수분·보유 수량으로만 계산. enabled=false면 요청하지 않는다 */
+export const usePeriodReturn = (
+  from: string | undefined,
+  to: string,
+  accountId?: number,
+  enabled = true,
+) =>
   useQuery({
     queryKey: queryKeys.returns(from, to, accountId),
+    enabled,
     queryFn: ({ signal }) =>
       request<PeriodReturnResponse>('/balance/returns', {
         query: { from, to, accountId },

@@ -20,9 +20,10 @@ import {
 import { PieChart } from '@mui/x-charts/PieChart';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAccounts, useDividendMetrics, useIntegratedBalance } from '../api/queries';
-import type { Account, BalanceItem } from '../api/types';
+import { useAccounts, useDividendMetrics, useIntegratedBalance, usePeriodReturn } from '../api/queries';
+import type { Account, BalanceItem, TotalReturnSummary } from '../api/types';
 import { AccountSelect } from '../components/AccountSelect';
+import { PRESETS } from '../components/DateRangeBar';
 import {
   EmptyState,
   ErrorAlert,
@@ -51,6 +52,7 @@ import { CHART_COLORS, KRW_COLOR, USD_COLOR } from '../lib/chart';
 import { accountLabel, securityDetailPath } from '../lib/account';
 import { useAccountParam } from '../lib/useAccountParam';
 import { monthlyAverage } from '../lib/dividendMetrics';
+import { principalAllocation } from '../lib/principalAllocation';
 
 type Filter = 'ALL' | 'KRW' | 'USD';
 
@@ -216,7 +218,7 @@ export function DashboardPage() {
 
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, lg: 4 }}>
-          <AllocationCard items={data.items} />
+          <AllocationCard items={data.items} accountId={accountId} />
         </Grid>
         <Grid size={{ xs: 12, lg: 8 }}>
           <Card>
@@ -353,8 +355,46 @@ function Secondary({ children }: { children: React.ReactNode }) {
   );
 }
 
-function AllocationCard({ items }: { items: BalanceItem[] }) {
-  const [by, setBy] = useState<'security' | 'currency'>('security');
+type AllocationBy = 'security' | 'currency' | 'principal';
+
+interface PieSlice {
+  id: string;
+  label: string;
+  value: number;
+  color: string;
+}
+
+/** 자산 구성 파이차트 (도넛). 툴팁은 금액 + 조각 합계 대비 % */
+function AllocationPie({ data }: { data: PieSlice[] }) {
+  const sum = data.reduce((s, d) => s + d.value, 0);
+  return (
+    <PieChart
+      height={220}
+      hideLegend
+      series={[
+        {
+          data,
+          innerRadius: 60,
+          outerRadius: 100,
+          paddingAngle: 1,
+          cornerRadius: 3,
+          valueFormatter: (v) => `${formatKrw(v.value)} (${((v.value / sum) * 100).toFixed(1)}%)`,
+        },
+      ]}
+    />
+  );
+}
+
+function LegendSwatch({ color }: { color: string }) {
+  return <Box sx={{ width: 10, height: 10, borderRadius: '3px', bgcolor: color, flexShrink: 0 }} />;
+}
+
+function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?: number }) {
+  const [by, setBy] = useState<AllocationBy>('security');
+  const isPrincipal = by === 'principal';
+  // 원금 탭을 열 때만 /balance/returns (from 없음 = 처음부터, to = 전체 프리셋과 같은 오늘)를 부른다
+  const [to] = useState(() => PRESETS.sinceStart.range().to!);
+  const returns = usePeriodReturn(undefined, to, accountId, isPrincipal);
 
   const data = useMemo(() => {
     if (by === 'currency') {
@@ -388,45 +428,82 @@ function AllocationCard({ items }: { items: BalanceItem[] }) {
         title="자산 구성"
         slotProps={{ title: { variant: 'h6' } }}
         action={
-          <ToggleButtonGroup size="small" exclusive value={by} onChange={(_, v) => v && setBy(v)}>
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={by}
+            onChange={(_, v: AllocationBy | null) => v && setBy(v)}
+          >
             <ToggleButton value="security">종목</ToggleButton>
             <ToggleButton value="currency">시장</ToggleButton>
+            <ToggleButton value="principal">원금</ToggleButton>
           </ToggleButtonGroup>
         }
       />
       <CardContent sx={{ pt: 0 }}>
-        <PieChart
-          height={220}
-          hideLegend
-          series={[
-            {
-              data,
-              innerRadius: 60,
-              outerRadius: 100,
-              paddingAngle: 1,
-              cornerRadius: 3,
-              valueFormatter: (v) => `${formatKrw(v.value)} (${((v.value / sum) * 100).toFixed(1)}%)`,
-            },
-          ]}
-        />
-        <Stack spacing={0.75} sx={{ mt: 2 }}>
-          {data.map((d) => (
-            <Stack key={d.id} direction="row" sx={{ justifyContent: 'space-between', gap: 2 }}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
-                <Box
-                  sx={{ width: 10, height: 10, borderRadius: '3px', bgcolor: d.color, flexShrink: 0 }}
-                />
-                <Typography variant="body2" noWrap>
-                  {d.label}
-                </Typography>
-              </Stack>
-              <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
-                {((d.value / sum) * 100).toFixed(1)}%
-              </Typography>
+        {isPrincipal ? (
+          returns.isLoading ? (
+            <Loading minHeight={220} />
+          ) : returns.error ? (
+            <ErrorAlert error={returns.error} onRetry={() => returns.refetch()} />
+          ) : returns.data ? (
+            <PrincipalAllocationBody total={returns.data.total.total} />
+          ) : null
+        ) : (
+          <>
+            <AllocationPie data={data} />
+            <Stack spacing={0.75} sx={{ mt: 2 }}>
+              {data.map((d) => (
+                <Stack key={d.id} direction="row" sx={{ justifyContent: 'space-between', gap: 2 }}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <LegendSwatch color={d.color} />
+                    <Typography variant="body2" noWrap>
+                      {d.label}
+                    </Typography>
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
+                    {((d.value / sum) * 100).toFixed(1)}%
+                  </Typography>
+                </Stack>
+              ))}
             </Stack>
-          ))}
-        </Stack>
+          </>
+        )}
       </CardContent>
     </Card>
+  );
+}
+
+/** 원금 탭: 원금 합계 한 줄 + 실제 원금·세후 배당금 파이차트와 범례(금액 + 서버 %) */
+function PrincipalAllocationBody({ total }: { total: TotalReturnSummary }) {
+  const { purchaseAmount, slices, rows } = principalAllocation(total);
+  return (
+    <>
+      {slices.length > 0 ? (
+        <AllocationPie data={slices} />
+      ) : (
+        <Typography color="text.secondary" sx={{ py: 10, textAlign: 'center' }}>
+          표시할 원금이 없어요
+        </Typography>
+      )}
+      <Stack spacing={0.75} sx={{ mt: 2 }}>
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          원금 {formatKrw(purchaseAmount)}
+        </Typography>
+        {rows.map((r) => (
+          <Stack key={r.id} direction="row" sx={{ justifyContent: 'space-between', gap: 2 }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+              <LegendSwatch color={r.color} />
+              <Typography variant="body2" noWrap>
+                {r.label}
+              </Typography>
+            </Stack>
+            <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
+              {r.share === null ? formatKrw(r.amount) : `${formatKrw(r.amount)} ${formatPercent(r.share)}`}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+    </>
   );
 }
