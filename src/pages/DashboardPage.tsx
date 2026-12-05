@@ -55,7 +55,8 @@ import { useAccountParam } from '../lib/useAccountParam';
 import { monthlyAverage } from '../lib/dividendMetrics';
 import { principalAllocation } from '../lib/principalAllocation';
 import { DEFAULT_HOLDINGS_SORT, HOLDINGS_SORT_VALUES, type HoldingsSortKey } from '../lib/holdingsSort';
-import { applySort, nextSort, type SortState } from '../lib/tableSort';
+import { applySort, type SortState } from '../lib/tableSort';
+import { useTableSort } from '../lib/useTableSort';
 
 type Filter = 'ALL' | 'KRW' | 'USD';
 
@@ -71,7 +72,7 @@ export function DashboardPage() {
   const [filter, setFilter] = useState<Filter>('ALL');
 
   // 정렬은 전체/국내/미국 필터를 바꿔도 유지한다
-  const [sort, setSort] = useState<SortState<HoldingsSortKey>>(DEFAULT_HOLDINGS_SORT);
+  const { sort, onSort } = useTableSort<HoldingsSortKey>(DEFAULT_HOLDINGS_SORT);
 
   const items = useMemo(
     () =>
@@ -249,7 +250,7 @@ export function DashboardPage() {
             <HoldingsTable
               items={items}
               sort={sort}
-              onSort={(key) => setSort((current) => nextSort(current, key))}
+              onSort={onSort}
               accountId={accountId}
               accounts={accounts}
             />

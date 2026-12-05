@@ -54,7 +54,8 @@ import {
   toNumber,
 } from '../lib/format';
 import { addIsoDays } from '../lib/isoDate';
-import { applySort, nextSort, type SortState, type SortValue } from '../lib/tableSort';
+import { applySort, type SortValue } from '../lib/tableSort';
+import { useTableSort } from '../lib/useTableSort';
 
 type TotalItem = PeriodReturnResponse['total']['items'][number];
 type EvaluationItem = PeriodReturnResponse['evaluation']['items'][number];
@@ -78,12 +79,6 @@ type EvaluationSortKey =
   | 'profit'
   | 'returnRate';
 type DividendSortKey = 'name' | 'usdAmount' | 'krwAmount';
-
-/** 정렬 상태와 열 제목 클릭 처리 (표마다 따로, 탭을 바꾸면 초기화) */
-const useSort = <K extends string>() => {
-  const [sort, setSort] = useState<SortState<K>>(null);
-  return { sort, onSort: (key: K) => setSort((current) => nextSort(current, key)) };
-};
 
 const num = (value: string | null | undefined): SortValue => (value ? toNumber(value) : null);
 
@@ -358,7 +353,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
   const t = data.total.total;
   const hasBase = data.from !== null;
   const tv = totalReturnView(t, taxMode);
-  const { sort, onSort } = useSort<TotalSortKey>();
+  const { sort, onSort } = useTableSort<TotalSortKey>();
   const items = useMemo(() => {
     const values: Record<TotalSortKey, (i: TotalItem) => SortValue> = {
       name: (i) => i.name,
@@ -438,7 +433,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
 function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
   const t = data.evaluation.total;
   const hasBase = data.from !== null;
-  const { sort, onSort } = useSort<EvaluationSortKey>();
+  const { sort, onSort } = useTableSort<EvaluationSortKey>();
   const items = useMemo(() => {
     const values: Record<EvaluationSortKey, (i: EvaluationItem) => SortValue> = {
       name: (i) => i.name,
@@ -531,7 +526,7 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
 function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: TaxMode }) {
   const total = dividendSumView(data.dividend.total, taxMode);
   const taxLabel = TAX_MODE_LABEL[taxMode];
-  const { sort, onSort } = useSort<DividendSortKey>();
+  const { sort, onSort } = useTableSort<DividendSortKey>();
   const items = useMemo(() => {
     const values: Record<DividendSortKey, (i: DividendItem) => SortValue> = {
       name: (i) => i.name,
