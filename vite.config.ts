@@ -1,9 +1,29 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { THEME_COLOR, buildWebManifest } from './src/lib/brandColors';
+
+/** primary 색을 src/lib/brandColors.ts 한 곳에서 index.html theme-color와 /manifest.json에 채운다 */
+function themeColorPlugin(): Plugin {
+  const manifest = () => JSON.stringify(buildWebManifest(), null, 2) + '\n';
+  return {
+    name: 'theme-color',
+    transformIndexHtml: (html) => html.replaceAll('%THEME_COLOR%', THEME_COLOR),
+    configureServer(server) {
+      server.middlewares.use('/manifest.json', (_req, res) => {
+        res.setHeader('Content-Type', 'application/manifest+json');
+        res.end(manifest());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'manifest.json', source: manifest() });
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), themeColorPlugin()],
   server: {
     // Google 로그인은 백엔드 FRONTEND_URL(http://localhost:3000)로만 돌아온다
     port: 3000,

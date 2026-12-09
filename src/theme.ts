@@ -1,5 +1,6 @@
 import { createTheme } from '@mui/material/styles';
 import { koKR } from '@mui/material/locale';
+import { PRIMARY_DARK, PRIMARY_LIGHT } from './lib/brandColors';
 
 export const theme = createTheme(
   {
@@ -7,14 +8,14 @@ export const theme = createTheme(
     colorSchemes: {
       light: {
         palette: {
-          primary: { main: '#1B7F5C' },
+          primary: { main: PRIMARY_LIGHT },
           secondary: { main: '#C77D1A' },
           background: { default: '#F5F7F6', paper: '#FFFFFF' },
         },
       },
       dark: {
         palette: {
-          primary: { main: '#4CC79A' },
+          primary: { main: PRIMARY_DARK },
           secondary: { main: '#F0A64A' },
           background: { default: '#0F1412', paper: '#171E1B' },
         },
