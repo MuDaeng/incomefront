@@ -7,14 +7,14 @@ export const theme = createTheme(
     colorSchemes: {
       light: {
         palette: {
-          primary: { main: '#4CC79A', contrastText: '#FFFFFF' },
+          primary: { main: '#1B7F5C' },
           secondary: { main: '#C77D1A' },
           background: { default: '#F5F7F6', paper: '#FFFFFF' },
         },
       },
       dark: {
         palette: {
-          primary: { main: '#7FDDB8' },
+          primary: { main: '#4CC79A' },
           secondary: { main: '#F0A64A' },
           background: { default: '#0F1412', paper: '#171E1B' },
         },
