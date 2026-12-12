@@ -54,7 +54,7 @@ import {
   toNumber,
 } from '../lib/format';
 import { addIsoDays } from '../lib/isoDate';
-import { ROW_HOVER_OVERLAY, SECURITY_NAME_WIDTH, stickyCellSx } from '../lib/stickyColumn';
+import { ROW_HOVER_OVERLAY, stickyCellSx } from '../lib/stickyColumn';
 import { applySort, type SortValue } from '../lib/tableSort';
 import { useTableSort } from '../lib/useTableSort';
 
@@ -602,7 +602,7 @@ function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode:
 function NameCell({ name, currency }: { name: string; currency?: 'KRW' | 'USD' }) {
   return (
     <TableCell sx={stickyCellSx()}>
-      <SecurityLabel name={name} currency={currency} desktopMaxWidth={SECURITY_NAME_WIDTH} fixedWidth />
+      <SecurityLabel name={name} currency={currency} desktopMaxWidth={240} />
     </TableCell>
   );
 }

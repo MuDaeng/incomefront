@@ -31,7 +31,7 @@ import { useAccountParam } from '../lib/useAccountParam';
 import { useTaxMode } from '../lib/useTaxMode';
 import { useTabParam } from '../lib/useTabParam';
 import { rankDividends } from '../lib/dividendRanking';
-import { SECURITY_NAME_WIDTH, stickyCellSx } from '../lib/stickyColumn';
+import { stickyCellSx } from '../lib/stickyColumn';
 import type { DividendHistoryResponse, DividendItem, MonthlyDividend } from '../api/types';
 import {
   EmptyState,
@@ -451,8 +451,6 @@ function DividendRow({ item, today, taxMode }: { item: DividendItem; today: stri
         <SecurityLabel
           name={item.name}
           currency={item.currency}
-          desktopMaxWidth={SECURITY_NAME_WIDTH}
-          fixedWidth
           extra={
             item.taxFree && (
               <Tooltip title="배당 기준일이 관리자가 지정한 감액배당(비과세) 기간이라 세금이 0이에요.">

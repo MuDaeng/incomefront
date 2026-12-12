@@ -51,12 +51,6 @@ export const stickyCheckboxCellSx = ({ header = false }: { header?: boolean } = 
   stickyCellSx({ header, edge: false, width: CHECKBOX_COLUMN_WIDTH, padding: '0 0 0 4px' });
 
 /**
- * 기간 수익률·배당금 페이지 종목 표의 종목명 폭(px, 데스크톱). 두 페이지의 종목 칸은 `SecurityLabel`에
- * `fixedWidth`와 이 값을 줘서 열 개수와 상관없이 같은 폭(모바일 40vw, 데스크톱 이 값)을 쓴다.
- */
-export const SECURITY_NAME_WIDTH = 240;
-
-/**
  * 종목명 글자 스타일. 모바일(sm 미만)은 화면 폭의 40%까지 쓰고 넘치면 다음 줄로 줄바꿈,
  * 데스크톱(sm 이상)은 한 줄에 `desktopMaxWidth`px까지 보이고 넘치면 말줄임(…)이다.
  * `noWrap` prop 대신 `Typography`의 `sx`에 펼쳐 쓴다.
