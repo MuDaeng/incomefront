@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import dayjs from 'dayjs';
 import { ReturnsPage } from '../../src/pages/ReturnsPage';
 import { accountList, currentMonthBalance, monthlyBalance, periodReturn } from '../fixtures';
-import { mockApi, renderPage, requestCalls } from '../testUtils';
+import { columnHeaderTexts, mockApi, renderPage, requestCalls } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
 
@@ -331,5 +331,43 @@ describe('ReturnsPage', () => {
       // 세후: SK하이닉스 9,800 > 삼성전자 9,500
       expect(bodyRows()).toEqual(['SK하이닉스', '삼성전자', '합계']);
     });
+  });
+});
+
+describe('ReturnsPage 표의 고정 열', () => {
+  it.each([[null], ['평가금액'], ['배당금']])('%s 탭 표는 종목이 첫 열이고 합계 칸까지 왼쪽에 고정된다', async (tab) => {
+    setup();
+    if (tab) fireEvent.click(await screen.findByRole('tab', { name: tab }));
+    const header = await screen.findByRole('columnheader', { name: '종목' });
+    const table = header.closest('table') as HTMLElement;
+    expect(columnHeaderTexts(table)[0]).toBe('종목');
+    expect(header).toHaveStyle({ position: 'sticky', left: '0px' });
+    const total = within(table).getByText('합계');
+    expect(total.closest('tr')?.firstElementChild).toBe(total);
+    expect(total).toHaveStyle({ position: 'sticky', left: '0px' });
+    const row = within(table).getAllByRole('row')[1];
+    expect(row.firstElementChild).toHaveStyle({ position: 'sticky', left: '0px' });
+  });
+
+  it('월별 추이 표는 펼침 아이콘 칸과 년월 칸을 함께 고정하고, 펼친 종목 표는 종목을 고정한다', async () => {
+    const month = dayjs().format('YYYY-MM');
+    mockApi({
+      'GET /balance/returns': periodReturn(),
+      'GET /accounts': accountList(),
+      'GET /balance/monthly': currentMonthBalance([{ securityId: 'KR1', name: '삼성전자', purchaseAmount: '1000' }], month),
+    });
+    renderPage(<ReturnsPage />, { route: '/returns' });
+    const monthCell = await screen.findByText(dayjs().format('YYYY년 M월'));
+    const table = screen.getByRole('columnheader', { name: '년월' }).closest('table') as HTMLElement;
+    expect(columnHeaderTexts(table).slice(0, 2)).toEqual(['', '년월']);
+    const [expand, yearMonth] = within(table).getAllByRole('columnheader');
+    expect(expand).toHaveStyle({ position: 'sticky', left: '0px', width: '48px' });
+    expect(yearMonth).toHaveStyle({ position: 'sticky', left: '48px' });
+    expect(monthCell.closest('td')).toHaveStyle({ position: 'sticky', left: '48px' });
+
+    fireEvent.click(screen.getByRole('button', { name: '종목별 보기' }));
+    const itemHeader = await within(table).findByRole('columnheader', { name: '종목' });
+    expect(columnHeaderTexts(itemHeader.closest('table') as HTMLElement)[0]).toBe('종목');
+    expect(itemHeader).toHaveStyle({ position: 'sticky', left: '0px' });
   });
 });

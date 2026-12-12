@@ -31,6 +31,7 @@ import { useAccountParam } from '../lib/useAccountParam';
 import { useTaxMode } from '../lib/useTaxMode';
 import { useTabParam } from '../lib/useTabParam';
 import { rankDividends } from '../lib/dividendRanking';
+import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
 import type { DividendHistoryResponse, DividendItem, MonthlyDividend } from '../api/types';
 import {
   EmptyState,
@@ -427,8 +428,8 @@ function DividendTableHead({ taxMode }: { taxMode: TaxMode }) {
   return (
     <TableHead>
       <TableRow>
+        <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
         <TableCell>지급일</TableCell>
-        <TableCell>종목</TableCell>
         <TableCell>배당락일</TableCell>
         <TableCell>기준일</TableCell>
         <TableCell align="right">주당 배당금</TableCell>
@@ -446,14 +447,10 @@ function DividendRow({ item, today, taxMode }: { item: DividendItem; today: stri
   const view = dividendItemView(item, taxMode);
   return (
     <TableRow hover>
-      <TableCell>
-        {formatDate(item.paymentDate)}
-        {upcoming && <Chip size="small" label="지급 예정" color="warning" variant="outlined" sx={{ ml: 1, height: 20 }} />}
-      </TableCell>
-      <TableCell>
+      <TableCell sx={stickyCellSx()}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <CurrencyChip currency={item.currency} />
-          <Typography variant="body2" noWrap sx={{ maxWidth: 220, fontWeight: 600 }}>
+          <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx() }}>
             {item.name}
           </Typography>
           {item.taxFree && (
@@ -462,6 +459,10 @@ function DividendRow({ item, today, taxMode }: { item: DividendItem; today: stri
             </Tooltip>
           )}
         </Stack>
+      </TableCell>
+      <TableCell>
+        {formatDate(item.paymentDate)}
+        {upcoming && <Chip size="small" label="지급 예정" color="warning" variant="outlined" sx={{ ml: 1, height: 20 }} />}
       </TableCell>
       <TableCell>
         {item.exDividendDate ? (

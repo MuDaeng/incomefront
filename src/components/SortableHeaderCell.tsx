@@ -1,4 +1,5 @@
 import { TableCell, TableSortLabel } from '@mui/material';
+import type { SxProps, Theme } from '@mui/material/styles';
 import type { ReactNode } from 'react';
 import type { SortState } from '../lib/tableSort';
 
@@ -9,12 +10,15 @@ export function SortableHeaderCell<K extends string>({
   sort,
   onSort,
   align,
+  sx,
 }: {
   label: ReactNode;
   sortKey: K;
   sort: SortState<K>;
   onSort: (key: K) => void;
   align?: 'left' | 'right';
+  /** 추가 스타일 (예: 가로 스크롤 때 고정하는 `stickyCellSx`) */
+  sx?: SxProps<Theme>;
 }) {
   const active = sort?.key === sortKey;
   const direction = active ? sort.direction : 'desc';
@@ -22,7 +26,7 @@ export function SortableHeaderCell<K extends string>({
     <TableCell
       align={align}
       sortDirection={active ? direction : false}
-      sx={{ whiteSpace: 'nowrap' }}
+      sx={[{ whiteSpace: 'nowrap' }, ...(Array.isArray(sx) ? sx : [sx])]}
     >
       <TableSortLabel
         active={active}

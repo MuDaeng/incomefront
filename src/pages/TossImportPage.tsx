@@ -40,6 +40,7 @@ import { EmptyState, KeyValue, PageHeader } from '../components/common';
 import { useNotify } from '../components/Notifier';
 import { SecurityCompanySelect } from '../components/SecurityCompanySelect';
 import { accountLabel } from '../lib/account';
+import { CHECKBOX_COLUMN_WIDTH, stickyCellSx, stickyCheckboxCellSx } from '../lib/stickyColumn';
 import type { SecurityCompany } from '../lib/securityCompany';
 import {
   FALL_COLOR,
@@ -508,10 +509,10 @@ function TransactionGrid({ transactions }: { transactions: TossTransaction[] }) 
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
+                  <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
                   <TableCell align="right">#</TableCell>
                   <TableCell>거래일</TableCell>
                   <TableCell>유형</TableCell>
-                  <TableCell>종목</TableCell>
                   <TableCell>시장</TableCell>
                   <TableCell align="right">수량</TableCell>
                   <TableCell align="right">단가</TableCell>
@@ -525,6 +526,7 @@ function TransactionGrid({ transactions }: { transactions: TossTransaction[] }) 
                   const currency: Currency = tx.currency === 'KRW' ? 'KRW' : 'USD';
                   return (
                     <TableRow key={index} hover sx={skipReason ? { opacity: 0.55 } : undefined}>
+                      <TableCell sx={{ ...stickyCellSx(), fontWeight: 600 }}>{tx.symbol ?? '-'}</TableCell>
                       <TableCell align="right" sx={numericSx}>
                         {index + 1}
                       </TableCell>
@@ -532,7 +534,6 @@ function TransactionGrid({ transactions }: { transactions: TossTransaction[] }) 
                       <TableCell>
                         <KindChip kind={kind} />
                       </TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>{tx.symbol ?? '-'}</TableCell>
                       <TableCell sx={numericSx}>
                         {tx.marketCountry} · {tx.currency}
                       </TableCell>
@@ -874,8 +875,8 @@ function ResultStep({
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell padding="checkbox" />
-                  <TableCell>종목</TableCell>
+                  <TableCell padding="checkbox" sx={stickyCheckboxCellSx({ header: true })} />
+                  <TableCell sx={stickyCellSx({ header: true, left: CHECKBOX_COLUMN_WIDTH })}>종목</TableCell>
                   <TableCell>거래일</TableCell>
                   <TableCell align="right">출고 수량</TableCell>
                   <TableCell align="right">미반환 수량</TableCell>
@@ -886,13 +887,15 @@ function ResultStep({
                   const id = tossTransferKeyId(l.key);
                   return (
                     <TableRow key={id} hover onClick={() => toggle(id)} sx={{ cursor: 'pointer' }}>
-                      <TableCell padding="checkbox">
+                      <TableCell padding="checkbox" sx={stickyCheckboxCellSx()}>
                         <Checkbox
                           checked={checked.has(id)}
                           slotProps={{ input: { 'aria-label': '실제 출고' } }}
                         />
                       </TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>{symbolByIsin.get(l.key.isinCode) ?? '-'}</TableCell>
+                      <TableCell sx={{ ...stickyCellSx({ left: CHECKBOX_COLUMN_WIDTH }), fontWeight: 600 }}>
+                        {symbolByIsin.get(l.key.isinCode) ?? '-'}
+                      </TableCell>
                       <TableCell sx={numericSx}>
                         {formatDate(tossTradeDate({ settlementDate: l.key.settlementDate }))}
                       </TableCell>
@@ -937,19 +940,19 @@ function ResultStep({
             <Table size="small">
               <TableHead>
                 <TableRow>
+                  <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
                   <TableCell>유형</TableCell>
-                  <TableCell>종목</TableCell>
                   <TableCell>사유</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {result.skipped.map((s, i) => (
                   <TableRow key={i}>
+                    <TableCell sx={{ ...stickyCellSx(), fontWeight: 600 }}>
+                      {(s.isinCode && symbolByIsin.get(s.isinCode)) || '-'}
+                    </TableCell>
                     <TableCell>
                       <KindChip kind={tossTransactionKind(s)} />
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>
-                      {(s.isinCode && symbolByIsin.get(s.isinCode)) || '-'}
                     </TableCell>
                     <TableCell>{s.reason}</TableCell>
                   </TableRow>

@@ -14,7 +14,11 @@ import { useNavigate } from 'react-router-dom';
 import { securityDetailPath } from '../lib/account';
 import type { DividendRankItem } from '../lib/dividendRanking';
 import { formatKrw, formatMoney } from '../lib/format';
+import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
 import { CurrencyChip } from './SecuritySearch';
+
+/** 순위 칸 폭(px). 뒤따르는 종목 칸의 sticky `left`와 같아야 한다 */
+const RANK_COLUMN_WIDTH = 56;
 
 /** 기간 안에 지급받은 배당금의 종목별 순위 표 (원화 환산 합 순) */
 export function DividendRankingTable({ items, accountId }: { items: DividendRankItem[]; accountId?: number }) {
@@ -24,10 +28,13 @@ export function DividendRankingTable({ items, accountId }: { items: DividendRank
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell align="center" sx={{ width: 56 }}>
+            <TableCell
+              align="center"
+              sx={stickyCellSx({ header: true, edge: false, width: RANK_COLUMN_WIDTH })}
+            >
               순위
             </TableCell>
-            <TableCell>종목</TableCell>
+            <TableCell sx={stickyCellSx({ header: true, left: RANK_COLUMN_WIDTH })}>종목</TableCell>
             <TableCell align="right">지급 횟수</TableCell>
             <TableCell align="right">배당금</TableCell>
             <TableCell align="right">원화 환산</TableCell>
@@ -42,15 +49,18 @@ export function DividendRankingTable({ items, accountId }: { items: DividendRank
               onClick={() => navigate(securityDetailPath(item.securityId, accountId))}
               sx={{ cursor: 'pointer' }}
             >
-              <TableCell align="center">
+              <TableCell
+                align="center"
+                sx={stickyCellSx({ edge: false, width: RANK_COLUMN_WIDTH })}
+              >
                 <Typography variant="body2" sx={{ fontWeight: 700 }}>
                   {idx + 1}
                 </Typography>
               </TableCell>
-              <TableCell>
+              <TableCell sx={stickyCellSx({ left: RANK_COLUMN_WIDTH })}>
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                   <CurrencyChip currency={item.currency} />
-                  <Typography variant="body2" noWrap sx={{ maxWidth: 220, fontWeight: 600 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx() }}>
                     {item.name}
                   </Typography>
                 </Stack>

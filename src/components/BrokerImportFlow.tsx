@@ -49,6 +49,7 @@ import {
 } from '../lib/brokerImport';
 import { FALL_COLOR, formatDate, formatPrice, formatQuantity, RISE_COLOR } from '../lib/format';
 import { securityCompanyLabel } from '../lib/securityCompany';
+import { stickyCellSx } from '../lib/stickyColumn';
 import { AccountSelect } from './AccountSelect';
 import { EmptyState, KeyValue } from './common';
 import { useNotify } from './Notifier';
@@ -448,10 +449,10 @@ function TradeGrid({ company, group }: { company: BrokerImportCompany; group: Gr
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
+                  <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
                   <TableCell align="right">#</TableCell>
                   <TableCell>거래일</TableCell>
                   <TableCell>구분</TableCell>
-                  <TableCell>종목</TableCell>
                   <TableCell>시장</TableCell>
                   <TableCell align="right">수량</TableCell>
                   <TableCell align="right">단가</TableCell>
@@ -461,6 +462,7 @@ function TradeGrid({ company, group }: { company: BrokerImportCompany; group: Gr
               <TableBody>
                 {pageRows.map((row) => (
                   <TableRow key={row.index} hover sx={row.skipReason ? { opacity: 0.55 } : undefined}>
+                    <TableCell sx={{ ...stickyCellSx(), fontWeight: 600 }}>{row.symbol ?? '-'}</TableCell>
                     <TableCell align="right" sx={numericSx}>
                       {row.index + 1}
                     </TableCell>
@@ -468,7 +470,6 @@ function TradeGrid({ company, group }: { company: BrokerImportCompany; group: Gr
                     <TableCell>
                       <SideChip side={row.side} text={row.sideText} />
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>{row.symbol ?? '-'}</TableCell>
                     <TableCell sx={numericSx}>{row.market}</TableCell>
                     <TableCell align="right" sx={numericSx}>
                       {row.quantity === null ? '-' : formatQuantity(row.quantity)}
@@ -729,9 +730,9 @@ function ResultTabs({
                 <Table size="small">
                   <TableHead>
                     <TableRow>
+                      <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
                       <TableCell>거래일</TableCell>
                       <TableCell>구분</TableCell>
-                      <TableCell>종목</TableCell>
                       <TableCell>사유</TableCell>
                     </TableRow>
                   </TableHead>
@@ -741,11 +742,11 @@ function ResultTabs({
                       const side = s.side === 'BUY' ? 'buy' : s.side === 'SELL' ? 'sell' : 'other';
                       return (
                         <TableRow key={i}>
+                          <TableCell sx={{ ...stickyCellSx(), fontWeight: 600 }}>{s.symbol ?? '-'}</TableCell>
                           <TableCell sx={numericSx}>{formatDate(date)}</TableCell>
                           <TableCell>
                             <SideChip side={side} text={s.side} />
                           </TableCell>
-                          <TableCell sx={{ fontWeight: 600 }}>{s.symbol ?? '-'}</TableCell>
                           <TableCell>{s.reason}</TableCell>
                         </TableRow>
                       );

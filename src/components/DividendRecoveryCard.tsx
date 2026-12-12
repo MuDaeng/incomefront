@@ -20,6 +20,7 @@ import type { DividendMetricsItem } from '../api/types';
 import { securityDetailPath } from '../lib/account';
 import { dividendRecoveryItems, formatRecoveryPeriod, recoveryMonth } from '../lib/dividendRecovery';
 import { formatKrw, formatMonth } from '../lib/format';
+import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
 import { EmptyState, ErrorAlert, Loading, ProfitText } from './common';
 import { CurrencyChip, SymbolChip } from './SecuritySearch';
 
@@ -69,7 +70,7 @@ export function DividendRecoveryCard({
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>종목</TableCell>
+                <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
                 <TableCell align="right">실제 원금</TableCell>
                 <TableCell align="right">평가금액</TableCell>
                 <TableCell align="right">손실</TableCell>
@@ -87,11 +88,11 @@ export function DividendRecoveryCard({
                     onClick={() => navigate(securityDetailPath(item.securityId, accountId))}
                     sx={{ cursor: 'pointer' }}
                   >
-                    <TableCell>
+                    <TableCell sx={stickyCellSx()}>
                       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                         <CurrencyChip currency={item.currency} />
                         <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 600, maxWidth: 220 }} noWrap>
+                          <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx() }}>
                             {item.name}
                           </Typography>
                           <Box sx={{ mt: 0.25 }}>

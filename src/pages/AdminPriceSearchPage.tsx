@@ -18,6 +18,7 @@ import type { PriceSearchItem } from '../api/types';
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
 import { formatDate, formatDateTime } from '../lib/format';
 import { filterPriceSearches } from '../lib/priceSearches';
+import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
 
 const numericSx = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
 
@@ -78,7 +79,7 @@ export function AdminPriceSearchPage() {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>종목</TableCell>
+                  <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
                   <TableCell>마지막 확인일</TableCell>
                   <TableCell>최초 기록</TableCell>
                   <TableCell>수정 시각</TableCell>
@@ -100,8 +101,8 @@ export function AdminPriceSearchPage() {
 function PriceSearchRow({ item }: { item: PriceSearchItem }) {
   return (
     <TableRow hover>
-      <TableCell>
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+      <TableCell sx={stickyCellSx()}>
+        <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx() }}>
           {item.name ?? '(종목 정보 없음)'}
         </Typography>
         {item.symbol && (

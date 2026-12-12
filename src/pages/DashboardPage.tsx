@@ -56,6 +56,7 @@ import { monthlyAverage } from '../lib/dividendMetrics';
 import { principalAllocation } from '../lib/principalAllocation';
 import { DEFAULT_HOLDINGS_SORT, HOLDINGS_SORT_VALUES, type HoldingsSortKey } from '../lib/holdingsSort';
 import { applySort, type SortState } from '../lib/tableSort';
+import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
 import { useTableSort } from '../lib/useTableSort';
 
 type Filter = 'ALL' | 'KRW' | 'USD';
@@ -287,7 +288,13 @@ function HoldingsTable({
       <Table size="small">
         <TableHead>
           <TableRow>
-            <SortableHeaderCell label="종목" sortKey="name" sort={sort} onSort={onSort} />
+            <SortableHeaderCell
+              label="종목"
+              sortKey="name"
+              sort={sort}
+              onSort={onSort}
+              sx={stickyCellSx({ header: true })}
+            />
             <SortableHeaderCell label="보유수량" sortKey="amount" sort={sort} onSort={onSort} align="right" />
             {/* 현재가는 원화·달러가 섞여 있어 정렬하지 않는다 */}
             <TableCell align="right">현재가</TableCell>
@@ -313,11 +320,11 @@ function HoldingsTable({
                 }
                 sx={{ cursor: 'pointer', '& td': { py: 1.25 } }}
               >
-                <TableCell>
+                <TableCell sx={stickyCellSx()}>
                   <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                     <CurrencyChip currency={item.currency} />
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600, maxWidth: 220 }} noWrap>
+                      <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx() }}>
                         {item.name}
                       </Typography>
                       <Box sx={{ mt: 0.25 }}>

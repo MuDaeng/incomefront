@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { BalanceItem } from '../../src/api/types';
 import { DashboardPage } from '../../src/pages/DashboardPage';
 import { accountList, dividendMetrics, integratedBalance, periodReturn } from '../fixtures';
-import { apiError, mockApi, renderPage, requestCalls } from '../testUtils';
+import { apiError, columnHeaderTexts, mockApi, renderPage, requestCalls } from '../testUtils';
 
 const navigateMock = vi.hoisted(() => vi.fn());
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -214,5 +214,18 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('아직 보유 종목이 없어요')).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: '매수 등록' })[0]);
     expect(openRegister).toHaveBeenCalledWith(undefined, undefined);
+  });
+});
+
+describe('DashboardPage 보유 종목 표의 고정 열', () => {
+  it('종목이 첫 열이고, 가로로 스크롤해도 왼쪽에 고정된다', async () => {
+    setup();
+    const header = await screen.findByRole('columnheader', { name: '종목' });
+    const table = header.closest('table') as HTMLElement;
+    expect(columnHeaderTexts(table)[0]).toBe('종목');
+    expect(header).toHaveStyle({ position: 'sticky', left: '0px' });
+    const nameCell = within(table).getAllByText('삼성전자')[0].closest('td') as HTMLElement;
+    expect(nameCell).toHaveStyle({ position: 'sticky', left: '0px' });
+    expect(nameCell.parentElement?.firstElementChild).toBe(nameCell);
   });
 });

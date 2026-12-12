@@ -1,8 +1,8 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { BulkRegisterTossResponse } from '../../src/api/types';
 import { TossImportPage } from '../../src/pages/TossImportPage';
 import { accountList, accounts } from '../fixtures';
-import { apiError, mockApi, renderPage, requestCalls, selectOption } from '../testUtils';
+import { apiError, columnHeaderTexts, mockApi, renderPage, requestCalls, selectOption } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
 
@@ -308,5 +308,85 @@ describe('TossImportPage', () => {
       expect(body.transactionList[0]).not.toHaveProperty('commission');
       expect(screen.getByText('키움증권 · ISA')).toBeInTheDocument();
     });
+  });
+});
+
+describe('TossImportPage 표의 고정 종목 열', () => {
+  it('토스: 미리보기·대여 출고·건너뛴 거래 표는 종목이 첫 열이고 왼쪽에 고정된다', async () => {
+    mockApi({
+      'GET /accounts': accountList([accounts[0]]),
+      'POST /balance/toss': result({
+        skipped: [{ transactionType: 'DIVIDEND', isinCode: 'KR7005930003', reason: '지원하지 않는 거래' }],
+      }),
+    });
+    renderPage(<TossImportPage />, { route: '/toss-import' });
+    pasteAndPreview({ transactionList: [buy, transferOut] });
+
+    // 미리보기: 종목, # 순서 (stickyHeader 표의 왼쪽 위 칸)
+    const previewHeader = await screen.findByRole('columnheader', { name: '종목' });
+    expect(columnHeaderTexts(previewHeader.closest('table') as HTMLElement).slice(0, 2)).toEqual(['종목', '#']);
+    expect(previewHeader).toHaveStyle({ position: 'sticky', left: '0px', top: '0px' });
+    const previewRow = within(previewHeader.closest('table') as HTMLElement).getAllByRole('row')[1];
+    expect(previewRow.firstElementChild).toHaveTextContent('005930');
+    expect(previewRow.firstElementChild).toHaveStyle({ position: 'sticky', left: '0px' });
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: /위 거래내역을 확인했고/ }));
+    fireEvent.click(screen.getByRole('button', { name: '일괄등록' }));
+
+    // 대여 출고: 체크박스 칸과 종목 칸을 함께 고정
+    const lent = (await screen.findByRole('checkbox', { name: '실제 출고' })).closest('table') as HTMLElement;
+    expect(columnHeaderTexts(lent).slice(0, 2)).toEqual(['', '종목']);
+    const [box, symbol] = within(lent).getAllByRole('columnheader');
+    expect(box).toHaveStyle({ position: 'sticky', left: '0px', width: '48px' });
+    expect(symbol).toHaveStyle({ position: 'sticky', left: '48px' });
+
+    // 건너뛴 거래: 종목, 유형, 사유
+    const skipped = screen.getByText('지원하지 않는 거래').closest('table') as HTMLElement;
+    expect(columnHeaderTexts(skipped)).toEqual(['종목', '유형', '사유']);
+    expect(within(skipped).getAllByRole('row')[1].firstElementChild).toHaveStyle({ position: 'sticky', left: '0px' });
+  });
+
+  it('키움증권: 미리보기·건너뛴 거래 표는 종목이 첫 열이고 왼쪽에 고정된다', async () => {
+    mockApi({
+      'GET /accounts': accountList([accounts[1]]),
+      'POST /balance/kiwoom': {
+        accountId: 2,
+        deletedCount: 0,
+        boughtCount: 0,
+        soldCount: 0,
+        skipped: [
+          { side: 'BUY', symbol: 'ZZZZ', isinCode: 'US0000000000', tradeDate: '2026-01-07', tradeNo: '3', reason: '종목을 찾을 수 없음' },
+        ],
+      },
+    });
+    renderPage(<TossImportPage />, { route: '/toss-import' });
+    selectOption('증권사', '키움증권');
+    fireEvent.change(screen.getByRole('textbox', { name: '거래내역 JSON' }), {
+      target: {
+        value: JSON.stringify([
+          {
+            accountNo: '5555',
+            transactionList: [
+              { market: 'US', tradeDate: '2026-01-07', executionDate: null, side: 'BUY', symbol: 'ZZZZ', isinCode: 'US0000000000', quantity: '1', price: '10', commission: '0.1' },
+            ],
+          },
+        ]),
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
+
+    const previewHeader = await screen.findByRole('columnheader', { name: '종목' });
+    expect(columnHeaderTexts(previewHeader.closest('table') as HTMLElement).slice(0, 2)).toEqual(['종목', '#']);
+    expect(previewHeader).toHaveStyle({ position: 'sticky', left: '0px', top: '0px' });
+    const previewRow = within(previewHeader.closest('table') as HTMLElement).getAllByRole('row')[1];
+    expect(previewRow.firstElementChild).toHaveTextContent('ZZZZ');
+    expect(previewRow.firstElementChild).toHaveStyle({ position: 'sticky', left: '0px' });
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: /기존 키움증권 기록을 덮어씁니다/ }));
+    fireEvent.click(screen.getByRole('button', { name: '일괄등록' }));
+
+    const skipped = (await screen.findByText('종목을 찾을 수 없음')).closest('table') as HTMLElement;
+    expect(columnHeaderTexts(skipped)).toEqual(['종목', '거래일', '구분', '사유']);
+    expect(within(skipped).getAllByRole('row')[1].firstElementChild).toHaveStyle({ position: 'sticky', left: '0px' });
   });
 });

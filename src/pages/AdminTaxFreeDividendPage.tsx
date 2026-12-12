@@ -19,6 +19,7 @@ import {
   TableHead,
   TableRow,
   Tooltip,
+  Typography,
 } from '@mui/material';
 import { useState } from 'react';
 import { useDeleteTaxFreeDividend, useTaxFreeDividends } from '../api/queries';
@@ -27,6 +28,7 @@ import { EmptyState, ErrorAlert, KeyValue, Loading, PageHeader } from '../compon
 import { useNotify } from '../components/Notifier';
 import { RegisterTaxFreeDividendDialog } from '../components/RegisterTaxFreeDividendDialog';
 import { formatDate, formatDateTime } from '../lib/format';
+import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
 import { taxFreeRangeLabel } from '../lib/taxFreeDividends';
 
 const numericSx = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
@@ -71,7 +73,7 @@ export function AdminTaxFreeDividendPage() {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>종목</TableCell>
+                  <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
                   <TableCell>시작 기준일</TableCell>
                   <TableCell>마지막 기준일</TableCell>
                   <TableCell>메모</TableCell>
@@ -82,7 +84,11 @@ export function AdminTaxFreeDividendPage() {
               <TableBody>
                 {data.map((item) => (
                   <TableRow key={`${item.securityId}-${item.from}`} hover>
-                    <TableCell sx={{ fontWeight: 600 }}>{item.name ?? '-'}</TableCell>
+                    <TableCell sx={stickyCellSx()}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx() }}>
+                        {item.name ?? '-'}
+                      </Typography>
+                    </TableCell>
                     <TableCell sx={numericSx}>{formatDate(item.from)}</TableCell>
                     <TableCell sx={numericSx}>{item.to ? formatDate(item.to) : '끝 없음'}</TableCell>
                     <TableCell sx={{ maxWidth: 320, overflowWrap: 'anywhere' }}>{item.memo ?? '-'}</TableCell>

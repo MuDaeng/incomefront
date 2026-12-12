@@ -92,3 +92,8 @@ export function selectOption(label: string, option: string) {
   fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: option }));
 }
 
+/** 표의 열 제목 글자를 왼쪽부터 돌려준다 (열 순서 확인용) */
+export const columnHeaderTexts = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole('columnheader')
+    .map((header) => header.textContent ?? '');

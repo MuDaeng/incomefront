@@ -28,6 +28,7 @@ import { CHART_COLORS } from '../lib/chart';
 import { formatDate, formatKrw, formatKrwCompact, formatQuantity, formatSignedKrw, toNumber } from '../lib/format';
 import { MAX_MONTHS, monthsForDateRange, trimLeadingEmptyMonths } from '../lib/months';
 import { securityDetailPath } from '../lib/account';
+import { CHECKBOX_COLUMN_WIDTH, securityNameSx, stickyCellSx, stickyCheckboxCellSx } from '../lib/stickyColumn';
 import { EmptyState, ErrorAlert, Loading, ProfitText } from './common';
 import { CurrencyChip } from './SecuritySearch';
 
@@ -144,8 +145,8 @@ function MonthTable({
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell padding="checkbox" />
-            <TableCell>년월</TableCell>
+            <TableCell padding="checkbox" sx={stickyCheckboxCellSx({ header: true })} />
+            <TableCell sx={stickyCellSx({ header: true, left: CHECKBOX_COLUMN_WIDTH })}>년월</TableCell>
             <TableCell align="right">원금</TableCell>
             <TableCell align="right">실제 원금</TableCell>
             <TableCell align="right">평가금액</TableCell>
@@ -164,12 +165,12 @@ function MonthTable({
                   onClick={() => setOpen(isOpen ? null : m.month)}
                   sx={{ cursor: 'pointer', '& > td': { borderBottom: isOpen ? 'unset' : undefined } }}
                 >
-                  <TableCell padding="checkbox">
+                  <TableCell padding="checkbox" sx={stickyCheckboxCellSx()}>
                     <IconButton size="small" aria-label={isOpen ? '접기' : '종목별 보기'}>
                       {isOpen ? <KeyboardArrowUp fontSize="small" /> : <KeyboardArrowDown fontSize="small" />}
                     </IconButton>
                   </TableCell>
-                  <TableCell>
+                  <TableCell sx={stickyCellSx({ left: CHECKBOX_COLUMN_WIDTH })}>
                     <Tooltip title={`${formatDate(m.date)} 기준`}>
                       <span>{dayjs(`${m.month}-01`).format('YYYY년 M월')}</span>
                     </Tooltip>
@@ -221,7 +222,7 @@ function ItemTable({
     <Table size="small">
       <TableHead>
         <TableRow>
-          <TableCell>종목</TableCell>
+          <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
           <TableCell align="right">수량</TableCell>
           <TableCell align="right">원금</TableCell>
           <TableCell align="right">평가금액</TableCell>
@@ -233,12 +234,13 @@ function ItemTable({
       <TableBody>
         {month.items.map((i) => (
           <TableRow key={i.securityId}>
-            <TableCell>
+            <TableCell sx={stickyCellSx()}>
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <Link
                   component={RouterLink}
                   to={securityDetailPath(i.securityId, accountId)}
                   underline="hover"
+                  sx={securityNameSx(240)}
                 >
                   {i.name}
                 </Link>

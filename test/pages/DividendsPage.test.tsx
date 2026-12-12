@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import dayjs from 'dayjs';
 import { DividendsPage } from '../../src/pages/DividendsPage';
 import {
@@ -9,7 +9,7 @@ import {
   dividendMetrics,
   scheduledDividends,
 } from '../fixtures';
-import { apiError, mockApi, renderPage, requestCalls } from '../testUtils';
+import { apiError, columnHeaderTexts, mockApi, renderPage, requestCalls } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
 
@@ -269,5 +269,77 @@ describe('DividendsPage', () => {
     renderPage(<DividendsPage />, { route: '/dividends?tab=metrics' });
     expect(await screen.findByText('배당으로 원금 회복')).toBeInTheDocument();
     expect(await screen.findByText('월별 잔고 조회 실패')).toBeInTheDocument();
+  });
+});
+
+describe('DividendsPage 표의 고정 열', () => {
+  it('월별 내역 표는 종목이 첫 열(고정)이고 지급일이 그 다음이다', async () => {
+    setup();
+    const header = (await screen.findAllByRole('columnheader', { name: '종목' }))[0];
+    const table = header.closest('table') as HTMLElement;
+    expect(columnHeaderTexts(table).slice(0, 2)).toEqual(['종목', '지급일']);
+    expect(header).toHaveStyle({ position: 'sticky', left: '0px' });
+    const row = within(table).getAllByRole('row')[1];
+    expect(row.firstElementChild).toHaveTextContent('삼성전자');
+    expect(row.firstElementChild).toHaveStyle({ position: 'sticky', left: '0px' });
+  });
+
+  it('배당금 순위 표는 순위, 종목 순서로 함께 고정되고 종목 칸은 순위 칸 폭만큼 띄운다', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('tab', { name: '배당금 순위' }));
+    const rank = await screen.findByRole('columnheader', { name: '순위' });
+    const table = rank.closest('table') as HTMLElement;
+    expect(columnHeaderTexts(table).slice(0, 2)).toEqual(['순위', '종목']);
+    const name = screen.getByRole('columnheader', { name: '종목' });
+    expect(rank).toHaveStyle({ position: 'sticky', left: '0px', width: '56px' });
+    expect(name).toHaveStyle({ position: 'sticky', left: '56px' });
+  });
+});
+
+describe('DividendsPage 배당 지표 탭 표의 고정 열', () => {
+  it('종목별 배당 지표 표와 원금 회복 표는 종목이 첫 열이고 왼쪽에 고정된다', async () => {
+    const metrics = dividendMetrics();
+    metrics.items = [
+      {
+        securityId: 'KR7000001111',
+        symbol: '000111',
+        name: '손실종목',
+        currency: 'KRW',
+        quantity: '10',
+        trailingPerShare: '600',
+        paymentCount: 4,
+        previousPerShare: '600',
+        previousPaymentCount: 4,
+        growthRate: null,
+        growthBasis: 'TOTAL',
+        annualDividend: '6000',
+        krwAnnualDividend: '6000',
+        krwPurchaseAmount: '100000',
+        closingPrice: null,
+        priceDate: null,
+        krwEvaluationAmount: null,
+        yieldOnCost: null,
+        currentYield: null,
+      },
+    ];
+    mockApi({
+      'GET /balance/dividends': dividendHistory(),
+      'GET /accounts': accountList(),
+      'GET /balance/dividend-metrics': metrics,
+      'GET /balance/monthly': currentMonthBalance([
+        { securityId: 'KR7000001111', name: '손실종목', purchaseAmount: '100000', evaluationAmount: '80000' },
+      ]),
+    });
+    renderPage(<DividendsPage />, { route: '/dividends?tab=metrics' });
+
+    expect(await screen.findByText('배당으로 원금 회복')).toBeInTheDocument();
+    const headers = await screen.findAllByRole('columnheader', { name: '종목' });
+    expect(headers).toHaveLength(2); // 종목별 배당 지표 표 + 원금 회복 표
+    for (const header of headers) {
+      expect(columnHeaderTexts(header.closest('table') as HTMLElement)[0]).toBe('종목');
+      expect(header).toHaveStyle({ position: 'sticky', left: '0px' });
+      const nameCell = within(header.closest('table') as HTMLElement).getByText('손실종목').closest('td');
+      expect(nameCell).toHaveStyle({ position: 'sticky', left: '0px' });
+    }
   });
 });

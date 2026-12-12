@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { TaxFreeDividendItem } from '../../src/api/types';
 import { AdminTaxFreeDividendPage } from '../../src/pages/AdminTaxFreeDividendPage';
-import { apiError, mockApi, renderPage, requestCalls } from '../testUtils';
+import { apiError, columnHeaderTexts, mockApi, renderPage, requestCalls } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
 
@@ -120,5 +120,18 @@ describe('AdminTaxFreeDividendPage', () => {
       securityId: 'KR7316140003',
       from: '2026-01-01',
     });
+  });
+});
+
+describe('AdminTaxFreeDividendPage 표의 고정 열', () => {
+  it('종목이 첫 열이고 왼쪽에 고정된다', async () => {
+    mockApi({ 'GET /admin/tax-free-dividends': ITEMS });
+    render();
+    const name = await screen.findByText('우리금융지주');
+    const table = screen.getByRole('table');
+    expect(columnHeaderTexts(table)[0]).toBe('종목');
+    expect(screen.getByRole('columnheader', { name: '종목' })).toHaveStyle({ position: 'sticky', left: '0px' });
+    expect(name.closest('td')).toHaveStyle({ position: 'sticky', left: '0px' });
+    expect(name.closest('tr')?.firstElementChild).toBe(name.closest('td'));
   });
 });

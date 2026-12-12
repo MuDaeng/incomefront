@@ -54,6 +54,7 @@ import {
   toNumber,
 } from '../lib/format';
 import { addIsoDays } from '../lib/isoDate';
+import { ROW_HOVER_OVERLAY, securityNameSx, stickyCellSx } from '../lib/stickyColumn';
 import { applySort, type SortValue } from '../lib/tableSort';
 import { useTableSort } from '../lib/useTableSort';
 
@@ -368,7 +369,14 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
     return applySort(data.total.items, sort, values);
   }, [data.total.items, sort, taxMode]);
   const header = (key: TotalSortKey, label: React.ReactNode, align: 'left' | 'right' = 'right') => (
-    <SortableHeaderCell label={label} sortKey={key} sort={sort} onSort={onSort} align={align} />
+    <SortableHeaderCell
+      label={label}
+      sortKey={key}
+      sort={sort}
+      onSort={onSort}
+      align={align}
+      sx={key === 'name' ? stickyCellSx({ header: true }) : undefined}
+    />
   );
   return (
     <TableContainer>
@@ -447,7 +455,14 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
     return applySort(data.evaluation.items, sort, values);
   }, [data.evaluation.items, sort]);
   const header = (key: EvaluationSortKey, label: string, align: 'left' | 'right' = 'right') => (
-    <SortableHeaderCell label={label} sortKey={key} sort={sort} onSort={onSort} align={align} />
+    <SortableHeaderCell
+      label={label}
+      sortKey={key}
+      sort={sort}
+      onSort={onSort}
+      align={align}
+      sx={key === 'name' ? stickyCellSx({ header: true }) : undefined}
+    />
   );
   return (
     <TableContainer>
@@ -543,7 +558,13 @@ function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode:
       <Table size="small">
         <TableHead>
           <TableRow>
-            <SortableHeaderCell label="종목" sortKey="name" sort={sort} onSort={onSort} />
+            <SortableHeaderCell
+              label="종목"
+              sortKey="name"
+              sort={sort}
+              onSort={onSort}
+              sx={stickyCellSx({ header: true })}
+            />
             <SortableHeaderCell
               label={`달러 배당금(${taxLabel})`}
               sortKey="usdAmount"
@@ -580,10 +601,10 @@ function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode:
 
 function NameCell({ name, currency }: { name: string; currency?: 'KRW' | 'USD' }) {
   return (
-    <TableCell>
+    <TableCell sx={stickyCellSx()}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         {currency && <CurrencyChip currency={currency} />}
-        <Typography variant="body2" noWrap sx={{ maxWidth: 240, fontWeight: 600 }}>
+        <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx(240) }}>
           {name}
         </Typography>
       </Stack>
@@ -593,8 +614,13 @@ function NameCell({ name, currency }: { name: string; currency?: 'KRW' | 'USD' }
 
 function TotalRow({ cells }: { cells: React.ReactNode[] }) {
   return (
-    <TableRow sx={{ '& td': { fontWeight: 700, bgcolor: 'action.hover', borderBottom: 0 } }}>
-      <TableCell>합계</TableCell>
+    <TableRow
+      sx={{
+        // 고정 칸 뒤로 지나가는 숫자가 비치지 않게 불투명 배경 위에 hover 색을 덮는다
+        '& td': { fontWeight: 700, bgcolor: 'background.paper', backgroundImage: ROW_HOVER_OVERLAY, borderBottom: 0 },
+      }}
+    >
+      <TableCell sx={stickyCellSx()}>합계</TableCell>
       {cells.map((c, idx) => (
         <TableCell key={idx} align="right">
           {c}
