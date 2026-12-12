@@ -26,7 +26,7 @@ import {
   formatQuantity,
 } from '../lib/format';
 import { securityDetailPath } from '../lib/account';
-import { stickyCellSx } from '../lib/stickyColumn';
+import { SECURITY_NAME_WIDTH, stickyCellSx } from '../lib/stickyColumn';
 import { EmptyState, ErrorAlert, KeyValue, Loading, ProfitText, StatCard } from './common';
 import { DividendRecoveryCard } from './DividendRecoveryCard';
 import { SecurityLabel } from './SecurityLabel';
@@ -114,7 +114,13 @@ export function DividendMetricsSection({ accountId }: { accountId?: number }) {
                       sx={{ cursor: 'pointer' }}
                     >
                       <TableCell sx={stickyCellSx()}>
-                        <SecurityLabel name={item.name} currency={item.currency} symbol={item.symbol} />
+                        <SecurityLabel
+                          name={item.name}
+                          currency={item.currency}
+                          symbol={item.symbol}
+                          desktopMaxWidth={SECURITY_NAME_WIDTH}
+                          fixedWidth
+                        />
                       </TableCell>
                       <TableCell align="right">{formatQuantity(item.quantity)}</TableCell>
                       <TableCell align="right">

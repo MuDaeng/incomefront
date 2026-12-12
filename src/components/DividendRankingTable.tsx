@@ -14,7 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import { securityDetailPath } from '../lib/account';
 import type { DividendRankItem } from '../lib/dividendRanking';
 import { formatKrw, formatMoney } from '../lib/format';
-import { stickyCellSx } from '../lib/stickyColumn';
+import { SECURITY_NAME_WIDTH, stickyCellSx } from '../lib/stickyColumn';
 import { SecurityLabel } from './SecurityLabel';
 
 /** 순위 칸 폭(px). 뒤따르는 종목 칸의 sticky `left`와 같아야 한다 */
@@ -58,7 +58,7 @@ export function DividendRankingTable({ items, accountId }: { items: DividendRank
                 </Typography>
               </TableCell>
               <TableCell sx={stickyCellSx({ left: RANK_COLUMN_WIDTH })}>
-                <SecurityLabel name={item.name} currency={item.currency} />
+                <SecurityLabel name={item.name} currency={item.currency} desktopMaxWidth={SECURITY_NAME_WIDTH} fixedWidth />
               </TableCell>
               <TableCell align="right">{item.count}회</TableCell>
               <TableCell align="right">{formatMoney(item.amount, item.currency)}</TableCell>

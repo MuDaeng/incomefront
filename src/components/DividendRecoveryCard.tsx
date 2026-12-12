@@ -18,7 +18,7 @@ import type { DividendMetricsItem } from '../api/types';
 import { securityDetailPath } from '../lib/account';
 import { dividendRecoveryItems, formatRecoveryPeriod, recoveryMonth } from '../lib/dividendRecovery';
 import { formatKrw, formatMonth } from '../lib/format';
-import { stickyCellSx } from '../lib/stickyColumn';
+import { SECURITY_NAME_WIDTH, stickyCellSx } from '../lib/stickyColumn';
 import { EmptyState, ErrorAlert, Loading, ProfitText } from './common';
 import { SecurityLabel } from './SecurityLabel';
 
@@ -87,7 +87,13 @@ export function DividendRecoveryCard({
                     sx={{ cursor: 'pointer' }}
                   >
                     <TableCell sx={stickyCellSx()}>
-                      <SecurityLabel name={item.name} currency={item.currency} symbol={item.symbol} />
+                      <SecurityLabel
+                        name={item.name}
+                        currency={item.currency}
+                        symbol={item.symbol}
+                        desktopMaxWidth={SECURITY_NAME_WIDTH}
+                        fixedWidth
+                      />
                     </TableCell>
                     <TableCell align="right">{formatKrw(item.principalAmount)}</TableCell>
                     <TableCell align="right">{formatKrw(item.evaluationAmount)}</TableCell>
