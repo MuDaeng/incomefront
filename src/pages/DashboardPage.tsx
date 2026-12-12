@@ -35,7 +35,7 @@ import {
 } from '../components/common';
 import { useLayout } from '../components/Layout';
 import { AccountAmountChips } from '../components/SecurityCompanySelect';
-import { CurrencyChip, SymbolChip } from '../components/SecuritySearch';
+import { SecurityLabel } from '../components/SecurityLabel';
 import { SortableHeaderCell } from '../components/SortableHeaderCell';
 import {
   formatDate,
@@ -56,7 +56,7 @@ import { monthlyAverage } from '../lib/dividendMetrics';
 import { principalAllocation } from '../lib/principalAllocation';
 import { DEFAULT_HOLDINGS_SORT, HOLDINGS_SORT_VALUES, type HoldingsSortKey } from '../lib/holdingsSort';
 import { applySort, type SortState } from '../lib/tableSort';
-import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
+import { stickyCellSx } from '../lib/stickyColumn';
 import { useTableSort } from '../lib/useTableSort';
 
 type Filter = 'ALL' | 'KRW' | 'USD';
@@ -321,17 +321,7 @@ function HoldingsTable({
                 sx={{ cursor: 'pointer', '& td': { py: 1.25 } }}
               >
                 <TableCell sx={stickyCellSx()}>
-                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <CurrencyChip currency={item.currency} />
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx() }}>
-                        {item.name}
-                      </Typography>
-                      <Box sx={{ mt: 0.25 }}>
-                        <SymbolChip symbol={item.symbol} />
-                      </Box>
-                    </Box>
-                  </Stack>
+                  <SecurityLabel name={item.name} currency={item.currency} symbol={item.symbol} />
                 </TableCell>
                 <TableCell align="right">
                   {formatQuantity(item.amount)}

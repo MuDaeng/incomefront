@@ -7,8 +7,6 @@ import {
   CardHeader,
   Collapse,
   IconButton,
-  Link,
-  Stack,
   Table,
   TableBody,
   TableCell,
@@ -21,16 +19,15 @@ import {
 import { LineChart } from '@mui/x-charts/LineChart';
 import dayjs from 'dayjs';
 import { Fragment, useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import { useMonthlyBalance } from '../api/queries';
 import type { MonthlyBalanceMonth } from '../api/types';
 import { CHART_COLORS } from '../lib/chart';
 import { formatDate, formatKrw, formatKrwCompact, formatQuantity, formatSignedKrw, toNumber } from '../lib/format';
 import { MAX_MONTHS, monthsForDateRange, trimLeadingEmptyMonths } from '../lib/months';
 import { securityDetailPath } from '../lib/account';
-import { CHECKBOX_COLUMN_WIDTH, securityNameSx, stickyCellSx, stickyCheckboxCellSx } from '../lib/stickyColumn';
+import { CHECKBOX_COLUMN_WIDTH, stickyCellSx, stickyCheckboxCellSx } from '../lib/stickyColumn';
 import { EmptyState, ErrorAlert, Loading, ProfitText } from './common';
-import { CurrencyChip } from './SecuritySearch';
+import { SecurityLabel } from './SecurityLabel';
 
 const PURCHASE_COLOR = '#9A9A9A';
 const EVALUATION_COLOR = CHART_COLORS[2];
@@ -235,17 +232,12 @@ function ItemTable({
         {month.items.map((i) => (
           <TableRow key={i.securityId}>
             <TableCell sx={stickyCellSx()}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Link
-                  component={RouterLink}
-                  to={securityDetailPath(i.securityId, accountId)}
-                  underline="hover"
-                  sx={securityNameSx(240)}
-                >
-                  {i.name}
-                </Link>
-                <CurrencyChip currency={i.currency} />
-              </Stack>
+              <SecurityLabel
+                name={i.name}
+                currency={i.currency}
+                to={securityDetailPath(i.securityId, accountId)}
+                desktopMaxWidth={240}
+              />
             </TableCell>
             <TableCell align="right">
               {toNumber(i.quantity) > 0 ? `${formatQuantity(i.quantity)}주` : '매도'}

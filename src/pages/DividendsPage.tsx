@@ -31,7 +31,7 @@ import { useAccountParam } from '../lib/useAccountParam';
 import { useTaxMode } from '../lib/useTaxMode';
 import { useTabParam } from '../lib/useTabParam';
 import { rankDividends } from '../lib/dividendRanking';
-import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
+import { stickyCellSx } from '../lib/stickyColumn';
 import type { DividendHistoryResponse, DividendItem, MonthlyDividend } from '../api/types';
 import {
   EmptyState,
@@ -44,7 +44,7 @@ import {
 import { DateRange, DateRangeBar, PRESETS } from '../components/DateRangeBar';
 import { DividendMetricsSection } from '../components/DividendMetricsSection';
 import { DividendRankingTable } from '../components/DividendRankingTable';
-import { CurrencyChip } from '../components/SecuritySearch';
+import { SecurityLabel } from '../components/SecurityLabel';
 import { TaxModeToggle } from '../components/TaxModeToggle';
 import { KRW_COLOR, USD_COLOR } from '../lib/chart';
 import {
@@ -448,17 +448,17 @@ function DividendRow({ item, today, taxMode }: { item: DividendItem; today: stri
   return (
     <TableRow hover>
       <TableCell sx={stickyCellSx()}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <CurrencyChip currency={item.currency} />
-          <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx() }}>
-            {item.name}
-          </Typography>
-          {item.taxFree && (
-            <Tooltip title="배당 기준일이 관리자가 지정한 감액배당(비과세) 기간이라 세금이 0이에요.">
-              <Chip size="small" label="비과세" color="success" variant="outlined" sx={{ height: 20 }} />
-            </Tooltip>
-          )}
-        </Stack>
+        <SecurityLabel
+          name={item.name}
+          currency={item.currency}
+          extra={
+            item.taxFree && (
+              <Tooltip title="배당 기준일이 관리자가 지정한 감액배당(비과세) 기간이라 세금이 0이에요.">
+                <Chip size="small" label="비과세" color="success" variant="outlined" sx={{ height: 20 }} />
+              </Tooltip>
+            )
+          }
+        />
       </TableCell>
       <TableCell>
         {formatDate(item.paymentDate)}

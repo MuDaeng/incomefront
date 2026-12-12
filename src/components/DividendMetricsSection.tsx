@@ -3,7 +3,6 @@ import {
   Card,
   CardHeader,
   Grid,
-  Stack,
   Table,
   TableBody,
   TableCell,
@@ -27,10 +26,10 @@ import {
   formatQuantity,
 } from '../lib/format';
 import { securityDetailPath } from '../lib/account';
-import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
+import { stickyCellSx } from '../lib/stickyColumn';
 import { EmptyState, ErrorAlert, KeyValue, Loading, ProfitText, StatCard } from './common';
 import { DividendRecoveryCard } from './DividendRecoveryCard';
-import { CurrencyChip, SymbolChip } from './SecuritySearch';
+import { SecurityLabel } from './SecurityLabel';
 
 /**
  * 현재 보유 종목의 배당 지표(세전): 예상 연배당·월평균·YOC·현재 배당률과 종목별 표.
@@ -115,17 +114,7 @@ export function DividendMetricsSection({ accountId }: { accountId?: number }) {
                       sx={{ cursor: 'pointer' }}
                     >
                       <TableCell sx={stickyCellSx()}>
-                        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                          <CurrencyChip currency={item.currency} />
-                          <Box sx={{ minWidth: 0 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx() }}>
-                              {item.name}
-                            </Typography>
-                            <Box sx={{ mt: 0.25 }}>
-                              <SymbolChip symbol={item.symbol} />
-                            </Box>
-                          </Box>
-                        </Stack>
+                        <SecurityLabel name={item.name} currency={item.currency} symbol={item.symbol} />
                       </TableCell>
                       <TableCell align="right">{formatQuantity(item.quantity)}</TableCell>
                       <TableCell align="right">

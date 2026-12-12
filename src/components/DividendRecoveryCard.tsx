@@ -1,9 +1,7 @@
 import {
-  Box,
   Card,
   CardContent,
   CardHeader,
-  Stack,
   Table,
   TableBody,
   TableCell,
@@ -20,9 +18,9 @@ import type { DividendMetricsItem } from '../api/types';
 import { securityDetailPath } from '../lib/account';
 import { dividendRecoveryItems, formatRecoveryPeriod, recoveryMonth } from '../lib/dividendRecovery';
 import { formatKrw, formatMonth } from '../lib/format';
-import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
+import { stickyCellSx } from '../lib/stickyColumn';
 import { EmptyState, ErrorAlert, Loading, ProfitText } from './common';
-import { CurrencyChip, SymbolChip } from './SecuritySearch';
+import { SecurityLabel } from './SecurityLabel';
 
 export const RECOVERY_NOTE =
   '현재 주가와 최근 12개월 배당(세전)이 유지된다고 가정한 추정이에요. 누적 배당금에는 이미 매도한 수량이 받은 배당도 포함돼요.';
@@ -89,17 +87,7 @@ export function DividendRecoveryCard({
                     sx={{ cursor: 'pointer' }}
                   >
                     <TableCell sx={stickyCellSx()}>
-                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                        <CurrencyChip currency={item.currency} />
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx() }}>
-                            {item.name}
-                          </Typography>
-                          <Box sx={{ mt: 0.25 }}>
-                            <SymbolChip symbol={item.symbol} />
-                          </Box>
-                        </Box>
-                      </Stack>
+                      <SecurityLabel name={item.name} currency={item.currency} symbol={item.symbol} />
                     </TableCell>
                     <TableCell align="right">{formatKrw(item.principalAmount)}</TableCell>
                     <TableCell align="right">{formatKrw(item.evaluationAmount)}</TableCell>

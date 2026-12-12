@@ -35,7 +35,7 @@ import { SortableHeaderCell } from '../components/SortableHeaderCell';
 import { AccountSelect } from '../components/AccountSelect';
 import { useAccountParam } from '../lib/useAccountParam';
 import { useTaxMode } from '../lib/useTaxMode';
-import { CurrencyChip } from '../components/SecuritySearch';
+import { SecurityLabel } from '../components/SecurityLabel';
 import { TaxModeToggle } from '../components/TaxModeToggle';
 import { KRW_COLOR, USD_COLOR } from '../lib/chart';
 import { exchangeRateChange } from '../lib/exchangeRate';
@@ -54,7 +54,7 @@ import {
   toNumber,
 } from '../lib/format';
 import { addIsoDays } from '../lib/isoDate';
-import { ROW_HOVER_OVERLAY, securityNameSx, stickyCellSx } from '../lib/stickyColumn';
+import { ROW_HOVER_OVERLAY, stickyCellSx } from '../lib/stickyColumn';
 import { applySort, type SortValue } from '../lib/tableSort';
 import { useTableSort } from '../lib/useTableSort';
 
@@ -602,12 +602,7 @@ function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode:
 function NameCell({ name, currency }: { name: string; currency?: 'KRW' | 'USD' }) {
   return (
     <TableCell sx={stickyCellSx()}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        {currency && <CurrencyChip currency={currency} />}
-        <Typography variant="body2" sx={{ fontWeight: 600, ...securityNameSx(240) }}>
-          {name}
-        </Typography>
-      </Stack>
+      <SecurityLabel name={name} currency={currency} desktopMaxWidth={240} />
     </TableCell>
   );
 }

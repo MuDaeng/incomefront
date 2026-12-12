@@ -303,8 +303,8 @@ describe('ReturnsPage', () => {
       screen
         .getAllByRole('row')
         .slice(1)
-        // 이름 칸의 통화 칩(국내·미국) 글자는 뺀다
-        .map((row) => within(row).getAllByRole('cell')[0].textContent?.replace(/^(국내|미국)/, ''));
+        // 이름 칸 뒤에 붙는 통화 칩(국내·미국) 글자는 뺀다
+        .map((row) => within(row).getAllByRole('cell')[0].textContent?.replace(/(국내|미국)$/, ''));
 
     it('열 제목을 누르면 내림차순, 다시 누르면 오름차순이고 합계는 맨 아래에 남는다', async () => {
       setup(twoItems());
@@ -347,6 +347,15 @@ describe('ReturnsPage 표의 고정 열', () => {
     expect(total).toHaveStyle({ position: 'sticky', left: '0px' });
     const row = within(table).getAllByRole('row')[1];
     expect(row.firstElementChild).toHaveStyle({ position: 'sticky', left: '0px' });
+  });
+
+  it('평가금액 탭 종목 칸은 종목명 아래에 통화 칩이 온다', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('tab', { name: '평가금액' }));
+    const cell = (await screen.findByText('삼성전자')).closest('td') as HTMLElement;
+    const name = within(cell).getByText('삼성전자');
+    const currency = within(cell).getByText('국내');
+    expect(name.compareDocumentPosition(currency) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('월별 추이 표는 펼침 아이콘 칸과 년월 칸을 함께 고정하고, 펼친 종목 표는 종목을 고정한다', async () => {

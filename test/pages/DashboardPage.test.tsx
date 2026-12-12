@@ -228,4 +228,15 @@ describe('DashboardPage 보유 종목 표의 고정 열', () => {
     expect(nameCell).toHaveStyle({ position: 'sticky', left: '0px' });
     expect(nameCell.parentElement?.firstElementChild).toBe(nameCell);
   });
+
+  it('종목 칸은 위에서 아래로 종목명, 통화 칩, 심볼 칩 순이다', async () => {
+    setup();
+    const table = (await screen.findByRole('columnheader', { name: '종목' })).closest('table') as HTMLElement;
+    const name = within(table).getAllByText('삼성전자')[0];
+    const cell = name.closest('td') as HTMLElement;
+    const currency = within(cell).getByText('국내');
+    const symbol = within(cell).getByText('005930');
+    expect(name.compareDocumentPosition(currency) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(currency.compareDocumentPosition(symbol) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
