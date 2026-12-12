@@ -7,7 +7,7 @@ import { CurrencyChip, SymbolChip } from './SecuritySearch';
 
 /**
  * 종목 표의 종목 칸 내용. 위에서 아래로 종목명 → 통화 칩(국내/미국) → 심볼 칩 순이다.
- * 종목명이 칸 폭을 다 쓰고 (모바일은 40vw까지 줄바꿈, 데스크톱은 말줄임), 칩은 그 아래 줄에 놓이며 좁으면 칩끼리 줄바꿈한다.
+ * 종목명이 칸 폭을 다 쓰고 (모바일은 30vw까지 줄바꿈, 데스크톱은 말줄임), 칩은 그 아래 줄에 놓이며 좁으면 칩끼리 줄바꿈한다.
  * `extra`(예: 비과세 칩)는 칩 줄 끝에 이어 붙는다. `to`를 주면 종목명이 링크가 된다.
  */
 export function SecurityLabel({
@@ -27,7 +27,7 @@ export function SecurityLabel({
 }) {
   const hasChips = Boolean(currency || symbol || extra);
   return (
-    <Box sx={{ minWidth: 0, maxWidth: { xs: '40vw', sm: 'none' } }}>
+    <Box sx={{ minWidth: 0, maxWidth: { xs: '30vw', sm: 'none' } }}>
       {to ? (
         <Link
           component={RouterLink}

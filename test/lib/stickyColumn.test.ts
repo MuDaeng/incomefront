@@ -47,9 +47,9 @@ describe('stickyCellSx', () => {
 });
 
 describe('securityNameSx', () => {
-  it('모바일은 화면 폭의 40%까지 쓰고 넘치면 줄바꿈한다', () => {
+  it('모바일은 화면 폭의 30%까지 쓰고 넘치면 줄바꿈한다', () => {
     const sx = securityNameSx();
-    expect(sx.maxWidth.xs).toBe('40vw');
+    expect(sx.maxWidth.xs).toBe('30vw');
     expect(sx.whiteSpace.xs).toBe('normal');
     expect(sx.wordBreak.xs).toBe('keep-all');
     expect(sx.overflowWrap.xs).toBe('anywhere');

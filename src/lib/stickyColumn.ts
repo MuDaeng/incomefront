@@ -54,29 +54,27 @@ export const stickyCheckboxCellSx = ({ header = false }: { header?: boolean } = 
 export const SECURITY_NAME_WIDTH = 240;
 
 /**
- * 기간 수익률·배당금 페이지 종목 표의 종목 열 폭. 데스크톱(sm 이상)은 열 개수와 상관없이 표 영역 폭의 40%
- * (열이 3개뿐인 기간 수익률 배당금 탭이 내용에 맞춰 받던 폭), 모바일은 화면 폭의 40%(`40vw`, 종목명 상한과 같은 값)다.
- * 모바일도 정해 두지 않으면 열이 많아 가로 스크롤이 생기는 표에서 종목 열이 가장 긴 단어 폭까지 줄어든다.
- * 열이 많은 표는 `width: 40%`를 표가 무시하고 줄이므로, 표를 감싼 `TableContainer`를 크기 컨테이너
- * (`securityTableContainerSx`)로 두고 그 폭의 40%(`40cqw`)를 최소 폭으로 준다. 남는 열이 좁으면 가로 스크롤이 생긴다.
+ * 기간 수익률·배당금 페이지 종목 표의 종목 열 폭. 모바일(sm 미만)은 화면 폭의 30%(`30vw`, 종목명 상한과 같은 값)로 고정한다.
+ * 정해 두지 않으면 열이 많아 가로 스크롤이 생기는 표에서 종목 열이 가장 긴 단어 폭까지 줄어든다.
+ * 데스크톱(sm 이상)은 고정하지 않고 내용(종목명, 최대 `SECURITY_NAME_WIDTH`에서 말줄임)에 맞춘다.
  * 종목 열의 헤더 칸 `sx`에 `stickyCellSx`와 함께 펼쳐 쓴다: `sx={{ ...stickyCellSx({ header: true }), ...securityColumnSx }}`.
  */
 export const securityColumnSx = {
-  width: { xs: '40vw', sm: '40cqw' },
-  minWidth: { xs: '40vw', sm: '40cqw' },
+  width: { xs: '30vw', sm: 'auto' },
+  minWidth: { xs: '30vw', sm: 0 },
 } as const satisfies SxProps<Theme>;
 
 /** `securityColumnSx`를 쓰는 표의 `TableContainer` `sx`. `cqw`가 이 컨테이너 폭을 기준으로 잡히게 한다 */
 export const securityTableContainerSx = { containerType: 'inline-size' } as const satisfies SxProps<Theme>;
 
 /**
- * 종목명 글자 스타일. 모바일(sm 미만)은 화면 폭의 40%까지 쓰고 넘치면 다음 줄로 줄바꿈,
+ * 종목명 글자 스타일. 모바일(sm 미만)은 화면 폭의 30%까지 쓰고 넘치면 다음 줄로 줄바꿈,
  * 데스크톱(sm 이상)은 한 줄에 `desktopMaxWidth`px까지 보이고 넘치면 말줄임(…)이다.
  * `noWrap` prop 대신 `Typography`의 `sx`에 펼쳐 쓴다.
  */
 export function securityNameSx(desktopMaxWidth = 220) {
   return {
-    maxWidth: { xs: '40vw', sm: desktopMaxWidth },
+    maxWidth: { xs: '30vw', sm: desktopMaxWidth },
     whiteSpace: { xs: 'normal', sm: 'nowrap' },
     overflow: { xs: 'visible', sm: 'hidden' },
     textOverflow: { xs: 'clip', sm: 'ellipsis' },
