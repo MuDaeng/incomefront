@@ -54,7 +54,7 @@ import {
   toNumber,
 } from '../lib/format';
 import { addIsoDays } from '../lib/isoDate';
-import { ROW_HOVER_OVERLAY, SECURITY_NAME_WIDTH, stickyCellSx } from '../lib/stickyColumn';
+import { ROW_HOVER_OVERLAY, SECURITY_NAME_WIDTH, securityColumnSx, securityTableContainerSx, stickyCellSx } from '../lib/stickyColumn';
 import { applySort, type SortValue } from '../lib/tableSort';
 import { useTableSort } from '../lib/useTableSort';
 
@@ -375,11 +375,11 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
       sort={sort}
       onSort={onSort}
       align={align}
-      sx={key === 'name' ? stickyCellSx({ header: true }) : undefined}
+      sx={key === 'name' ? { ...stickyCellSx({ header: true }), ...securityColumnSx } : undefined}
     />
   );
   return (
-    <TableContainer>
+    <TableContainer sx={securityTableContainerSx}>
       <Table size="small">
         <TableHead>
           <TableRow>
@@ -461,11 +461,11 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
       sort={sort}
       onSort={onSort}
       align={align}
-      sx={key === 'name' ? stickyCellSx({ header: true }) : undefined}
+      sx={key === 'name' ? { ...stickyCellSx({ header: true }), ...securityColumnSx } : undefined}
     />
   );
   return (
-    <TableContainer>
+    <TableContainer sx={securityTableContainerSx}>
       <Table size="small">
         <TableHead>
           <TableRow>
@@ -554,7 +554,7 @@ function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode:
     return <EmptyState title="이 기간에 받은 배당금이 없어요" />;
   }
   return (
-    <TableContainer>
+    <TableContainer sx={securityTableContainerSx}>
       <Table size="small">
         <TableHead>
           <TableRow>
@@ -563,7 +563,7 @@ function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode:
               sortKey="name"
               sort={sort}
               onSort={onSort}
-              sx={stickyCellSx({ header: true })}
+              sx={{ ...stickyCellSx({ header: true }), ...securityColumnSx }}
             />
             <SortableHeaderCell
               label={`달러 배당금(${taxLabel})`}
@@ -602,7 +602,7 @@ function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode:
 function NameCell({ name, currency }: { name: string; currency?: 'KRW' | 'USD' }) {
   return (
     <TableCell sx={stickyCellSx()}>
-      <SecurityLabel name={name} currency={currency} desktopMaxWidth={SECURITY_NAME_WIDTH} fixedWidth />
+      <SecurityLabel name={name} currency={currency} desktopMaxWidth={SECURITY_NAME_WIDTH} />
     </TableCell>
   );
 }

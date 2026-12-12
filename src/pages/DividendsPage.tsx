@@ -31,7 +31,7 @@ import { useAccountParam } from '../lib/useAccountParam';
 import { useTaxMode } from '../lib/useTaxMode';
 import { useTabParam } from '../lib/useTabParam';
 import { rankDividends } from '../lib/dividendRanking';
-import { SECURITY_NAME_WIDTH, stickyCellSx } from '../lib/stickyColumn';
+import { SECURITY_NAME_WIDTH, securityColumnSx, securityTableContainerSx, stickyCellSx } from '../lib/stickyColumn';
 import type { DividendHistoryResponse, DividendItem, MonthlyDividend } from '../api/types';
 import {
   EmptyState,
@@ -254,7 +254,7 @@ function MonthlyTab({
             subheader="지급일이 오늘 이후인 배당 (총 배당금·월별 내역에는 들어가지 않아요)"
             slotProps={{ title: { variant: 'h6' } }}
           />
-          <TableContainer>
+          <TableContainer sx={securityTableContainerSx}>
             <Table size="small">
               <DividendTableHead taxMode={taxMode} />
               <TableBody>
@@ -409,7 +409,7 @@ function MonthAccordion({
         </Stack>
       </AccordionSummary>
       <AccordionDetails sx={{ p: 0 }}>
-        <TableContainer>
+        <TableContainer sx={securityTableContainerSx}>
           <Table size="small">
             <DividendTableHead taxMode={taxMode} />
             <TableBody>
@@ -428,7 +428,7 @@ function DividendTableHead({ taxMode }: { taxMode: TaxMode }) {
   return (
     <TableHead>
       <TableRow>
-        <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
+        <TableCell sx={{ ...stickyCellSx({ header: true }), ...securityColumnSx }}>종목</TableCell>
         <TableCell>지급일</TableCell>
         <TableCell>배당락일</TableCell>
         <TableCell>기준일</TableCell>
@@ -452,7 +452,6 @@ function DividendRow({ item, today, taxMode }: { item: DividendItem; today: stri
           name={item.name}
           currency={item.currency}
           desktopMaxWidth={SECURITY_NAME_WIDTH}
-          fixedWidth
           extra={
             item.taxFree && (
               <Tooltip title="배당 기준일이 관리자가 지정한 감액배당(비과세) 기간이라 세금이 0이에요.">

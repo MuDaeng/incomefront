@@ -14,7 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import { securityDetailPath } from '../lib/account';
 import type { DividendRankItem } from '../lib/dividendRanking';
 import { formatKrw, formatMoney } from '../lib/format';
-import { SECURITY_NAME_WIDTH, stickyCellSx } from '../lib/stickyColumn';
+import { SECURITY_NAME_WIDTH, securityColumnSx, securityTableContainerSx, stickyCellSx } from '../lib/stickyColumn';
 import { SecurityLabel } from './SecurityLabel';
 
 /** 순위 칸 폭(px). 뒤따르는 종목 칸의 sticky `left`와 같아야 한다 */
@@ -24,7 +24,7 @@ const RANK_COLUMN_WIDTH = 56;
 export function DividendRankingTable({ items, accountId }: { items: DividendRankItem[]; accountId?: number }) {
   const navigate = useNavigate();
   return (
-    <TableContainer>
+    <TableContainer sx={securityTableContainerSx}>
       <Table size="small">
         <TableHead>
           <TableRow>
@@ -34,7 +34,7 @@ export function DividendRankingTable({ items, accountId }: { items: DividendRank
             >
               순위
             </TableCell>
-            <TableCell sx={stickyCellSx({ header: true, left: RANK_COLUMN_WIDTH })}>종목</TableCell>
+            <TableCell sx={{ ...stickyCellSx({ header: true, left: RANK_COLUMN_WIDTH }), ...securityColumnSx }}>종목</TableCell>
             <TableCell align="right">지급 횟수</TableCell>
             <TableCell align="right">배당금</TableCell>
             <TableCell align="right">원화 환산</TableCell>
@@ -58,7 +58,7 @@ export function DividendRankingTable({ items, accountId }: { items: DividendRank
                 </Typography>
               </TableCell>
               <TableCell sx={stickyCellSx({ left: RANK_COLUMN_WIDTH })}>
-                <SecurityLabel name={item.name} currency={item.currency} desktopMaxWidth={SECURITY_NAME_WIDTH} fixedWidth />
+                <SecurityLabel name={item.name} currency={item.currency} desktopMaxWidth={SECURITY_NAME_WIDTH} />
               </TableCell>
               <TableCell align="right">{item.count}회</TableCell>
               <TableCell align="right">{formatMoney(item.amount, item.currency)}</TableCell>

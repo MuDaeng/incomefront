@@ -18,7 +18,7 @@ import type { DividendMetricsItem } from '../api/types';
 import { securityDetailPath } from '../lib/account';
 import { dividendRecoveryItems, formatRecoveryPeriod, recoveryMonth } from '../lib/dividendRecovery';
 import { formatKrw, formatMonth } from '../lib/format';
-import { SECURITY_NAME_WIDTH, stickyCellSx } from '../lib/stickyColumn';
+import { SECURITY_NAME_WIDTH, securityColumnSx, securityTableContainerSx, stickyCellSx } from '../lib/stickyColumn';
 import { EmptyState, ErrorAlert, Loading, ProfitText } from './common';
 import { SecurityLabel } from './SecurityLabel';
 
@@ -64,11 +64,11 @@ export function DividendRecoveryCard({
           description="모든 보유 종목의 평가금액 + 누적 배당금이 원금 이상이에요."
         />
       ) : (
-        <TableContainer>
+        <TableContainer sx={securityTableContainerSx}>
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
+                <TableCell sx={{ ...stickyCellSx({ header: true }), ...securityColumnSx }}>종목</TableCell>
                 <TableCell align="right">실제 원금</TableCell>
                 <TableCell align="right">평가금액</TableCell>
                 <TableCell align="right">손실</TableCell>
@@ -92,7 +92,6 @@ export function DividendRecoveryCard({
                         currency={item.currency}
                         symbol={item.symbol}
                         desktopMaxWidth={SECURITY_NAME_WIDTH}
-                        fixedWidth
                       />
                     </TableCell>
                     <TableCell align="right">{formatKrw(item.principalAmount)}</TableCell>

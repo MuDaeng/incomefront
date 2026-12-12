@@ -26,7 +26,7 @@ import {
   formatQuantity,
 } from '../lib/format';
 import { securityDetailPath } from '../lib/account';
-import { SECURITY_NAME_WIDTH, stickyCellSx } from '../lib/stickyColumn';
+import { SECURITY_NAME_WIDTH, securityColumnSx, securityTableContainerSx, stickyCellSx } from '../lib/stickyColumn';
 import { EmptyState, ErrorAlert, KeyValue, Loading, ProfitText, StatCard } from './common';
 import { DividendRecoveryCard } from './DividendRecoveryCard';
 import { SecurityLabel } from './SecurityLabel';
@@ -92,11 +92,11 @@ export function DividendMetricsSection({ accountId }: { accountId?: number }) {
 
           <Card>
             <CardHeader title="종목별 배당 지표" slotProps={{ title: { variant: 'h6' } }} />
-            <TableContainer>
+            <TableContainer sx={securityTableContainerSx}>
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={stickyCellSx({ header: true })}>종목</TableCell>
+                    <TableCell sx={{ ...stickyCellSx({ header: true }), ...securityColumnSx }}>종목</TableCell>
                     <TableCell align="right">보유 수량</TableCell>
                     <TableCell align="right">최근 12개월 주당 배당</TableCell>
                     <TableCell align="right">예상 연배당</TableCell>
@@ -119,7 +119,6 @@ export function DividendMetricsSection({ accountId }: { accountId?: number }) {
                           currency={item.currency}
                           symbol={item.symbol}
                           desktopMaxWidth={SECURITY_NAME_WIDTH}
-                          fixedWidth
                         />
                       </TableCell>
                       <TableCell align="right">{formatQuantity(item.quantity)}</TableCell>
