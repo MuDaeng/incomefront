@@ -1,0 +1,34 @@
+# 종목 상세 (`SecurityDetailPage`, `/securities/:securityId`)
+
+백엔드 문서는 저장소 밖에 있다: 시세·종목 배당은 `../../../income/docs/api/securities.md`, 로트(매수·매도·수정·삭제)는 `../../../income/docs/api/purchases.md`, 배당 지표는 `../../../income/docs/api/dividends.md`. 여기에는 화면 동작만 적는다. 대화상자 동작은 `./purchase-dialogs.md`.
+
+## 헤더와 카드
+
+- 헤더: 종목명, 통화 칩, 심볼 칩(`security.symbol`, `securityId`는 화면에 쓰지 않는다). 오른쪽에 "추가 매수"(매수 등록 창을 이 종목·현재 계좌 필터로 연다)와 "일괄매도"(보유 계좌가 없으면 비활성) 버튼.
+- 카드 네 장: "보유 수량"(아래에 계좌별 수량 칩 `AccountAmountChips`, 계좌가 하나여도 보임, `./accounts.md`), "평균 매수가", "보유 원금", "매수 / 매도 건".
+- "평균 매수가" 카드는 현재가와 평균 매수가 대비 변동을 함께 보인다. 현재가는 `/daily-securities`의 최근 한 달 마지막 종가다 (`GET /balance/purchases`에는 가격이 없다). "보유 원금" 카드도 같은 현재가로 현재금액과 변동을 보인다.
+
+## 매수 내역 표
+
+- `GET /balance/purchases?securityId` (판 로트 포함, 최근 매수일 순). 열: 매수일, 계좌(`AccountChip` + "계좌 이동" 아이콘), 수량, 매수가, 매수금액, 구매 환율(USD 종목만, "구매 환율 수정" 아이콘), 상태("보유 중" 칩, primary 색), 매도 버튼과 "매수 내역 삭제" 아이콘.
+- 구매 환율 칸은 `exchangeRateDate`가 null이면 매수 때 저장한 환율, 날짜가 있으면 그날 종가 환율로 대체한 값이라는 툴팁이 붙는다.
+- `price`는 서버가 소수 둘째 자리로 버림한 값이다.
+- 로트는 `(securityId, purchaseDate, sequence)`로 식별한다 (`/balance/purchases`가 준 값 그대로).
+
+## 시세 차트 (`CandleChart`)
+
+- 손으로 그린 캔들 차트다. MUI X Charts community에는 OHLC 시리즈가 없어서 `ChartsContainer` 위에 band x축과 숨은 `line` 시리즈(축 툴팁에 필요)로 그린다.
+- 캔들 색은 `RISE_COLOR`/`FALL_COLOR`. 일봉을 주봉으로 합치는 일은 `src/lib/candles.ts`.
+
+## 배당 이력 카드 (`DividendHistoryCard`)
+
+- `GET /dividends?securityId` (`useSecurityDividends`, 공개 API, 보유와 무관해 키가 `['balance']` 아래가 아니다). 응답은 `{ security, months: [{ month, amount, count }] }`다 (지급월별 주당 합계, 지급이 있는 달만, 예정분 포함).
+- 빈 달 채우기와 최근 12개월 합계는 `src/lib/dividends.ts`.
+- 카드의 지표 상자는 `GET /balance/dividend-metrics`에서 `findMetricsItem`으로 이 종목을 찾아 보인다 (보유 중이 아니면 숨김). `growthBasis`가 `PER_PAYMENT`이면 상자에 `growthBasisNote`("상장 1년 미만 · 회당 평균 a → b").
+- 지표 상자 아래 전체 폭 "배당으로 원금 회복" 상자 (보유 중일 때만, `./dividends.md`).
+
+## 로트 작업
+
+- 매도 / 일괄매도("일괄매도" 버튼, `BulkSellDialog`) / 환율 수정(`EditExchangeRateDialog`) / 계좌 이동(`MovePurchaseAccountDialog`) / 삭제(`DeletePurchaseDialog`). 상세는 `./purchase-dialogs.md`.
+- 삭제한 로트가 종목의 마지막 로트였으면(서버가 보유에서도 지움) 상세 페이지가 `/`로 돌아간다. 남은 로트의 `sequence`는 그대로다.
+- 계좌 필터가 걸린 동안은 남은 로트 하나를 종목의 마지막 로트로 보지 않는다 (`./accounts.md`).
