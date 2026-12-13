@@ -15,16 +15,18 @@ Frontend for the **income** dividend-portfolio API (NestJS backend: https://gith
 - `docs/screens/accounts.md` — 계좌 관리, 계좌 필터(`?accountId=`), 계좌 칩, 계좌 이동
 - `docs/screens/broker-import.md` — 일괄등록(토스·한국투자·키움)
 - `docs/screens/admin.md` — 관리자 메뉴와 탭 페이지(배치·시세 조회·토큰·감액배당)
+- `docs/deployment.md` — 빌드·Vercel 설정, 환경변수 우선순위, CSP·보안 헤더
 
 ## Working rules
 
 - Reply in Korean: progress updates, questions and final reports. Code identifiers and technical terms stay as-is.
 - Git branch strategy. The default branch is `master`.
   - "커밋해줘" → create a short-lived branch off `master` (`feature/<topic>`, `fix/<topic>`, or `docs/<topic>`) and commit there. Don't commit directly on `master`, even if the request says "커밋하고 master에 푸시해줘": commit on a branch first, then merge, so `master` only moves through the merge step.
-  - "머지하고 push하고 브랜치 삭제해줘" (or a request to push to `master`) → `git merge --ff-only <branch>` into `master`, `git push origin master`, then delete the branch locally (`git branch -d`) and on the remote if it was pushed. If `master` has moved and fast-forward fails, stop and ask instead of creating a merge commit.
+  - Commit messages follow recent `git log`: `<화면 또는 영역>: <한국어 요약>` (e.g. `종목 표: ...`, `문서: ...`, `lint: ...`).
+  - "머지하고 push해줘" (or a request to push to `master`) → `git push -u origin <branch>`, `git switch master`, `git pull --ff-only`, `git merge --ff-only <branch>`, `git push origin master`, then delete the branch on the remote and locally. If fast-forward fails, stop and ask instead of creating a merge commit.
   - After committing, offer the merge/push/delete step and wait for the request.
   - 관리자 세션의 `frontend` 에이전트로 실행될 때는 커밋 시점·로그·머지 제안을 에이전트 정의가 정한다.
-  - `.env.production` is committed (it holds only the public `VITE_API_URL`; keep secrets out of it, since `VITE_*` values are bundled into the client anyway). `.env.local` / `.env.*.local` and `claude-output.md` are gitignored and stay uncommitted. IDE files (`.idea/`) stay out of commits.
+  - `.env.production` is committed (public `VITE_API_URL` only; see `docs/deployment.md`). `.env.local` / `.env.*.local` and `claude-output.md` are gitignored and stay uncommitted. IDE files (`.idea/`) stay out of commits.
 - Conversation log: `claude-output.md` at the repo root (gitignored, not committed). It exists so the user can recall the conversation later; they read it in WebStorm.
   - After every turn, append the user's message verbatim as a `>` quote under `## 사용자`, then the reply exactly as shown to the user under `## Claude`. Newest at the bottom.
   - Clarifying questions and answers go under `## Claude (질문)` / `## 사용자 (답변)`. Short replies are logged too.
@@ -36,14 +38,13 @@ Frontend for the **income** dividend-portfolio API (NestJS backend: https://gith
 ## Commands
 
 - `npm start` — dev server on http://localhost:3000 (`strictPort`, so it fails instead of picking another port). Backend is expected at `VITE_API_URL` (default `http://localhost:8080`, set locally in the gitignored `.env.local`; there is no `.env`). The backend's CORS and post-login redirect target must be `http://localhost:3000` for local login and cookies to work. 3000이 쓰이고 있으면 그 서버를 그대로 쓰고 끄지 않는다. 다른 포트(3001)로 띄우면 Google 로그인이 3000으로만 돌아와 로그인을 확인할 수 없다.
-- `npm run build` — `tsc --noEmit` then `vite build` into `build/` (`vite.config.ts` `outDir`). `vercel.json` sets `framework: vite`, `buildCommand: npm run build` (the Vercel project settings still hold a `react-scripts build` command, which this overrides), `outputDirectory: build` and the SPA rewrite to `/index.html` that deep links like `/auth/callback` need. Env: Vite's default `VITE_` prefix, read as `import.meta.env.VITE_*` (typed in `src/vite-env.d.ts`; the Vercel project env must be named `VITE_API_URL` too). Vite gives `.env.production` precedence over `.env.local`, so a local build points at `https://api.mudaeng.online` (use `.env.production.local` to override). The build does not run ESLint, so run `npm run lint` before committing.
+- `npm run build` — `tsc --noEmit` then `vite build` into `build/`. It does not run ESLint, so run `npm run lint` before committing. Vercel settings, env precedence and security headers: `docs/deployment.md`.
 - `npm run lint` — ESLint 9 flat config (`eslint.config.js`: `@eslint/js` + `typescript-eslint` recommended, `react-hooks`, `import/first`, plus `no-eval`/`no-implied-eval`/`no-new-func` and `no-restricted-syntax` for HTML injection and the primary hex), `--max-warnings 0`.
 - `npx tsc --noEmit -p .` — type-check only (faster than a build). Covers `src/`, `test/` and `vite.config.ts`.
 - `npx vitest run` — run tests once (`npm test` is watch mode). Single file: append its path (e.g. `test/lib/format.test.ts`); single test: append `-t "<name>"`.
   - Test files live in `test/` beside `src/`, mirroring the `src/` path: `src/lib/format.ts` → `test/lib/format.test.ts`. Import the code under test relatively through `src` (e.g. `../../src/lib/format`). `vite.config.ts` `test.include` only matches `test/**`, so a `*.test.ts` placed under `src/` doesn't run. The setup file is `src/setupTests.ts` (jest-dom matchers).
   - Vitest runs with `globals: true` (`describe`/`it`/`expect`/`vi` need no import; tsconfig `types` has `vitest/globals`). Mock types come from `vitest` (`import type { Mock, MockInstance } from 'vitest'`). Use `vi.*`, not `jest.*`.
-  - Page tests live in `test/pages/<Page>.test.tsx` and render the real page with the real query hooks. Each file replaces only `request` at the top: `vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));`, then `mockApi({ 'GET /balance': …, 'PATCH /accounts/1/type': … })` (`test/testUtils.tsx`; a value, a function of the request options, or an `apiError(status, msg)`; unknown requests fail) and `requestCalls(method, path)` to assert `query`/`body`. `renderPage(ui, { route, path, outletContext })` wraps the app providers, a `MemoryRouter` and the `useLayout()` outlet context. Response builders live in `test/fixtures.ts`. MUI selects: `fireEvent.mouseDown(combobox)` then click the `option` (use `findByRole` when options load async; `selectOption` helper otherwise).
-  - `vite.config.ts` `test.alias` maps `@mui/x-charts/*` to the stub `test/mocks/xCharts.tsx` (charts need layout that jsdom lacks, so page tests check numbers/text, not charts). `testTimeout` is 20 s because page tests render real MUI dialogs.
+  - Page tests (`test/pages/<Page>.test.tsx`: `mockApi`, `renderPage`, fixtures, MUI selects, the x-charts stub): follow the `page-test` skill (`.claude/skills/page-test/SKILL.md`).
 
 ## Toolchain constraints
 
@@ -74,7 +75,7 @@ Google login is a full-page redirect to `${API_URL}/auth/google`. The backend re
 
 **Shared conventions**
 - XSS rules. HTML injection APIs (`dangerouslySetInnerHTML`, `srcDoc`, `innerHTML`/`outerHTML` assignment, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`) are blocked by ESLint (`src/` only; tests may build DOM with `innerHTML`). ESLint can't see data flow, so also keep server, external-API and user data out of `href`, `src`, `action` and `window.location` (a `javascript:` URL runs code); use only fixed URLs or route paths built by helpers like `securityDetailPath`. Render such data as React text (it is escaped), e.g. batch `result` inside a `<pre>`. Keep tokens out of `localStorage`/`sessionStorage` (the access token stays in memory).
-- CSP / security headers live in `vercel.json` (production only): `script-src 'self'` (the Vite build emits only an external module script, so don't add an inline `<script>` to the root `index.html`), `style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net` (emotion inline styles + Pretendard CSS), `font-src` jsdelivr, `connect-src 'self' https://api.mudaeng.online`, `frame-ancestors 'none'`. A new external script, font, image host or API origin has to be added to the CSP too, or the browser blocks it.
+- CSP / security headers live in `vercel.json` (production only; detail in `docs/deployment.md`). Don't add an inline `<script>` to the root `index.html`, and add any new external script, font, image host or API origin to the CSP, or the browser blocks it.
 - Primary color has a single source: `src/lib/brandColors.ts` (`PRIMARY_LIGHT`, `PRIMARY_DARK`, `THEME_COLOR`, which also feeds `index.html` and `/manifest.json`). Change it only there. Components use `primary.main`/`primary.contrastText` in `sx` or `color="primary"` instead of a hex (ESLint 강제됨: primary hex literals outside `brandColors.ts` fail lint). Where primary shows up: `docs/screens/common.md`.
 - 종목이 나오는 표는 공통 규칙을 따른다 (세부는 `docs/screens/common.md`): 종목 열이 맨 앞이고 가로 스크롤해도 왼쪽에 고정(`position: sticky`)되며, 칸 내용은 `SecurityLabel`(종목명 → 통화 칩 → 심볼 칩)로 그린다. 종목 열 폭과 고정 칸 스타일은 `src/lib/stickyColumn.ts`(`stickyCellSx`, `securityNameSx`, `securityColumnSx`, `securityTableContainerSx`)의 것을 쓰고 새로 만들지 않는다.
 - Korean market colors: gains are red (`RISE_COLOR`), losses are blue (`FALL_COLOR`). Use `ProfitText` / `profitColor`, not MUI `success` / `error`.
