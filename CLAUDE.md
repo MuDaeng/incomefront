@@ -87,3 +87,7 @@ Google login is a full-page redirect to `${API_URL}/auth/google`. The backend re
   - `clientType` in `src/lib/clientTokens.ts` ↔ `libs/common/src/client/client-type.enum.ts`
   - batch job names (`JOBS` in `src/pages/AdminBatchPage.tsx`) ↔ `apps/batch/src/scheduler/batch.jobs.ts`
 - Data collection is batch-only: the backend has no `/daily-securities/import*`, `/exchange-rates/import` or `/admin/domestic-daily-prices/import` endpoints, so there is no import UI. Don't add one.
+
+## Code checks
+
+Once, after finishing the work and before reporting it (or on the whole repo when the user asks), run the duplicate code check and the placement check in the `code-check` skill (`.claude/skills/code-check/SKILL.md`). Ask before refactoring or moving existing code.
