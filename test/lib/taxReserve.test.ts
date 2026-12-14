@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import {
   buildTaxReserveRequest,
   cashFlowRows,
+  contractMonthBounds,
   emptyTaxReserveForm,
   evidenceRows,
   EXPENSE_MAX,
@@ -110,15 +111,15 @@ describe('폼 변환', () => {
     });
   });
 
-  it('그 연도 설정이 없어도 계약은 사용자 전체 목록으로 채우고, 나머지는 기본값 폼이다', () => {
+  it('그 연도 설정이 없어도 받은 계약으로 채우고, 나머지는 기본값 폼이다', () => {
     const form = toTaxReserveForm(
       null,
-      [{ start: '2026-01', end: null, monthlyAmount: '3700000' }],
+      [{ start: '2027-01', end: null, monthlyAmount: '3700000' }],
       [{ name: 'A', kind: 'LIVING', monthlyAmount: '1', sortOrder: 0 }],
       2027,
       'DEVELOPER',
     );
-    expect(form.contracts.map((c) => [c.start?.format('YYYY-MM'), c.end, c.monthlyAmount])).toEqual([['2026-01', null, '3700000']]);
+    expect(form.contracts.map((c) => [c.start?.format('YYYY-MM'), c.end, c.monthlyAmount])).toEqual([['2027-01', null, '3700000']]);
     expect(form).toMatchObject({ occupation: 'DEVELOPER', businessStartYear: '2027', expenses: [] });
     expect(toTaxReserveForm(null, [], [], 2027).contracts).toHaveLength(1);
   });
@@ -157,11 +158,11 @@ describe('폼 변환', () => {
       previousYearTax: '1000000',
       expenses: [newExpenseRow({ name: ' 월세 ', kind: 'LIVING', monthlyAmount: '0800000' })],
     };
-    const result = buildTaxReserveRequest(form, 2025);
+    const result = buildTaxReserveRequest(form, 2026);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.body).toMatchObject({
-      year: 2025,
+      year: 2026,
       contracts: [
         { start: '2026-01', end: '2026-06', monthlyAmount: '3700000' },
         { start: '2026-07', end: null, monthlyAmount: '4500000' },
@@ -178,6 +179,14 @@ describe('폼 변환', () => {
   });
 });
 
+describe('contractMonthBounds', () => {
+  it('그 연도의 1월 1일부터 12월 31일까지다', () => {
+    const { minDate, maxDate } = contractMonthBounds(2025);
+    expect(minDate.format('YYYY-MM-DD')).toBe('2025-01-01');
+    expect(maxDate.format('YYYY-MM-DD')).toBe('2025-12-31');
+  });
+});
+
 describe('validateTaxReserveForm', () => {
   const valid = () => ({
     ...emptyTaxReserveForm(2026, 'DEVELOPER'),
@@ -185,33 +194,52 @@ describe('validateTaxReserveForm', () => {
   });
 
   it('필수 값이 있으면 오류가 없다', () => {
-    const errors = validateTaxReserveForm(valid());
+    const errors = validateTaxReserveForm(valid(), 2026);
     expect(errors.fields).toEqual({});
     expect(errors.expenses).toEqual({});
     expect(errors.contracts).toEqual({});
   });
 
   it('개업 연도, 인원, 직종을 검사한다', () => {
-    const errors = validateTaxReserveForm({ ...valid(), occupation: '', businessStartYear: '24', dependents: '0' });
+    const errors = validateTaxReserveForm({ ...valid(), occupation: '', businessStartYear: '24', dependents: '0' }, 2026);
     expect(Object.keys(errors.fields).sort()).toEqual(['businessStartYear', 'dependents', 'occupation']);
   });
 
   it('계약 행: 시작 월·월 계약금 필수, 종료 월은 시작 월 이후', () => {
     const blank = newContractRow();
-    const reversed = newContractRow({ start: dayjs('2026-01-01'), end: dayjs('2025-12-01'), monthlyAmount: '1' });
-    const sameMonth = newContractRow({ start: dayjs('2027-01-01'), end: dayjs('2027-01-31'), monthlyAmount: '1' });
-    const errors = validateTaxReserveForm({ ...valid(), contracts: [blank, reversed, sameMonth] });
+    const reversed = newContractRow({ start: dayjs('2026-05-01'), end: dayjs('2026-03-01'), monthlyAmount: '1' });
+    const sameMonth = newContractRow({ start: dayjs('2026-07-01'), end: dayjs('2026-07-31'), monthlyAmount: '1' });
+    const errors = validateTaxReserveForm({ ...valid(), contracts: [blank, reversed, sameMonth] }, 2026);
     expect(errors.contracts[blank.key]).toEqual({ start: '시작 월을 입력하세요.', monthlyAmount: '월 계약금을 입력하세요.' });
     expect(errors.contracts[reversed.key]).toEqual({ end: '계약 종료 월은 시작 월과 같거나 이후여야 합니다.' });
     expect(errors.contracts[sameMonth.key]).toBeUndefined();
   });
 
+  it('계약의 시작·종료 월이 저장하는 연도 밖이면 백엔드와 같은 문구로 알린다 (종료 미정은 그해 12월까지라 괜찮다)', () => {
+    const startOut = newContractRow({ start: dayjs('2025-12-01'), end: dayjs('2025-12-01'), monthlyAmount: '1' });
+    const endOut = newContractRow({ start: dayjs('2026-01-01'), end: dayjs('2027-01-01'), monthlyAmount: '1' });
+    const errors = validateTaxReserveForm({ ...valid(), contracts: [startOut, endOut] }, 2026);
+    expect(errors.contracts[startOut.key]).toEqual({
+      start: '2026년 안의 월이어야 합니다.',
+      end: '2026년 안의 월이어야 합니다.',
+    });
+    expect(errors.contracts[endOut.key]).toEqual({ end: '2026년 안의 월이어야 합니다.' });
+
+    const open = newContractRow({ start: dayjs('2026-12-01'), monthlyAmount: '1' });
+    expect(validateTaxReserveForm({ ...valid(), contracts: [open] }, 2026).contracts).toEqual({});
+    // 같은 계약도 다른 연도로 저장하려 하면 그 연도 밖이다
+    expect(validateTaxReserveForm({ ...valid(), contracts: [open] }, 2025).contracts[open.key]).toEqual({
+      start: '2025년 안의 월이어야 합니다.',
+    });
+    expect(buildTaxReserveRequest(valid(), 2025).ok).toBe(false);
+  });
+
   it('계약 기간이 앞 계약과 겹치면 뒤쪽 계약의 시작 월에 표시한다 (종료 미정은 끝 없음)', () => {
     const first = newContractRow({ start: dayjs('2026-01-01'), end: dayjs('2026-06-01'), monthlyAmount: '1' });
     const touching = newContractRow({ start: dayjs('2026-06-01'), end: dayjs('2026-09-01'), monthlyAmount: '1' });
-    const open = newContractRow({ start: dayjs('2026-12-01'), monthlyAmount: '1' });
-    const after = newContractRow({ start: dayjs('2027-05-01'), monthlyAmount: '1' });
-    const errors = validateTaxReserveForm({ ...valid(), contracts: [first, touching, open, after] });
+    const open = newContractRow({ start: dayjs('2026-11-01'), monthlyAmount: '1' });
+    const after = newContractRow({ start: dayjs('2026-12-01'), monthlyAmount: '1' });
+    const errors = validateTaxReserveForm({ ...valid(), contracts: [first, touching, open, after] }, 2026);
     expect(errors.contracts[touching.key]).toEqual({ start: '다른 계약과 기간이 겹칩니다.' });
     expect(errors.contracts[first.key]).toBeUndefined();
     expect(errors.contracts[open.key]).toBeUndefined();
@@ -221,21 +249,22 @@ describe('validateTaxReserveForm', () => {
   it('붙어 있는 계약(앞 종료 월 다음 달 시작)은 겹치지 않는다', () => {
     const a = newContractRow({ start: dayjs('2026-01-01'), end: dayjs('2026-06-01'), monthlyAmount: '1' });
     const b = newContractRow({ start: dayjs('2026-07-01'), monthlyAmount: '1' });
-    expect(validateTaxReserveForm({ ...valid(), contracts: [a, b] }).contracts).toEqual({});
+    expect(validateTaxReserveForm({ ...valid(), contracts: [a, b] }, 2026).contracts).toEqual({});
   });
 
   it('계약은 1~20개', () => {
-    expect(validateTaxReserveForm({ ...valid(), contracts: [] }).contractList).toBeDefined();
+    expect(validateTaxReserveForm({ ...valid(), contracts: [] }, 2026).contractList).toBeDefined();
+    // 한 해는 12개월뿐이라 21개는 연도 밖 월이 섞여도 개수 오류는 따로 나온다
     const rows = Array.from({ length: 21 }, (_, i) =>
       newContractRow({ start: dayjs('2026-01-01').add(i, 'month'), end: dayjs('2026-01-01').add(i, 'month'), monthlyAmount: '1' }),
     );
-    expect(validateTaxReserveForm({ ...valid(), contracts: rows }).contractList).toBeDefined();
+    expect(validateTaxReserveForm({ ...valid(), contracts: rows }, 2026).contractList).toBeDefined();
   });
 
   it('감면율이 0보다 크면 감면 시작 연도가 필요하다', () => {
-    expect(validateTaxReserveForm({ ...valid(), startupReductionRate: 50 }).fields.startupReductionStartYear).toBeDefined();
+    expect(validateTaxReserveForm({ ...valid(), startupReductionRate: 50 }, 2026).fields.startupReductionStartYear).toBeDefined();
     expect(
-      validateTaxReserveForm({ ...valid(), startupReductionRate: 50, startupReductionStartYear: '2025' }).fields
+      validateTaxReserveForm({ ...valid(), startupReductionRate: 50, startupReductionStartYear: '2025' }, 2026).fields
         .startupReductionStartYear,
     ).toBeUndefined();
   });
@@ -243,14 +272,14 @@ describe('validateTaxReserveForm', () => {
   it('월 지출 행은 이름 1~50자, 금액 필수', () => {
     const blank = newExpenseRow();
     const long = newExpenseRow({ name: 'a'.repeat(51), monthlyAmount: '1' });
-    const errors = validateTaxReserveForm({ ...valid(), expenses: [blank, long] });
+    const errors = validateTaxReserveForm({ ...valid(), expenses: [blank, long] }, 2026);
     expect(errors.expenses[blank.key]).toEqual({ name: '이름을 입력하세요.', monthlyAmount: '금액을 입력하세요.' });
     expect(errors.expenses[long.key]).toEqual({ name: '50자까지 입력할 수 있습니다.' });
   });
 
   it('월 지출은 100개까지', () => {
     const rows = Array.from({ length: 101 }, () => newExpenseRow({ name: 'x', monthlyAmount: '1' }));
-    expect(validateTaxReserveForm({ ...valid(), expenses: rows }).expenseList).toBeDefined();
+    expect(validateTaxReserveForm({ ...valid(), expenses: rows }, 2026).expenseList).toBeDefined();
   });
 
   it('오류가 있으면 본문을 만들지 않는다', () => {

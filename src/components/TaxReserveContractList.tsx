@@ -6,6 +6,7 @@ import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import type { Dayjs } from 'dayjs';
 import {
   CONTRACT_MAX,
+  contractMonthBounds,
   newContractRow,
   type ContractRow,
   type TaxReserveFormErrors,
@@ -13,8 +14,8 @@ import {
 import { WonField } from './WonField';
 
 /**
- * 'YYYY-MM' 월 선택 (연·월만). 입력 도중의 잘못된 값도 그대로 들고 있다가 저장할 때 검사한다.
- * referenceDate: 값이 비었을 때 달력이 열리는 기준 (없으면 오늘)
+ * 'YYYY-MM' 월 선택 (연·월만). year의 1~12월만 고를 수 있고, 값이 비어 있어도 달력은 그 연도로 열린다.
+ * 입력 도중의 잘못된 값(연도 밖 월 포함)도 그대로 들고 있다가 저장할 때 검사한다
  */
 function MonthField({
   label,
@@ -23,7 +24,7 @@ function MonthField({
   error,
   clearable,
   disabled,
-  referenceDate,
+  year,
 }: {
   label: string;
   value: Dayjs | null;
@@ -31,14 +32,17 @@ function MonthField({
   error?: string;
   clearable?: boolean;
   disabled?: boolean;
-  referenceDate?: Dayjs;
+  year: number;
 }) {
+  const bounds = contractMonthBounds(year);
   return (
     <DatePicker
       label={label}
       value={value}
       onChange={onChange}
-      referenceDate={referenceDate}
+      referenceDate={bounds.minDate}
+      minDate={bounds.minDate}
+      maxDate={bounds.maxDate}
       views={['year', 'month']}
       openTo="month"
       format="YYYY.MM"
@@ -52,15 +56,17 @@ function MonthField({
 }
 
 /**
- * 계약 목록 편집: 기간(시작 월~종료 월, 비우면 종료 미정)마다 월 계약금이 다를 수 있다.
+ * year의 계약 목록 편집: 기간(시작 월~종료 월, 비우면 그해 12월까지)마다 월 계약금이 다를 수 있다.
  * 최소 1행, 최대 20행. 서버로는 배열 순서대로 보낸다
  */
 export function TaxReserveContractList({
+  year,
   rows,
   onChange,
   errors,
   disabled,
 }: {
+  year: number;
   rows: ContractRow[];
   onChange: (rows: ContractRow[]) => void;
   errors: Pick<TaxReserveFormErrors, 'contracts' | 'contractList'>;
@@ -72,8 +78,8 @@ export function TaxReserveContractList({
   return (
     <Stack spacing={1.5}>
       <Typography variant="body2" color="text.secondary">
-        기간마다 월 계약금이 다르면 계약을 나눠 입력하세요. 기간이 겹치면 안 됩니다. 계약은 연도와
-        상관없이 함께 저장됩니다.
+        기간마다 월 계약금이 다르면 계약을 나눠 입력하세요. 기간이 겹치면 안 됩니다. {year}년 안의 월만
+        고를 수 있고, 계약은 연도별로 저장됩니다.
       </Typography>
       {rows.map((row, i) => {
         const rowErrors = errors.contracts[row.key];
@@ -87,18 +93,18 @@ export function TaxReserveContractList({
                 onChange={(start) => update(row.key, { start })}
                 error={rowErrors?.start}
                 disabled={disabled}
+                year={year}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 4, md: 4 }}>
               <MonthField
-                label={`계약 ${n} 종료 월 (비우면 종료 미정)`}
+                label={`계약 ${n} 종료 월 (비우면 그해 12월까지)`}
                 value={row.end}
                 onChange={(end) => update(row.key, { end })}
                 error={rowErrors?.end}
                 disabled={disabled}
+                year={year}
                 clearable
-                // 비어 있으면 시작 월의 연도로 열어, 월만 누를 때 올해로 들어가지 않게 한다
-                referenceDate={row.start?.isValid() ? row.start : undefined}
               />
             </Grid>
             <Grid size={{ xs: 10, sm: 3, md: 4 }}>

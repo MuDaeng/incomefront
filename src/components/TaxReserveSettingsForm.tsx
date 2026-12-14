@@ -36,6 +36,7 @@ import {
   type TaxReserveForm,
   type TaxReserveFormErrors,
 } from '../lib/taxReserve';
+import { formatKrw } from '../lib/format';
 import { KeyValue } from './common';
 import { useNotify } from './Notifier';
 import { TaxReserveContractList } from './TaxReserveContractList';
@@ -75,7 +76,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
     toTaxReserveForm(data.setting, data.contracts, data.expenses, year, data.occupations[0]?.code ?? ''),
   );
   const [submitted, setSubmitted] = useState(false);
-  const errors = submitted ? validateTaxReserveForm(form) : NO_ERRORS;
+  const errors = submitted ? validateTaxReserveForm(form, year) : NO_ERRORS;
   // 고치면 이전 저장 시도의 서버 오류는 지운다 (행이 바뀌면 오류 위치가 어긋나므로)
   const set = <K extends keyof TaxReserveForm>(key: K, value: TaxReserveForm[K]) => {
     if (update.isError) update.reset();
@@ -89,6 +90,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
     contractList: errors.contractList ?? serverContracts.contractList,
   };
   const bookMode = form.expenseMode === 'BOOK';
+  const estimatedPreviousTax = data.previousYearEstimatedTax;
 
   const save = () => {
     setSubmitted(true);
@@ -136,6 +138,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
           </Grid>
           <Grid size={{ xs: 12 }}>
             <TaxReserveContractList
+              year={year}
               rows={form.contracts}
               onChange={(rows) => set('contracts', rows)}
               errors={contractErrors}
@@ -389,6 +392,21 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
             disabled={pending}
             helperText="11월 중간예납(전년도 결정세액의 1/2) 계산에 쓰입니다. 비우면 0원으로 봅니다."
           />
+          <Stack direction="row" sx={{ mt: 1, alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={pending || estimatedPreviousTax === null}
+              onClick={() => estimatedPreviousTax !== null && set('previousYearTax', estimatedPreviousTax)}
+            >
+              전년도 계산 결과 불러오기
+            </Button>
+            <Typography variant="caption" color="text.secondary">
+              {estimatedPreviousTax === null
+                ? `${year - 1}년 설정이나 계약이 없어 불러올 수 없습니다.`
+                : `${year - 1}년 추정 결정세액 ${formatKrw(estimatedPreviousTax)} (채운 뒤 저장해야 반영됩니다)`}
+            </Typography>
+          </Stack>
         </Box>
       </Section>
 

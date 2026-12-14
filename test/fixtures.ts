@@ -470,19 +470,23 @@ export const taxReserveResult = (overrides: Partial<TaxReserveResult> = {}): Tax
   ...overrides,
 });
 
+/** 그 연도 계약 두 건 (1~6월 370만, 7월~ 450만). 계약은 연도별로 저장되므로 연도 안의 월이다 */
+export const taxReserveContracts = (year = new Date().getFullYear()): TaxReserveResponse['contracts'] => [
+  { start: `${year}-01`, end: `${year}-06`, monthlyAmount: '3700000' },
+  { start: `${year}-07`, end: null, monthlyAmount: '4500000' },
+];
+
 export const taxReserveResponse = (overrides: Partial<TaxReserveResponse> = {}): TaxReserveResponse => ({
   year: new Date().getFullYear(),
   occupations: [{ code: 'DEVELOPER', label: '개발자' }],
   setting: taxReserveSetting(),
-  contracts: [
-    { start: '2026-01', end: '2026-06', monthlyAmount: '3700000' },
-    { start: '2026-07', end: null, monthlyAmount: '4500000' },
-  ],
+  contracts: taxReserveContracts(overrides.year),
   expenses: [
     { name: '국민연금', kind: 'NATIONAL_PENSION', monthlyAmount: '180000', sortOrder: 0 },
     { name: '월세', kind: 'LIVING', monthlyAmount: '800000', sortOrder: 1 },
   ],
   result: taxReserveResult(),
+  previousYearEstimatedTax: '1234567',
   financialIncome: { krwAmount: '5000000', threshold: '20000000', exceeds: false, missingExchangeRate: false },
   ...overrides,
 });

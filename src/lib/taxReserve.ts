@@ -103,7 +103,7 @@ export interface ContractRow {
   /** 목록 key (서버에 보내지 않는다) */
   key: number;
   start: Dayjs | null;
-  /** 비우면 종료 미정 */
+  /** 비우면 그해 12월까지 */
   end: Dayjs | null;
   monthlyAmount: string;
 }
@@ -191,7 +191,7 @@ const zeroToBlank = (value: string): string => (value === '0' ? '' : value);
 
 const parseMonth = (value: string): Dayjs => dayjs(`${value}-01`);
 
-/** 저장된 계약을 폼 행으로 (계약은 연도와 상관없는 사용자 전체 목록, 없으면 빈 행 하나) */
+/** 저장된 계약(그 연도 것)을 폼 행으로 (없으면 빈 행 하나) */
 const toContractRows = (contracts: readonly TaxReserveContract[]): ContractRow[] =>
   contracts.length > 0
     ? contracts.map((c) =>
@@ -199,7 +199,7 @@ const toContractRows = (contracts: readonly TaxReserveContract[]): ContractRow[]
       )
     : [newContractRow()];
 
-/** 그 연도의 설정·월 지출과 사용자 계약을 폼 값으로 (그 연도 설정이 없으면 기본값 폼에 계약만 채운다) */
+/** 그 연도의 설정·계약·월 지출을 폼 값으로 (그 연도 설정이 없으면 기본값 폼에 그 연도 계약만 채운다) */
 export function toTaxReserveForm(
   setting: TaxReserveSetting | null,
   contracts: readonly TaxReserveContract[],
@@ -278,16 +278,26 @@ const overlaps = (a: ContractRow, b: ContractRow): boolean =>
 
 const CONTRACT_END_ORDER = '계약 종료 월은 시작 월과 같거나 이후여야 합니다.';
 const CONTRACT_OVERLAP = '다른 계약과 기간이 겹칩니다.';
+/** 계약의 시작·종료 월은 저장하는 연도 안이어야 한다 (백엔드와 같은 문구) */
+const contractOutOfYear = (year: number): string => `${year}년 안의 월이어야 합니다.`;
+
+/** 계약 월 선택기가 고를 수 있는 범위: 그 연도의 1~12월 */
+export const contractMonthBounds = (year: number): { minDate: Dayjs; maxDate: Dayjs } => {
+  const start = dayjs(`${year}-01-01`);
+  return { minDate: start, maxDate: start.endOf('year') };
+};
 
 /** 계약 목록 검사. 겹침은 백엔드처럼 배열에서 뒤쪽 계약의 시작 월에 표시한다 */
-function validateContracts(contracts: readonly ContractRow[], errors: TaxReserveFormErrors) {
+function validateContracts(contracts: readonly ContractRow[], year: number, errors: TaxReserveFormErrors) {
   if (contracts.length < 1) errors.contractList = '계약을 1개 이상 입력하세요.';
   else if (contracts.length > CONTRACT_MAX) errors.contractList = `계약은 ${CONTRACT_MAX}개까지 등록할 수 있습니다.`;
   contracts.forEach((c, i) => {
     const rowErrors: ContractRowErrors = {};
     if (!validMonth(c.start)) rowErrors.start = '시작 월을 입력하세요.';
+    else if (c.start.year() !== year) rowErrors.start = contractOutOfYear(year);
     if (c.end !== null) {
       if (!validMonth(c.end)) rowErrors.end = '종료 월이 올바르지 않습니다.';
+      else if (c.end.year() !== year) rowErrors.end = contractOutOfYear(year);
       else if (validMonth(c.start) && c.end.isBefore(c.start, 'month')) rowErrors.end = CONTRACT_END_ORDER;
     }
     if (c.monthlyAmount === '') rowErrors.monthlyAmount = '월 계약금을 입력하세요.';
@@ -301,12 +311,12 @@ function validateContracts(contracts: readonly ContractRow[], errors: TaxReserve
   });
 }
 
-/** 화면 검사. 백엔드 Zod 스키마(updateTaxReserveSchema)와 같은 규칙 */
-export function validateTaxReserveForm(form: TaxReserveForm): TaxReserveFormErrors {
+/** 화면 검사. 백엔드 Zod 스키마(updateTaxReserveSchema)와 같은 규칙. year는 저장하는 연도(계약 월이 이 연도 안이어야 한다) */
+export function validateTaxReserveForm(form: TaxReserveForm, year: number): TaxReserveFormErrors {
   const errors: TaxReserveFormErrors = { fields: {}, expenses: {}, contracts: {} };
   const { fields } = errors;
 
-  validateContracts(form.contracts, errors);
+  validateContracts(form.contracts, year, errors);
   if (!form.occupation) fields.occupation = '직종을 선택하세요.';
   if (!isYear(form.businessStartYear)) fields.businessStartYear = '개업 연도를 4자리로 입력하세요.';
   if (!/^\d{1,2}$/.test(form.dependents) || Number(form.dependents) < 1)
@@ -336,7 +346,7 @@ export function buildTaxReserveRequest(
   form: TaxReserveForm,
   year: number,
 ): { ok: true; body: UpdateTaxReserveRequest } | { ok: false; errors: TaxReserveFormErrors } {
-  const errors = validateTaxReserveForm(form);
+  const errors = validateTaxReserveForm(form, year);
   if (hasErrors(errors)) return { ok: false, errors };
   return {
     ok: true,

@@ -920,12 +920,14 @@ export interface TaxReserveResponse {
   occupations: TaxReserveOccupation[];
   /** 그 연도에 저장한 설정, 저장한 적 없으면 null (앞 연도 값을 복사하지 않는다) */
   setting: TaxReserveSetting | null;
-  /** 연도와 상관없는 사용자 전체 계약 목록, start 순 */
+  /** 그 연도에 저장한 계약 목록, start 순. 저장한 적 없으면 [] (연도 필드는 없다) */
   contracts: TaxReserveContract[];
   /** 그 연도에 저장한 월 지출, 없으면 [] */
   expenses: TaxReserveExpenseItem[];
   /** 설정이 없거나 계약 기간이 그해와 겹치지 않으면 null */
   result: TaxReserveResult | null;
+  /** 전년도(year−1)의 설정·계약·지출로 계산한 그해 결정세액(원 단위 정수 문자열). 전년도 설정이 없거나 그해 계약이 없어 결과가 없으면 null. 계산에는 쓰이지 않고 "전년도 계산 결과 불러오기" 버튼으로 전년도 종소세 결정세액 칸에 넣는 용도 */
+  previousYearEstimatedTax: string | null;
   financialIncome: TaxReserveFinancialIncome;
 }
 
@@ -940,7 +942,7 @@ export interface UpdateTaxReserveRequest {
   /** 설정·월 지출을 저장할 연도 (정수 1900~2999, 필수) */
   year: number;
   businessType: TaxBusinessType;
-  /** 1~20개, 연도와 상관없이 사용자 전체를 통째로 교체 (배열 순서 = sortOrder) */
+  /** 1~20개, year의 계약만 통째로 교체(다른 연도 계약은 그대로). start·end(null 아님)는 모두 year 안의 월이어야 한다. end null = 그해 12월까지 */
   contracts: TaxReserveContract[];
   occupation: string;
   businessStartYear: number;

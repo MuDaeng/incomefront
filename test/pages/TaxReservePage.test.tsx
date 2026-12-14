@@ -39,11 +39,11 @@ describe('TaxReservePage 설정 폼', () => {
   it('저장된 설정과 월 지출 항목으로 폼을 채운다', async () => {
     setup();
     expect(await screen.findByLabelText(/계약 1 월 계약금/)).toHaveValue('3700000');
-    expect(dateInput('계약 1 시작 월').value).toBe('2026.01');
-    expect(dateInput('계약 1 종료 월 (비우면 종료 미정)').value).toBe('2026.06');
+    expect(dateInput('계약 1 시작 월').value).toBe(`${THIS_YEAR}.01`);
+    expect(dateInput('계약 1 종료 월 (비우면 그해 12월까지)').value).toBe(`${THIS_YEAR}.06`);
     expect(screen.getByLabelText(/계약 2 월 계약금/)).toHaveValue('4500000');
-    expect(dateInput('계약 2 시작 월').value).toBe('2026.07');
-    expect(dateInput('계약 2 종료 월 (비우면 종료 미정)').value).toBe('');
+    expect(dateInput('계약 2 시작 월').value).toBe(`${THIS_YEAR}.07`);
+    expect(dateInput('계약 2 종료 월 (비우면 그해 12월까지)').value).toBe('');
     expect(screen.getByLabelText('개업 연도')).toHaveValue('2024');
     expect(screen.getByLabelText('지출 1 이름')).toHaveValue('국민연금');
     expect(screen.getByLabelText('지출 2 이름')).toHaveValue('월세');
@@ -86,8 +86,8 @@ describe('TaxReservePage 설정 폼', () => {
       year: THIS_YEAR,
       businessType: 'FREELANCER',
       contracts: [
-        { start: '2026-01', end: '2026-06', monthlyAmount: '4000000' },
-        { start: '2026-07', end: null, monthlyAmount: '4500000' },
+        { start: `${THIS_YEAR}-01`, end: `${THIS_YEAR}-06`, monthlyAmount: '4000000' },
+        { start: `${THIS_YEAR}-07`, end: null, monthlyAmount: '4500000' },
       ],
       occupation: 'DEVELOPER',
       businessStartYear: 2024,
@@ -210,22 +210,22 @@ describe('TaxReservePage 설정 폼', () => {
     expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
   });
 
-  it('비어 있는 종료 월 달력은 시작 월의 연도로 열려, 월만 고르면 그 연도로 들어간다', async () => {
+  it('비어 있는 종료 월 달력은 선택한 연도로 열려, 월만 고르면 그 연도로 들어간다', async () => {
     setup();
     await screen.findByLabelText(/계약 1 월 계약금/);
-    setDate('계약 2 시작 월', '2025.07');
     // 값이 빈 종료 월의 달력 열기 버튼 (테스트에는 한국어 로캘이 없어 이름이 영어)
     fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/2025/)).toBeInTheDocument();
+    expect(within(dialog).getByText(new RegExp(String(THIS_YEAR)))).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('radio', { name: /^(9월|September|Sep)/ }));
-    await waitFor(() => expect(dateInput('계약 2 종료 월 (비우면 종료 미정)').value).toBe('2025.09'));
+    await waitFor(() => expect(dateInput('계약 2 종료 월 (비우면 그해 12월까지)').value).toBe(`${THIS_YEAR}.09`));
   });
 
   it('종료 월이 시작 월보다 이르면 그 계약의 종료 월 아래에 안내한다', async () => {
     setup();
     await screen.findByLabelText(/계약 1 월 계약금/);
-    setDate('계약 1 종료 월 (비우면 종료 미정)', '2025.12');
+    setDate('계약 1 시작 월', `${THIS_YEAR}.03`);
+    setDate('계약 1 종료 월 (비우면 그해 12월까지)', `${THIS_YEAR}.02`);
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     expect(await screen.findByText('계약 종료 월은 시작 월과 같거나 이후여야 합니다.')).toBeInTheDocument();
     expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
@@ -234,7 +234,7 @@ describe('TaxReservePage 설정 폼', () => {
   it('계약 기간이 앞 계약과 겹치면 저장 요청 없이 뒤쪽 계약의 시작 월 아래에 안내한다', async () => {
     setup();
     await screen.findByLabelText(/계약 1 월 계약금/);
-    setDate('계약 2 시작 월', '2026.06');
+    setDate('계약 2 시작 월', `${THIS_YEAR}.06`);
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     expect(await screen.findByText('다른 계약과 기간이 겹칩니다.')).toBeInTheDocument();
     expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
@@ -257,7 +257,7 @@ describe('TaxReservePage 설정 폼', () => {
   });
 
   it('계약을 추가·삭제하고, 하나만 남으면 삭제할 수 없다', async () => {
-    setup(taxReserveResponse({ contracts: [{ start: '2026-01', end: null, monthlyAmount: '3700000' }] }));
+    setup(taxReserveResponse({ contracts: [{ start: `${THIS_YEAR}-01`, end: null, monthlyAmount: '3700000' }] }));
     await screen.findByLabelText(/계약 1 월 계약금/);
     expect(screen.getByRole('button', { name: '계약 1 삭제' })).toBeDisabled();
 
@@ -517,7 +517,7 @@ describe('TaxReservePage 결과', () => {
 describe('TaxReservePage 연도', () => {
   const PREV = THIS_YEAR - 1;
   const NEXT = THIS_YEAR + 1;
-  /** 연도별로 응답을 달리 준다. 계약은 연도와 상관없이 같다 */
+  /** 연도별로 응답을 달리 준다. 계약은 그 연도의 월로 채워진다 (taxReserveContracts) */
   const setupYears = (byYear: Record<number, Partial<TaxReserveResponse>>) => {
     const respond = (options: { query?: Record<string, unknown> }) => {
       const year = Number(options.query?.year);
@@ -565,8 +565,8 @@ describe('TaxReservePage 연도', () => {
     expect(screen.getByLabelText('기본공제 인원 (본인 포함)')).toHaveValue('1');
   });
 
-  it('저장한 설정이 없는 연도는 앞 연도 값을 복사하지 않고 빈 폼과 안내를 보여 준다 (계약은 그대로)', async () => {
-    setupYears({ [NEXT]: { setting: null, expenses: [], result: null } });
+  it('저장한 설정·계약이 없는 연도는 앞 연도 값을 복사하지 않고 빈 폼과 안내를 보여 준다', async () => {
+    setupYears({ [NEXT]: { setting: null, contracts: [], expenses: [], result: null } });
     expect(await screen.findByLabelText('지출 1 이름')).toHaveValue('국민연금');
     expect(screen.queryByText(/에 저장한 설정이 없습니다/)).toBeNull();
 
@@ -577,10 +577,101 @@ describe('TaxReservePage 연도', () => {
     expect(screen.getByLabelText('개업 연도')).toHaveValue(String(NEXT));
     expect(screen.getByLabelText('기본공제 인원 (본인 포함)')).toHaveValue('1');
     expect(screen.queryByLabelText('지출 1 이름')).toBeNull();
-    // 계약은 연도와 상관없이 사용자 전체 목록이라 그대로 채운다
+    // 계약도 그 연도 것만이라 빈 행 하나로 시작한다
+    expect(screen.getByLabelText(/계약 1 월 계약금/)).toHaveValue('');
+    expect(screen.queryByLabelText(/계약 2 월 계약금/)).toBeNull();
+    expect(dateInput('계약 1 시작 월').value).toBe('');
+    expect(screen.getByText(new RegExp(`${NEXT}년 안의 월만 고를 수 있고`))).toBeInTheDocument();
+  });
+
+  it('연도를 바꾸면 그 연도 계약만 보이고, 입력하던 이전 연도 계약은 남지 않는다', async () => {
+    setupYears({
+      [PREV]: { contracts: [{ start: `${PREV}-03`, end: `${PREV}-11`, monthlyAmount: '2500000' }] },
+    });
+    expect(await screen.findByLabelText(/계약 2 월 계약금/)).toHaveValue('4500000');
+    fireEvent.change(screen.getByLabelText(/계약 1 월 계약금/), { target: { value: '9999999' } });
+
+    selectOption('연도', `${PREV}년`);
+    await waitFor(() => expect(dateInput('계약 1 시작 월').value).toBe(`${PREV}.03`));
+    expect(dateInput('계약 1 종료 월 (비우면 그해 12월까지)').value).toBe(`${PREV}.11`);
+    expect(screen.getByLabelText(/계약 1 월 계약금/)).toHaveValue('2500000');
+    expect(screen.queryByLabelText(/계약 2 월 계약금/)).toBeNull();
+
+    selectOption('연도', `${THIS_YEAR}년`);
+    await waitFor(() => expect(dateInput('계약 1 시작 월').value).toBe(`${THIS_YEAR}.01`));
     expect(screen.getByLabelText(/계약 1 월 계약금/)).toHaveValue('3700000');
     expect(screen.getByLabelText(/계약 2 월 계약금/)).toHaveValue('4500000');
-    expect(screen.getByText(/계약은 연도와 상관없이 함께 저장됩니다/)).toBeInTheDocument();
+  });
+
+  it('계약의 시작·종료 월이 선택한 연도 밖이면 같은 문구로 알리고 저장하지 않는다', async () => {
+    setupYears({});
+    await screen.findByLabelText(/계약 1 월 계약금/);
+    setDate('계약 1 시작 월', `${PREV}.12`);
+    setDate('계약 2 종료 월 (비우면 그해 12월까지)', `${NEXT}.01`);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findAllByText(`${THIS_YEAR}년 안의 월이어야 합니다.`)).toHaveLength(2);
+    expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
+  });
+
+  it('서버가 연도 밖 월을 400으로 거절하면 그 계약의 칸 아래에 문구를 보여 준다', async () => {
+    const issue = { path: ['contracts', 0, 'start'], message: `${THIS_YEAR}년 안의 월이어야 합니다.` };
+    mockApi({
+      'GET /tax-reserve': taxReserveResponse(),
+      'PUT /tax-reserve': Object.assign(apiError(400, issue.message), { body: { statusCode: 400, message: [issue] } }),
+    });
+    renderPage(<TaxReservePage />, { route: '/tax-reserve', path: '/tax-reserve' });
+    await screen.findByLabelText(/계약 1 월 계약금/);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(screen.getAllByText(issue.message)).toHaveLength(2));
+  });
+
+  describe('전년도 계산 결과 불러오기', () => {
+    const fillButton = () => screen.getByRole('button', { name: '전년도 계산 결과 불러오기' });
+
+    it('전년도 추정 결정세액이 있으면 값을 보여 주고, 누르면 칸에 채우되 저장은 하지 않는다', async () => {
+      setupYears({ [THIS_YEAR]: { previousYearEstimatedTax: '1234567' } });
+      const field = await screen.findByLabelText('전년도 종소세 결정세액');
+      expect(field).toHaveValue('');
+      expect(screen.getByText(new RegExp(`${PREV}년 추정 결정세액 1,234,567원`))).toBeInTheDocument();
+      expect(fillButton()).toBeEnabled();
+
+      fireEvent.click(fillButton());
+      expect(field).toHaveValue('1234567');
+      expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
+
+      // 채운 뒤 저장해야 반영된다
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+      expect(requestCalls('PUT', '/tax-reserve')[0].body).toMatchObject({ year: THIS_YEAR, previousYearTax: '1234567' });
+    });
+
+    it('이미 입력한 값이 있어도 누르면 전년도 계산 결과로 바꾼다', async () => {
+      setupYears({ [THIS_YEAR]: { previousYearEstimatedTax: '700000' } });
+      const field = await screen.findByLabelText('전년도 종소세 결정세액');
+      fireEvent.change(field, { target: { value: '500000' } });
+      fireEvent.click(fillButton());
+      expect(field).toHaveValue('700000');
+    });
+
+    it('전년도 추정 결정세액이 null이면 버튼을 비활성하고 이유를 알리며, 중간예납 안내는 그대로 둔다', async () => {
+      setupYears({ [THIS_YEAR]: { previousYearEstimatedTax: null } });
+      await screen.findByLabelText('전년도 종소세 결정세액');
+      expect(fillButton()).toBeDisabled();
+      expect(screen.getByText(`${PREV}년 설정이나 계약이 없어 불러올 수 없습니다.`)).toBeInTheDocument();
+      expect(screen.queryByText(/추정 결정세액/)).toBeNull();
+      expect(screen.getByText('11월 중간예납(전년도 결정세액의 1/2) 계산에 쓰입니다. 비우면 0원으로 봅니다.')).toBeInTheDocument();
+    });
+
+    it('연도를 바꾸면 그 연도의 전년도(year−1) 값으로 안내한다', async () => {
+      setupYears({
+        [THIS_YEAR]: { previousYearEstimatedTax: '1234567' },
+        [PREV]: { previousYearEstimatedTax: null },
+      });
+      await screen.findByText(new RegExp(`${PREV}년 추정 결정세액`));
+      selectOption('연도', `${PREV}년`);
+      expect(await screen.findByText(`${PREV - 1}년 설정이나 계약이 없어 불러올 수 없습니다.`)).toBeInTheDocument();
+      expect(fillButton()).toBeDisabled();
+    });
   });
 
   it('저장하면 선택한 연도를 year로 보내고 그 연도 설정으로 저장된다고 알린다', async () => {

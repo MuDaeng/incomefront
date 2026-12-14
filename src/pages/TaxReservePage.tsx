@@ -10,14 +10,14 @@ import { taxYearOptions } from '../lib/taxReserve';
 /**
  * 세금 적립: 매달 세금으로 얼마를 적립하고 고정 지출을 빼면 얼마가 남는지(투자 가능액) 추정한다.
  * 계산은 모두 백엔드(GET·PUT /tax-reserve)가 하고, 화면은 설정 입력·저장과 결과·계산 근거 표시를 한다.
- * 맨 위 연도 선택이 설정 폼·결과·금융소득을 모두 정한다. 설정과 월 지출은 연도별로 저장되고(계약은 연도와 무관),
+ * 맨 위 연도 선택이 설정 폼·결과·금융소득을 모두 정한다. 설정·계약·월 지출은 모두 연도별로 저장되고,
  * 연도를 바꾸면 그 연도 응답으로 폼을 다시 채운다 (저장하지 않은 수정은 버려진다)
  */
 export function TaxReservePage() {
   const currentYear = dayjs().year();
   const [year, setYear] = useState(currentYear);
   // 폼을 채운 응답이 도착한 연도. 연도를 바꾸면 비우고, 그 연도 응답이 새로 도착하면 채운다.
-  // 이전 연도 응답(placeholder)이나 저장 뒤 stale한 캐시로 폼을 채우면 계약 목록이 낡은 값으로 덮일 수 있다
+  // 이전 연도 응답(placeholder)이나 저장 뒤 stale한 캐시로 폼을 채우면 계약 목록이 다른 연도 계약이나 낡은 값으로 채워질 수 있다
   const [filledYear, setFilledYear] = useState<number | null>(null);
   const { data, error, refetch, isFetching, isPlaceholderData } = useTaxReserve(year);
   if (data && !isFetching && !isPlaceholderData && filledYear !== year) setFilledYear(year);
