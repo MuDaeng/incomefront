@@ -124,7 +124,9 @@ export interface TaxReserveForm {
   pensionSavings: string;
   irpContribution: string;
   otherTaxCredits: string;
+  hometownDonation: string;
   electronicFiling: boolean;
+  excludeNoBookkeepingPenalty: boolean;
   previousYearTax: string;
   expenses: ExpenseRow[];
 }
@@ -164,7 +166,9 @@ export const emptyTaxReserveForm = (year: number, occupation = ''): TaxReserveFo
   pensionSavings: '',
   irpContribution: '',
   otherTaxCredits: '',
+  hometownDonation: '',
   electronicFiling: true,
+  excludeNoBookkeepingPenalty: false,
   previousYearTax: '',
   expenses: [],
 });
@@ -205,7 +209,9 @@ export function toTaxReserveForm(
     pensionSavings: zeroToBlank(setting.pensionSavings),
     irpContribution: zeroToBlank(setting.irpContribution),
     otherTaxCredits: zeroToBlank(setting.otherTaxCredits),
+    hometownDonation: zeroToBlank(setting.hometownDonation),
     electronicFiling: setting.electronicFiling,
+    excludeNoBookkeepingPenalty: setting.excludeNoBookkeepingPenalty,
     previousYearTax: setting.previousYearTax ?? '',
     expenses: [...expenses]
       .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -338,6 +344,8 @@ export function buildTaxReserveRequest(
       doubleEntryBookkeeping: form.doubleEntryBookkeeping,
       electronicFiling: form.electronicFiling,
       otherTaxCredits: normalizeWon(form.otherTaxCredits),
+      hometownDonation: normalizeWon(form.hometownDonation),
+      excludeNoBookkeepingPenalty: form.excludeNoBookkeepingPenalty,
       previousYearTax: optionalWon(form.previousYearTax),
       expenses: form.expenses.map((e) => ({
         name: e.name.trim(),
@@ -483,7 +491,7 @@ export const revenueBreakdown = (periods: readonly TaxReservePeriod[]): string =
   periods.map((p) => `${formatKrwCompact(p.monthlyAmount)}×${p.months}`).join(' + ');
 
 /** 계산 근거 표의 줄. 위에서 아래로 수입 → … → 월 적립액 순서 */
-export function evidenceRows(r: TaxReserveResult): EvidenceRow[] {
+export function evidenceRows(r: TaxReserveResult, excludeNoBookkeepingPenalty = false): EvidenceRow[] {
   const krw = formatKrw;
   // 0원은 부호 없이 '0원'으로 보인다
   const minus = (value: string) => (toNumber(value) === 0 ? krw(value) : `-${krw(value)}`);
@@ -538,6 +546,7 @@ export function evidenceRows(r: TaxReserveResult): EvidenceRow[] {
     { key: 'bookCredit', label: '기장세액공제', value: minus(r.bookkeepingCredit), level: 1 },
     { key: 'standardCredit', label: '표준세액공제', value: minus(r.standardCredit), level: 1 },
     { key: 'filingCredit', label: '전자신고세액공제', value: minus(r.electronicFilingCredit), level: 1 },
+    { key: 'hometownCredit', label: '고향사랑기부금 세액공제', value: minus(r.hometownDonationCredit), level: 1 },
     { key: 'otherCredit', label: '기타 세액공제', value: minus(r.otherTaxCredits), level: 1 },
     {
       key: 'credits',
@@ -546,7 +555,7 @@ export function evidenceRows(r: TaxReserveResult): EvidenceRow[] {
       note: `공제 합계 ${krw(r.totalTaxCredits)} (감면 후 세액까지만 공제)`,
       level: 0,
     },
-    { key: 'penalty', label: '무기장가산세', value: krw(r.noBookkeepingPenalty), note: '산출세액의 20%', level: 0 },
+    { key: 'penalty', label: '무기장가산세', value: krw(r.noBookkeepingPenalty), note: excludeNoBookkeepingPenalty ? '제외함' : '산출세액의 20%', level: 0 },
     { key: 'determined', label: '결정세액', value: krw(r.determinedTax), level: 0, emphasis: true },
     { key: 'local', label: '지방소득세', value: krw(r.localTax), note: '결정세액의 10%', level: 0 },
     { key: 'withheld', label: '기납부: 원천징수 3%', value: minus(r.withheldTax), level: 1 },

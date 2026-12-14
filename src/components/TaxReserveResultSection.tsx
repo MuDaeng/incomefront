@@ -103,7 +103,7 @@ function CashFlow({ result }: { result: TaxReserveResult }) {
 }
 
 /** 계산 근거 표: 수입에서 월 적립액까지 */
-function Evidence({ result }: { result: TaxReserveResult }) {
+function Evidence({ result, excludePenalty }: { result: TaxReserveResult; excludePenalty: boolean }) {
   return (
     <Card>
       <CardContent sx={{ pb: 0 }}>
@@ -121,7 +121,7 @@ function Evidence({ result }: { result: TaxReserveResult }) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {evidenceRows(result).map((row) => (
+            {evidenceRows(result, excludePenalty).map((row) => (
               <TableRow key={row.key}>
                 <TableCell sx={{ pl: row.level === 1 ? 4 : 2, fontWeight: row.emphasis ? 700 : undefined }}>
                   {row.label}
@@ -221,7 +221,7 @@ export function TaxReserveResultSection({
           {data.result ? (
             <>
               <CashFlow result={data.result} />
-              <Evidence result={data.result} />
+              <Evidence result={data.result} excludePenalty={data.setting?.excludeNoBookkeepingPenalty ?? false} />
             </>
           ) : (
             <Card>

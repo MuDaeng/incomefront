@@ -94,6 +94,8 @@ describe('TaxReservePage 설정 폼', () => {
       doubleEntryBookkeeping: false,
       electronicFiling: true,
       otherTaxCredits: '0',
+      hometownDonation: '0',
+      excludeNoBookkeepingPenalty: false,
       previousYearTax: null,
       expenses: [
         { name: '국민연금', kind: 'NATIONAL_PENSION', monthlyAmount: '180000' },
@@ -248,6 +250,48 @@ describe('TaxReservePage 설정 폼', () => {
     });
   });
 
+  it('고향사랑기부금 연 기부액을 입력해 보내고, 도움말을 보여 준다', async () => {
+    setup(taxReserveResponse({ setting: taxReserveSetting({ hometownDonation: '150000' }) }));
+    const donation = await screen.findByLabelText('고향사랑기부금 (연)');
+    expect(donation).toHaveValue('150000');
+    expect(
+      screen.getByText('10만 원까지 전액(지방소득세 포함), 초과분은 구간별 공제율. 일반 기부금은 사업소득만 있는 추계신고자는 공제되지 않습니다.'),
+    ).toBeInTheDocument();
+    fireEvent.change(donation, { target: { value: '1,000,000' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+    expect(requestCalls('PUT', '/tax-reserve')[0].body).toMatchObject({ hometownDonation: '1000000' });
+  });
+
+  it('무기장가산세 제외를 체크하면 경고를 숨기고 그 값을 보낸다', async () => {
+    setup(taxReserveResponse({ result: taxReserveResult({ noBookkeepingPenalty: '928170' }) }));
+    const warning = '장부를 쓰지 않아 무기장가산세(산출세액의 20%)가 붙습니다. 간편장부를 쓰면 줄일 수 있습니다';
+    expect(await screen.findByText(warning)).toBeInTheDocument();
+    const exclude = screen.getByRole('checkbox', { name: '무기장가산세 제외 (소규모사업자 등 가산세가 없다고 판단할 때)' });
+    expect(exclude).not.toBeChecked();
+
+    fireEvent.click(exclude);
+    expect(screen.queryByText(warning)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+    expect(requestCalls('PUT', '/tax-reserve')[0].body).toMatchObject({ excludeNoBookkeepingPenalty: true });
+  });
+
+  it('저장된 무기장가산세 제외 설정은 체크된 채로 나온다', async () => {
+    setup(taxReserveResponse({ setting: taxReserveSetting({ excludeNoBookkeepingPenalty: true }) }));
+    expect(
+      await screen.findByRole('checkbox', { name: '무기장가산세 제외 (소규모사업자 등 가산세가 없다고 판단할 때)' }),
+    ).toBeChecked();
+  });
+
+  it('장부 모드에서는 무기장가산세 제외 체크박스를 보이지 않는다', async () => {
+    setup();
+    await screen.findByText('적용 업종코드');
+    fireEvent.click(screen.getByRole('radio', { name: '장부' }));
+    expect(screen.queryByRole('checkbox', { name: /무기장가산세 제외/ })).toBeNull();
+  });
+
   it('청년창업감면 요건 안내를 접이식으로 보여 준다', async () => {
     setup();
     await screen.findByText('청년창업감면 요건 안내');
@@ -318,6 +362,7 @@ describe('TaxReservePage 결과', () => {
     expect(within(rowOf('산출세액')).getByText('4,640,850원')).toBeInTheDocument();
     expect(within(rowOf('연금계좌 세액공제')).getByText('공제율 15%')).toBeInTheDocument();
     expect(within(rowOf('세액공제 적용액')).getByText('-90,000원')).toBeInTheDocument();
+    expect(within(rowOf('고향사랑기부금 세액공제')).getByText('0원')).toBeInTheDocument();
     expect(within(rowOf('결정세액')).getByText('4,550,850원')).toBeInTheDocument();
     expect(within(rowOf('지방소득세')).getByText('455,085원')).toBeInTheDocument();
     expect(within(rowOf('기납부: 원천징수 3%')).getByText('-2,520,000원')).toBeInTheDocument();

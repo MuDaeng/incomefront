@@ -786,6 +786,8 @@ export interface TaxReserveSetting {
   pensionSavings: string;
   irpContribution: string;
   otherTaxCredits: string;
+  /** 고향사랑기부금 연 기부액 */
+  hometownDonation: string;
   occupation: string;
   businessStartYear: number;
   /** 기본공제 인원(본인 포함) */
@@ -798,6 +800,8 @@ export interface TaxReserveSetting {
   startupReductionStartYear: number | null;
   doubleEntryBookkeeping: boolean;
   electronicFiling: boolean;
+  /** 무기장가산세 제외 (소규모사업자 등 가산세가 없다고 판단할 때) */
+  excludeNoBookkeepingPenalty: boolean;
 }
 
 /** 계약 한 건: 이 기간 동안 매달 같은 계약금(공급가액). 한 해에 금액이 다른 계약이 여러 개일 수 있다 */
@@ -872,6 +876,7 @@ export interface TaxReserveResult {
   bookkeepingCredit: string;
   standardCredit: string;
   electronicFilingCredit: string;
+  hometownDonationCredit: string;
   otherTaxCredits: string;
   /** 한도 적용 전 세액공제 합계 */
   totalTaxCredits: string;
@@ -948,6 +953,8 @@ export interface UpdateTaxReserveRequest {
   doubleEntryBookkeeping: boolean;
   electronicFiling: boolean;
   otherTaxCredits: string;
+  hometownDonation: string;
+  excludeNoBookkeepingPenalty: boolean;
   previousYearTax: string | null;
   expenses: TaxReserveExpenseRequest[];
 }

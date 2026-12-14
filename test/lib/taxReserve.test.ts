@@ -132,6 +132,8 @@ describe('폼 변환', () => {
       previousYearRevenue: null,
       previousYearTax: '1000000',
       bookExpenses: '0',
+      hometownDonation: '0',
+      excludeNoBookkeepingPenalty: false,
       dependents: 1,
       startupReductionStartYear: null,
       expenses: [{ name: '월세', kind: 'LIVING', monthlyAmount: '800000' }],
@@ -307,6 +309,16 @@ describe('결과 표시', () => {
       ['월 적립액 2026-07 ~ 2026-12 (6개월)', '135,000원'],
     ]);
     expect(byKey.revenue.note).toBe('370만×6 + 450만×6');
+  });
+
+  it('계산 근거: 고향사랑기부금 세액공제 줄은 기타 세액공제 앞에 있고, 가산세 제외면 비고가 바뀐다', () => {
+    const result = taxReserveResult({ hometownDonationCredit: '100000', noBookkeepingPenalty: '0' });
+    const keys = evidenceRows(result).map((r) => r.key);
+    expect(keys.indexOf('hometownCredit')).toBe(keys.indexOf('otherCredit') - 1);
+    const byKey = (excluded: boolean) => Object.fromEntries(evidenceRows(result, excluded).map((r) => [r.key, r]));
+    expect(byKey(false).hometownCredit.value).toBe('-100,000원');
+    expect(byKey(false).penalty.note).toBe('산출세액의 20%');
+    expect(byKey(true).penalty.note).toBe('제외함');
   });
 
   it('계산 근거: 0원 공제는 부호 없이, 0이 아니면 - 부호', () => {

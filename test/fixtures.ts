@@ -369,6 +369,7 @@ export const taxReserveSetting = (overrides: Partial<TaxReserveSetting> = {}): T
   pensionSavings: '0',
   irpContribution: '0',
   otherTaxCredits: '0',
+  hometownDonation: '0',
   occupation: 'DEVELOPER',
   businessStartYear: 2024,
   dependents: 1,
@@ -379,6 +380,7 @@ export const taxReserveSetting = (overrides: Partial<TaxReserveSetting> = {}): T
   startupReductionStartYear: null,
   doubleEntryBookkeeping: false,
   electronicFiling: true,
+  excludeNoBookkeepingPenalty: false,
   ...overrides,
 });
 
@@ -416,6 +418,7 @@ export const taxReserveResult = (overrides: Partial<TaxReserveResult> = {}): Tax
   bookkeepingCredit: '0',
   standardCredit: '70000',
   electronicFilingCredit: '20000',
+  hometownDonationCredit: '0',
   otherTaxCredits: '0',
   totalTaxCredits: '90000',
   appliedTaxCredits: '90000',

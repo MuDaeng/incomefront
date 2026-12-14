@@ -231,7 +231,18 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
                 저장하면 적용 업종코드와 경비율이 여기에 표시됩니다.
               </Typography>
             )}
-            {result && hasNoBookkeepingPenalty(result) && (
+            <FormControlLabel
+              sx={{ mt: 1 }}
+              control={
+                <Checkbox
+                  checked={form.excludeNoBookkeepingPenalty}
+                  onChange={(e) => set('excludeNoBookkeepingPenalty', e.target.checked)}
+                  disabled={pending}
+                />
+              }
+              label="무기장가산세 제외 (소규모사업자 등 가산세가 없다고 판단할 때)"
+            />
+            {result && !form.excludeNoBookkeepingPenalty && hasNoBookkeepingPenalty(result) && (
               <Alert severity="warning" sx={{ mt: 1.5 }}>
                 장부를 쓰지 않아 무기장가산세(산출세액의 20%)가 붙습니다. 간편장부를 쓰면 줄일 수 있습니다
               </Alert>
@@ -319,6 +330,15 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
               value={form.otherTaxCredits}
               onValueChange={(v) => set('otherTaxCredits', v)}
               disabled={pending}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6 }}>
+            <WonField
+              label="고향사랑기부금 (연)"
+              value={form.hometownDonation}
+              onValueChange={(v) => set('hometownDonation', v)}
+              disabled={pending}
+              helperText="10만 원까지 전액(지방소득세 포함), 초과분은 구간별 공제율. 일반 기부금은 사업소득만 있는 추계신고자는 공제되지 않습니다."
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
