@@ -928,6 +928,8 @@ export interface TaxReserveResponse {
   result: TaxReserveResult | null;
   /** 전년도(year−1)의 설정·계약·지출로 계산한 그해 결정세액(원 단위 정수 문자열). 전년도 설정이 없거나 그해 계약이 없어 결과가 없으면 null. 계산에는 쓰이지 않고 "전년도 계산 결과 불러오기" 버튼으로 전년도 종소세 결정세액 칸에 넣는 용도 */
   previousYearEstimatedTax: string | null;
+  /** year−1에 저장한 계약으로 계산한 그해 수입(Σ 월 계약금 × year−1 안의 개월 수, 원 단위 정수 문자열). year−1 설정이 없어도 계약이 있으면 값이 나오고, year−1 계약이 없으면 null. 계산에는 쓰이지 않고 "전년도 계약으로 불러오기" 버튼으로 직전연도 수입금액 칸에 넣는 용도 */
+  previousYearContractRevenue: string | null;
   financialIncome: TaxReserveFinancialIncome;
 }
 

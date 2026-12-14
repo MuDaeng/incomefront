@@ -674,6 +674,49 @@ describe('TaxReservePage 연도', () => {
     });
   });
 
+  describe('전년도 계약으로 불러오기', () => {
+    const fillButton = () => screen.getByRole('button', { name: '전년도 계약으로 불러오기' });
+    const revenueField = () => screen.getByLabelText(/직전연도 수입금액/);
+
+    it('전년도 계약 수입이 있으면 값을 보여 주고, 누르면 칸을 덮어쓰되 저장은 하지 않는다', async () => {
+      setupYears({
+        [THIS_YEAR]: { previousYearContractRevenue: '84000000', setting: taxReserveSetting({ previousYearRevenue: '50000000' }) },
+      });
+      await screen.findByLabelText(/계약 1 월 계약금/);
+      expect(revenueField()).toHaveValue('50000000');
+      expect(screen.getByText(new RegExp(`${PREV}년 계약 수입 84,000,000원 \\(채운 뒤 저장해야 반영됩니다\\)`))).toBeInTheDocument();
+      expect(fillButton()).toBeEnabled();
+
+      fireEvent.click(fillButton());
+      expect(revenueField()).toHaveValue('84000000');
+      expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
+
+      // 채운 뒤 저장해야 반영된다
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+      expect(requestCalls('PUT', '/tax-reserve')[0].body).toMatchObject({ year: THIS_YEAR, previousYearRevenue: '84000000' });
+    });
+
+    it('전년도 계약 수입이 null이면 버튼을 비활성하고 이유를 알린다', async () => {
+      setupYears({ [THIS_YEAR]: { previousYearContractRevenue: null } });
+      await screen.findByLabelText(/계약 1 월 계약금/);
+      expect(fillButton()).toBeDisabled();
+      expect(screen.getByText(`${PREV}년 계약이 없어 불러올 수 없습니다.`)).toBeInTheDocument();
+      expect(screen.queryByText(/계약 수입/)).toBeNull();
+    });
+
+    it('연도를 바꾸면 그 연도의 전년도(year−1) 값으로 안내한다', async () => {
+      setupYears({
+        [THIS_YEAR]: { previousYearContractRevenue: '84000000' },
+        [PREV]: { previousYearContractRevenue: null },
+      });
+      await screen.findByText(new RegExp(`${PREV}년 계약 수입`));
+      selectOption('연도', `${PREV}년`);
+      expect(await screen.findByText(`${PREV - 1}년 계약이 없어 불러올 수 없습니다.`)).toBeInTheDocument();
+      expect(fillButton()).toBeDisabled();
+    });
+  });
+
   it('저장하면 선택한 연도를 year로 보내고 그 연도 설정으로 저장된다고 알린다', async () => {
     setupYears({ [PREV]: { setting: null, expenses: [], result: null } });
     await screen.findByLabelText(/계약 1 월 계약금/);

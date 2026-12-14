@@ -487,6 +487,7 @@ export const taxReserveResponse = (overrides: Partial<TaxReserveResponse> = {}):
   ],
   result: taxReserveResult(),
   previousYearEstimatedTax: '1234567',
+  previousYearContractRevenue: '84000000',
   financialIncome: { krwAmount: '5000000', threshold: '20000000', exceeds: false, missingExchangeRate: false },
   ...overrides,
 });

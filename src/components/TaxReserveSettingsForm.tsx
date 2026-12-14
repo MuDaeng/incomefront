@@ -38,6 +38,7 @@ import {
 } from '../lib/taxReserve';
 import { formatKrw } from '../lib/format';
 import { KeyValue } from './common';
+import { PreviousYearFill } from './PreviousYearFill';
 import { useNotify } from './Notifier';
 import { TaxReserveContractList } from './TaxReserveContractList';
 import { TaxReserveExpenseFill } from './TaxReserveExpenseFill';
@@ -91,6 +92,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
   };
   const bookMode = form.expenseMode === 'BOOK';
   const estimatedPreviousTax = data.previousYearEstimatedTax;
+  const contractRevenue = data.previousYearContractRevenue;
 
   const save = () => {
     setSubmitted(true);
@@ -189,6 +191,14 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
               onValueChange={(v) => set('previousYearRevenue', v)}
               disabled={pending}
               helperText="경비를 빼기 전 매출 기준입니다(세금계산서 사업자는 부가세 제외 공급가액, 3.3% 프리랜서는 원천징수 전 지급액). 단순경비율 적용 여부 판정에 쓰이며, 비우면 미입력으로 봅니다."
+            />
+            <PreviousYearFill
+              label="전년도 계약으로 불러오기"
+              value={contractRevenue}
+              availableText={(v) => `${year - 1}년 계약 수입 ${formatKrw(v)} (채운 뒤 저장해야 반영됩니다)`}
+              unavailableText={`${year - 1}년 계약이 없어 불러올 수 없습니다.`}
+              onFill={(v) => set('previousYearRevenue', v)}
+              disabled={pending}
             />
           </Grid>
         </Grid>
@@ -392,21 +402,14 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
             disabled={pending}
             helperText="11월 중간예납(전년도 결정세액의 1/2) 계산에 쓰입니다. 비우면 0원으로 봅니다."
           />
-          <Stack direction="row" sx={{ mt: 1, alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-            <Button
-              size="small"
-              variant="outlined"
-              disabled={pending || estimatedPreviousTax === null}
-              onClick={() => estimatedPreviousTax !== null && set('previousYearTax', estimatedPreviousTax)}
-            >
-              전년도 계산 결과 불러오기
-            </Button>
-            <Typography variant="caption" color="text.secondary">
-              {estimatedPreviousTax === null
-                ? `${year - 1}년 설정이나 계약이 없어 불러올 수 없습니다.`
-                : `${year - 1}년 추정 결정세액 ${formatKrw(estimatedPreviousTax)} (채운 뒤 저장해야 반영됩니다)`}
-            </Typography>
-          </Stack>
+          <PreviousYearFill
+            label="전년도 계산 결과 불러오기"
+            value={estimatedPreviousTax}
+            availableText={(v) => `${year - 1}년 추정 결정세액 ${formatKrw(v)} (채운 뒤 저장해야 반영됩니다)`}
+            unavailableText={`${year - 1}년 설정이나 계약이 없어 불러올 수 없습니다.`}
+            onFill={(v) => set('previousYearTax', v)}
+            disabled={pending}
+          />
         </Box>
       </Section>
 
