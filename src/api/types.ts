@@ -992,7 +992,7 @@ export interface ImportExpenseTransaction {
   kind: MonthlyExpenseKind;
 }
 
-/** 그 사용자의 from~to 기간 거래를 지우고 transactions(0~10,000건)로 다시 넣는다 */
+/** 그 사용자의 from~to 기간 거래를 지우고 transactions(0~3,000건)로 다시 넣는다 */
 export interface ImportExpenseTransactionsRequest {
   /** 'YYYY-MM-DD', from ≤ to */
   from: string;

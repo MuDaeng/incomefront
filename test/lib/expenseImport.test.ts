@@ -20,6 +20,13 @@ describe('classifyExpense', () => {
     expect(kind('식비', '점심', '건강식당')).toBe('HEALTH_INSURANCE');
   });
 
+  it('세무서에 낸 부가세·종합소득세는 관리비로 분류돼 있어도 기타 (다른 규칙보다 먼저)', () => {
+    expect(kind('주거/통신', '관리비', '관악(145)부가세')).toBe('OTHER');
+    expect(kind('주거/통신', '관리비', '관악(145)종합세')).toBe('OTHER');
+    expect(kind('금융', '세금/과태료', '관악세무서')).toBe('OTHER');
+    expect(kind('주거/통신', '관리비', '(주)가짜관리사무소')).toBe('UTILITY');
+  });
+
   it('주거/통신의 전기세·가스비·관리비·수도는 공과금, 나머지는 고정비', () => {
     expect(kind('주거/통신', '전기세')).toBe('UTILITY');
     expect(kind('주거/통신', '가스비')).toBe('UTILITY');
@@ -253,7 +260,7 @@ describe('sumByKind·buildExpenseImportRequest', () => {
     });
   });
 
-  it('등록 한도는 서버와 같은 10,000건', () => {
-    expect(MAX_IMPORT_TRANSACTIONS).toBe(10000);
+  it('등록 한도는 서버와 같은 3,000건', () => {
+    expect(MAX_IMPORT_TRANSACTIONS).toBe(3000);
   });
 });

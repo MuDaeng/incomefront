@@ -12,7 +12,7 @@ import { EXPENSE_KINDS } from './taxReserve';
 export const BANKSALAD_SHEET = '가계부 내역';
 
 /** 한 번에 등록할 수 있는 최대 거래 수 (백엔드 MAX_IMPORT_TRANSACTIONS) */
-export const MAX_IMPORT_TRANSACTIONS = 10_000;
+export const MAX_IMPORT_TRANSACTIONS = 3_000;
 
 const NOT_BANKSALAD = '뱅크샐러드 내보내기 파일이 아닙니다.';
 
@@ -71,8 +71,13 @@ export interface ParsedExpenseFile {
 
 export type ParseExpenseFileResult = { ok: true; data: ParsedExpenseFile } | { ok: false; error: string };
 
+/** 세무서에 낸 세금 납부를 가르는 내용 단어 (예: "관악(145)부가세", "관악(145)종합세") */
+const TAX_PAYMENT_KEYWORDS = ['부가세', '종합세', '세무서'];
+
 /**
  * 종류 자동 분류. 위에서부터 첫 규칙이 적용된다.
+ * 세무서에 낸 부가세·종합소득세는 뱅크샐러드가 관리비로 분류하기도 하는데,
+ * 세금 적립이 따로 계산하는 세금이라 기타(채우기 제외)로 둔다.
  * 국민연금·건강보험은 소분류가 둘 다 "보험"이라 내용(…연금자동이체, …건강자동이체)으로 가른다
  */
 export function classifyExpense({
@@ -85,6 +90,7 @@ export function classifyExpense({
   content: string;
 }): MonthlyExpenseKind {
   const sub = subcategory ?? '';
+  if (TAX_PAYMENT_KEYWORDS.some((word) => content.includes(word))) return 'OTHER';
   if (content.includes('연금')) return 'NATIONAL_PENSION';
   if (content.includes('건강')) return 'HEALTH_INSURANCE';
   if (category === '주거/통신' && ['전기세', '가스비', '관리비', '수도'].some((name) => sub.includes(name))) {
