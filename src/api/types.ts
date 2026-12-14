@@ -777,7 +777,7 @@ export type MonthlyExpenseKind =
   | 'FIXED'
   | 'OTHER';
 
-/** 금액은 원 단위 정수 문자열, 비율은 소수 문자열('0.752' = 75.2%) */
+/** 금액은 원 단위 정수 문자열, 비율은 소수 문자열('0.752' = 75.2%). 조회 연도에 저장한 설정이다(연도 필드는 없고 응답 최상위 year를 쓴다) */
 export interface TaxReserveSetting {
   businessType: TaxBusinessType;
   bookExpenses: string;
@@ -918,9 +918,11 @@ export interface TaxReserveOccupation {
 export interface TaxReserveResponse {
   year: number;
   occupations: TaxReserveOccupation[];
+  /** 그 연도에 저장한 설정, 저장한 적 없으면 null (앞 연도 값을 복사하지 않는다) */
   setting: TaxReserveSetting | null;
-  /** start 순 */
+  /** 연도와 상관없는 사용자 전체 계약 목록, start 순 */
   contracts: TaxReserveContract[];
+  /** 그 연도에 저장한 월 지출, 없으면 [] */
   expenses: TaxReserveExpenseItem[];
   /** 설정이 없거나 계약 기간이 그해와 겹치지 않으면 null */
   result: TaxReserveResult | null;
@@ -935,8 +937,10 @@ export interface TaxReserveExpenseRequest {
 
 /** PUT /tax-reserve 본문. 설정 전체 + 계약 목록 + 월 지출 목록(통째로 교체, 배열 순서 = sortOrder) */
 export interface UpdateTaxReserveRequest {
+  /** 설정·월 지출을 저장할 연도 (정수 1900~2999, 필수) */
+  year: number;
   businessType: TaxBusinessType;
-  /** 1~20개, 통째로 교체 (배열 순서 = sortOrder) */
+  /** 1~20개, 연도와 상관없이 사용자 전체를 통째로 교체 (배열 순서 = sortOrder) */
   contracts: TaxReserveContract[];
   occupation: string;
   businessStartYear: number;

@@ -72,7 +72,8 @@ export function TaxReserveContractList({
   return (
     <Stack spacing={1.5}>
       <Typography variant="body2" color="text.secondary">
-        기간마다 월 계약금이 다르면 계약을 나눠 입력하세요. 기간이 겹치면 안 됩니다.
+        기간마다 월 계약금이 다르면 계약을 나눠 입력하세요. 기간이 겹치면 안 됩니다. 계약은 연도와
+        상관없이 함께 저장됩니다.
       </Typography>
       {rows.map((row, i) => {
         const rowErrors = errors.contracts[row.key];

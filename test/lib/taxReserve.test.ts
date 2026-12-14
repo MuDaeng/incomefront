@@ -87,6 +87,19 @@ describe('폼 변환', () => {
     });
   });
 
+  it('그 연도 설정이 없어도 계약은 사용자 전체 목록으로 채우고, 나머지는 기본값 폼이다', () => {
+    const form = toTaxReserveForm(
+      null,
+      [{ start: '2026-01', end: null, monthlyAmount: '3700000' }],
+      [{ name: 'A', kind: 'LIVING', monthlyAmount: '1', sortOrder: 0 }],
+      2027,
+      'DEVELOPER',
+    );
+    expect(form.contracts.map((c) => [c.start?.format('YYYY-MM'), c.end, c.monthlyAmount])).toEqual([['2026-01', null, '3700000']]);
+    expect(form).toMatchObject({ occupation: 'DEVELOPER', businessStartYear: '2027', expenses: [] });
+    expect(toTaxReserveForm(null, [], [], 2027).contracts).toHaveLength(1);
+  });
+
   it('저장된 설정을 폼으로: 0원은 빈칸, null은 빈칸, 계약은 받은 순서, 월 지출은 sortOrder 순', () => {
     const form = toTaxReserveForm(
       taxReserveSetting({ previousYearRevenue: '30000000', startupReductionStartYear: 2025 }),
@@ -121,10 +134,11 @@ describe('폼 변환', () => {
       previousYearTax: '1000000',
       expenses: [newExpenseRow({ name: ' 월세 ', kind: 'LIVING', monthlyAmount: '0800000' })],
     };
-    const result = buildTaxReserveRequest(form);
+    const result = buildTaxReserveRequest(form, 2025);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.body).toMatchObject({
+      year: 2025,
       contracts: [
         { start: '2026-01', end: '2026-06', monthlyAmount: '3700000' },
         { start: '2026-07', end: null, monthlyAmount: '4500000' },
@@ -217,7 +231,7 @@ describe('validateTaxReserveForm', () => {
   });
 
   it('오류가 있으면 본문을 만들지 않는다', () => {
-    expect(buildTaxReserveRequest(emptyTaxReserveForm(2026)).ok).toBe(false);
+    expect(buildTaxReserveRequest(emptyTaxReserveForm(2026), 2026).ok).toBe(false);
   });
 });
 

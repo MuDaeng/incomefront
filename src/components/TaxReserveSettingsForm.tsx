@@ -64,7 +64,8 @@ function Section({ title, description, children }: { title: string; description?
 
 /**
  * 세금 적립 설정 폼: 수입, 직종, 경비, 감면·공제, 전년도 세액과 월 지출 항목을 한 번에 PUT /tax-reserve로 저장한다.
- * 설정이 없으면 빈 폼(기본값)에서 시작한다
+ * 설정과 월 지출은 year(선택한 연도) 것만 다루고, 그 연도에 저장한 설정이 없으면 빈 폼(기본값)에서 시작한다.
+ * 부모가 연도마다 key를 달리 줘서 연도를 바꾸면 폼을 그 연도 응답으로 다시 채운다
  */
 export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveResponse; year: number }) {
   const notify = useNotify();
@@ -90,7 +91,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
 
   const save = () => {
     setSubmitted(true);
-    const built = buildTaxReserveRequest(form);
+    const built = buildTaxReserveRequest(form, year);
     if (!built.ok) return;
     update.mutate(built.body, {
       onSuccess: (saved) => {
@@ -105,6 +106,14 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
 
   return (
     <Stack spacing={2}>
+      <Typography variant="h6" component="h2">
+        {year}년 설정
+      </Typography>
+      {!data.setting && (
+        <Alert severity="info">
+          {year}년에 저장한 설정이 없습니다. 입력하고 저장하면 {year}년 설정으로 저장됩니다.
+        </Alert>
+      )}
       <Section title="1. 수입">
         <Grid container spacing={2}>
           <Grid size={{ xs: 12 }}>
@@ -223,7 +232,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
                   <KeyValue key={row.label} label={row.label} value={row.value} />
                 ))}
                 <Typography variant="caption" color="text.secondary">
-                  저장된 설정 기준입니다.
+                  {year}년에 저장된 설정 기준입니다.
                 </Typography>
               </Stack>
             ) : (
@@ -399,11 +408,14 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
       {submitted && !update.error && Object.keys(errors.fields).length + Object.keys(errors.expenses).length + Object.keys(errors.contracts).length > 0 && (
         <Alert severity="warning">입력을 확인해 주세요.</Alert>
       )}
-      <Box>
+      <Stack direction="row" sx={{ alignItems: 'center', gap: 2 }}>
         <Button variant="contained" onClick={save} disabled={pending}>
           저장
         </Button>
-      </Box>
+        <Typography variant="body2" color="text.secondary">
+          {year}년 설정으로 저장됩니다.
+        </Typography>
+      </Stack>
     </Stack>
   );
 }

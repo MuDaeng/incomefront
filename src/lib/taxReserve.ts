@@ -177,7 +177,15 @@ const zeroToBlank = (value: string): string => (value === '0' ? '' : value);
 
 const parseMonth = (value: string): Dayjs => dayjs(`${value}-01`);
 
-/** 저장된 설정·계약·월 지출을 폼 값으로 (설정이 없으면 빈 폼) */
+/** 저장된 계약을 폼 행으로 (계약은 연도와 상관없는 사용자 전체 목록, 없으면 빈 행 하나) */
+const toContractRows = (contracts: readonly TaxReserveContract[]): ContractRow[] =>
+  contracts.length > 0
+    ? contracts.map((c) =>
+        newContractRow({ start: parseMonth(c.start), end: c.end ? parseMonth(c.end) : null, monthlyAmount: c.monthlyAmount }),
+      )
+    : [newContractRow()];
+
+/** 그 연도의 설정·월 지출과 사용자 계약을 폼 값으로 (그 연도 설정이 없으면 기본값 폼에 계약만 채운다) */
 export function toTaxReserveForm(
   setting: TaxReserveSetting | null,
   contracts: readonly TaxReserveContract[],
@@ -185,15 +193,10 @@ export function toTaxReserveForm(
   year: number,
   occupation = '',
 ): TaxReserveForm {
-  if (!setting) return emptyTaxReserveForm(year, occupation);
+  if (!setting) return { ...emptyTaxReserveForm(year, occupation), contracts: toContractRows(contracts) };
   return {
     businessType: setting.businessType,
-    contracts:
-      contracts.length > 0
-        ? contracts.map((c) =>
-            newContractRow({ start: parseMonth(c.start), end: c.end ? parseMonth(c.end) : null, monthlyAmount: c.monthlyAmount }),
-          )
-        : [newContractRow()],
+    contracts: toContractRows(contracts),
     occupation: setting.occupation,
     businessStartYear: String(setting.businessStartYear),
     previousYearRevenue: setting.previousYearRevenue ?? '',
@@ -314,15 +317,17 @@ export function validateTaxReserveForm(form: TaxReserveForm): TaxReserveFormErro
 /** 입력이 비었으면 null, 있으면 앞자리 0을 없앤 금액 */
 const optionalWon = (value: string): string | null => (value === '' ? null : normalizeWon(value));
 
-/** 폼 → PUT 본문. 입력에 오류가 있으면 오류 목록을 돌려준다 */
+/** 폼 → PUT 본문. year는 설정·월 지출을 저장할 연도. 입력에 오류가 있으면 오류 목록을 돌려준다 */
 export function buildTaxReserveRequest(
   form: TaxReserveForm,
+  year: number,
 ): { ok: true; body: UpdateTaxReserveRequest } | { ok: false; errors: TaxReserveFormErrors } {
   const errors = validateTaxReserveForm(form);
   if (hasErrors(errors)) return { ok: false, errors };
   return {
     ok: true,
     body: {
+      year,
       businessType: form.businessType,
       contracts: form.contracts.map((c) => ({
         start: (c.start as Dayjs).format('YYYY-MM'),

@@ -5,7 +5,6 @@ import {
   CardContent,
   Chip,
   LinearProgress,
-  MenuItem,
   Stack,
   Table,
   TableBody,
@@ -13,12 +12,10 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Typography,
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
-import { useTaxReserve } from '../api/queries';
-import type { TaxReserveFinancialIncome, TaxReservePeriod, TaxReserveResult } from '../api/types';
+import type { TaxReserveFinancialIncome, TaxReservePeriod, TaxReserveResponse, TaxReserveResult } from '../api/types';
 import {
   cashFlowRows,
   evidenceRows,
@@ -26,11 +23,10 @@ import {
   expenseKindTotals,
   financialIncomeShare,
   periodLabel,
-  taxYearOptions,
 } from '../lib/taxReserve';
 import { formatKrw, formatPercent, toNumber } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
-import { EmptyState, ErrorAlert, KeyValue, Loading } from './common';
+import { EmptyState, KeyValue } from './common';
 
 /** 계약 구간 하나의 월 현금흐름: 월 입금액 − 적립 − 지출 = 월 남는 돈(투자 가능액) */
 function PeriodCard({ period, result }: { period: TaxReservePeriod; result: TaxReserveResult }) {
@@ -178,58 +174,24 @@ function FinancialIncomeCard({ financial, year }: { financial: TaxReserveFinanci
   );
 }
 
-/** 선택한 연도의 계산 결과: 월 현금흐름, 계산 근거, 금융소득 */
-export function TaxReserveResultSection({
-  year,
-  currentYear,
-  onYearChange,
-}: {
-  year: number;
-  currentYear: number;
-  onYearChange: (year: number) => void;
-}) {
-  const { data, isLoading, error, refetch } = useTaxReserve(year);
-
+/** 선택한 연도 응답(data)의 계산 결과: 월 현금흐름, 계산 근거, 금융소득 */
+export function TaxReserveResultSection({ data }: { data: TaxReserveResponse }) {
   return (
     <Stack spacing={2}>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
-        <Typography variant="h6" component="h2">
-          결과
-        </Typography>
-        <TextField
-          select
-          size="small"
-          label="연도"
-          value={year}
-          onChange={(e) => onYearChange(Number(e.target.value))}
-          sx={{ width: 120 }}
-        >
-          {taxYearOptions(year, currentYear).map((y) => (
-            <MenuItem key={y} value={y}>
-              {y}년
-            </MenuItem>
-          ))}
-        </TextField>
-      </Stack>
-      {isLoading ? (
-        <Loading />
-      ) : error || !data ? (
-        <ErrorAlert error={error} onRetry={() => refetch()} />
-      ) : (
+      <Typography variant="h6" component="h2">
+        결과
+      </Typography>
+      {data.result ? (
         <>
-          {data.result ? (
-            <>
-              <CashFlow result={data.result} />
-              <Evidence result={data.result} excludePenalty={data.setting?.excludeNoBookkeepingPenalty ?? false} />
-            </>
-          ) : (
-            <Card>
-              <EmptyState title="설정을 저장하거나 계약 기간이 이 연도와 겹치는지 확인하세요" />
-            </Card>
-          )}
-          <FinancialIncomeCard financial={data.financialIncome} year={data.year} />
+          <CashFlow result={data.result} />
+          <Evidence result={data.result} excludePenalty={data.setting?.excludeNoBookkeepingPenalty ?? false} />
         </>
+      ) : (
+        <Card>
+          <EmptyState title="설정을 저장하거나 계약 기간이 이 연도와 겹치는지 확인하세요" />
+        </Card>
       )}
+      <FinancialIncomeCard financial={data.financialIncome} year={data.year} />
     </Stack>
   );
 }

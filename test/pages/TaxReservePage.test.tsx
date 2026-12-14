@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { TaxReservePage } from '../../src/pages/TaxReservePage';
 import { taxReserveResponse, taxReserveResult, taxReserveSetting } from '../fixtures';
+import type { TaxReserveResponse } from '../../src/api/types';
 import { apiError, mockApi, renderPage, requestCalls, selectOption } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
@@ -49,7 +50,7 @@ describe('TaxReservePage 설정 폼', () => {
   });
 
   it('설정이 없으면 빈 폼으로 시작하고, 필수 값이 비면 저장 요청 없이 안내한다', async () => {
-    setup(taxReserveResponse({ setting: null, expenses: [], result: null }));
+    setup(taxReserveResponse({ setting: null, contracts: [], expenses: [], result: null }));
     expect(await screen.findByLabelText(/계약 1 월 계약금/)).toHaveValue('');
     expect(screen.queryByLabelText(/계약 2 월 계약금/)).toBeNull();
     expect(screen.getByLabelText('개업 연도')).toHaveValue(String(THIS_YEAR));
@@ -74,6 +75,7 @@ describe('TaxReservePage 설정 폼', () => {
 
     await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
     expect(requestCalls('PUT', '/tax-reserve')[0].body).toEqual({
+      year: THIS_YEAR,
       businessType: 'FREELANCER',
       contracts: [
         { start: '2026-01', end: '2026-06', monthlyAmount: '4000000' },
@@ -402,15 +404,6 @@ describe('TaxReservePage 결과', () => {
     expect(screen.queryByRole('table', { name: '계산 근거' })).toBeNull();
   });
 
-  it('연도를 바꾸면 그 연도로 다시 조회한다', async () => {
-    setup();
-    await screen.findByText('지출 종류별 합계');
-    selectOption('연도', `${THIS_YEAR + 1}년`);
-    await waitFor(() =>
-      expect(requestCalls('GET', '/tax-reserve').some((c) => c.query?.year === THIS_YEAR + 1)).toBe(true),
-    );
-  });
-
   it('금융소득이 기준을 넘으면 경고하고, 환율이 없는 배당이 있으면 알린다', async () => {
     setup(
       taxReserveResponse({
@@ -445,3 +438,108 @@ describe('TaxReservePage 결과', () => {
     expect(await screen.findByText('서버 오류')).toBeInTheDocument();
   });
 });
+
+describe('TaxReservePage 연도', () => {
+  const PREV = THIS_YEAR - 1;
+  const NEXT = THIS_YEAR + 1;
+  /** 연도별로 응답을 달리 준다. 계약은 연도와 상관없이 같다 */
+  const setupYears = (byYear: Record<number, Partial<TaxReserveResponse>>) => {
+    const respond = (options: { query?: Record<string, unknown> }) => {
+      const year = Number(options.query?.year);
+      return taxReserveResponse({ year, ...byYear[year] });
+    };
+    mockApi({
+      'GET /tax-reserve': respond,
+       'PUT /tax-reserve': (o: { body?: unknown }) => taxReserveResponse({ year: (o.body as { year: number }).year }),
+    });
+    return renderPage(<TaxReservePage />, { route: '/tax-reserve', path: '/tax-reserve' });
+  };
+
+  it('연도 선택이 설정 폼 위에 하나만 있고, 처음에는 올해를 조회한다', async () => {
+    setupYears({});
+    await screen.findByLabelText(/계약 1 월 계약금/);
+    expect(screen.getAllByRole('combobox', { name: '연도' })).toHaveLength(1);
+    expect(screen.getByRole('combobox', { name: '연도' })).toHaveTextContent(`${THIS_YEAR}년`);
+    expect(screen.getByText(`${THIS_YEAR}년 설정`)).toBeInTheDocument();
+    expect(requestCalls('GET', '/tax-reserve').map((c) => c.query?.year)).toEqual([THIS_YEAR]);
+  });
+
+  it('연도를 바꾸면 그 연도 응답으로 폼을 다시 채운다 (저장하지 않은 수정은 버린다)', async () => {
+    setupYears({
+      [PREV]: {
+        setting: taxReserveSetting({ businessStartYear: 2022, dependents: 3 }),
+        expenses: [{ name: '통신비', kind: 'UTILITY', monthlyAmount: '55000', sortOrder: 0 }],
+      },
+    });
+    expect(await screen.findByLabelText('개업 연도')).toHaveValue('2024');
+    fireEvent.change(screen.getByLabelText('기본공제 인원 (본인 포함)'), { target: { value: '5' } });
+
+    selectOption('연도', `${PREV}년`);
+    await waitFor(() => expect(screen.getByLabelText('개업 연도')).toHaveValue('2022'));
+    expect(screen.getByLabelText('기본공제 인원 (본인 포함)')).toHaveValue('3');
+    expect(screen.getByLabelText('지출 1 이름')).toHaveValue('통신비');
+    expect(screen.queryByLabelText('지출 2 이름')).toBeNull();
+    expect(screen.getByText(`${PREV}년 설정`)).toBeInTheDocument();
+    expect(screen.getByText(`${PREV}년에 저장된 설정 기준입니다.`)).toBeInTheDocument();
+    expect(screen.queryByText(/에 저장한 설정이 없습니다/)).toBeNull();
+    expect(requestCalls('GET', '/tax-reserve').some((c) => c.query?.year === PREV)).toBe(true);
+
+    // 다시 올해로 오면 입력하던 5가 아니라 저장된 값이다
+    selectOption('연도', `${THIS_YEAR}년`);
+    await waitFor(() => expect(screen.getByLabelText('개업 연도')).toHaveValue('2024'));
+    expect(screen.getByLabelText('기본공제 인원 (본인 포함)')).toHaveValue('1');
+  });
+
+  it('저장한 설정이 없는 연도는 앞 연도 값을 복사하지 않고 빈 폼과 안내를 보여 준다 (계약은 그대로)', async () => {
+    setupYears({ [NEXT]: { setting: null, expenses: [], result: null } });
+    expect(await screen.findByLabelText('지출 1 이름')).toHaveValue('국민연금');
+    expect(screen.queryByText(/에 저장한 설정이 없습니다/)).toBeNull();
+
+    selectOption('연도', `${NEXT}년`);
+    expect(
+      await screen.findByText(`${NEXT}년에 저장한 설정이 없습니다. 입력하고 저장하면 ${NEXT}년 설정으로 저장됩니다.`),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('개업 연도')).toHaveValue(String(NEXT));
+    expect(screen.getByLabelText('기본공제 인원 (본인 포함)')).toHaveValue('1');
+    expect(screen.queryByLabelText('지출 1 이름')).toBeNull();
+    // 계약은 연도와 상관없이 사용자 전체 목록이라 그대로 채운다
+    expect(screen.getByLabelText(/계약 1 월 계약금/)).toHaveValue('3700000');
+    expect(screen.getByLabelText(/계약 2 월 계약금/)).toHaveValue('4500000');
+    expect(screen.getByText(/계약은 연도와 상관없이 함께 저장됩니다/)).toBeInTheDocument();
+  });
+
+  it('저장하면 선택한 연도를 year로 보내고 그 연도 설정으로 저장된다고 알린다', async () => {
+    setupYears({ [PREV]: { setting: null, expenses: [], result: null } });
+    await screen.findByLabelText(/계약 1 월 계약금/);
+    selectOption('연도', `${PREV}년`);
+    await screen.findByText(`${PREV}년에 저장한 설정이 없습니다. 입력하고 저장하면 ${PREV}년 설정으로 저장됩니다.`);
+    expect(screen.getByText(`${PREV}년 설정으로 저장됩니다.`)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+    expect(requestCalls('PUT', '/tax-reserve')[0].body).toMatchObject({ year: PREV });
+    expect(await screen.findByText('세금 적립 설정을 저장했습니다.')).toBeInTheDocument();
+    // 저장 뒤 그 연도 쿼리를 다시 조회한다
+    await waitFor(() => expect(requestCalls('GET', '/tax-reserve').filter((c) => c.query?.year === PREV).length).toBeGreaterThan(1));
+  });
+
+  it('결과와 금융소득도 선택한 연도 응답을 쓴다', async () => {
+    setupYears({
+      [PREV]: {
+        result: taxReserveResult({
+          periods: [{ ...taxReserveResult().periods[0], monthlyRemaining: '1111111' }],
+        }),
+        financialIncome: { krwAmount: '9999999', threshold: '20000000', exceeds: false, missingExchangeRate: false },
+      },
+    });
+    expect(await screen.findByText(`${THIS_YEAR}년 금융소득 (과세 배당, 세전)`)).toBeInTheDocument();
+    expect(screen.queryByText('1,111,111원')).toBeNull();
+
+    selectOption('연도', `${PREV}년`);
+    expect(await screen.findByText(`${PREV}년 금융소득 (과세 배당, 세전)`)).toBeInTheDocument();
+    expect(screen.getByText('9,999,999원')).toBeInTheDocument();
+    expect(screen.getAllByText('1,111,111원').length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('combobox', { name: '연도' })).toHaveLength(1);
+  });
+});
+
