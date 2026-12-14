@@ -485,7 +485,8 @@ export const revenueBreakdown = (periods: readonly TaxReservePeriod[]): string =
 /** 계산 근거 표의 줄. 위에서 아래로 수입 → … → 월 적립액 순서 */
 export function evidenceRows(r: TaxReserveResult): EvidenceRow[] {
   const krw = formatKrw;
-  const minus = (value: string) => `-${krw(value)}`;
+  // 0원은 부호 없이 '0원'으로 보인다
+  const minus = (value: string) => (toNumber(value) === 0 ? krw(value) : `-${krw(value)}`);
   const may = settlement(r.mayPayment);
   const mayLocal = settlement(r.mayLocalPayment);
 

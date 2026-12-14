@@ -308,4 +308,11 @@ describe('결과 표시', () => {
     ]);
     expect(byKey.revenue.note).toBe('370만×6 + 450만×6');
   });
+
+  it('계산 근거: 0원 공제는 부호 없이, 0이 아니면 - 부호', () => {
+    const rows = evidenceRows(taxReserveResult({ otherDeductions: '0', standardCredit: '70000' }));
+    const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
+    expect(byKey.otherDeduction.value).toBe('0원');
+    expect(byKey.standardCredit.value).toBe('-70,000원');
+  });
 });
