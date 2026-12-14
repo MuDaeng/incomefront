@@ -33,6 +33,7 @@ import { AdminLayout } from './pages/AdminLayout';
 import { AdminPriceSearchPage } from './pages/AdminPriceSearchPage';
 import { AdminTaxFreeDividendPage } from './pages/AdminTaxFreeDividendPage';
 import { SecurityDetailPage } from './pages/SecurityDetailPage';
+import { TaxReservePage } from './pages/TaxReservePage';
 import { TossImportPage } from './pages/TossImportPage';
 import { theme } from './theme';
 
@@ -94,6 +95,7 @@ export default function App() {
                         <Route path="securities/:securityId" element={<SecurityDetailPage />} />
                         <Route path="dividends" element={<DividendsPage />} />
                         <Route path="returns" element={<ReturnsPage />} />
+                        <Route path="tax-reserve" element={<TaxReservePage />} />
                         <Route path="accounts" element={<AccountsPage />} />
                         <Route path="toss-import" element={<TossImportPage />} />
                         <Route path="admin" element={<AdminLayout />}>

@@ -7,6 +7,7 @@ import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Logout from '@mui/icons-material/Logout';
 import Menu from '@mui/icons-material/Menu';
 import PaidOutlined from '@mui/icons-material/PaidOutlined';
+import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import ShowChart from '@mui/icons-material/ShowChart';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import {
@@ -37,6 +38,7 @@ const NAV = [
   { to: '/', label: '통합잔고', icon: <AccountBalanceWalletOutlined /> },
   { to: '/dividends', label: '배당금', icon: <PaidOutlined /> },
   { to: '/returns', label: '기간 수익률', icon: <ShowChart /> },
+  { to: '/tax-reserve', label: '세금 적립', icon: <ReceiptLongOutlined /> },
   { to: '/accounts', label: '계좌 관리', icon: <AccountBalanceOutlined /> },
 ];
 

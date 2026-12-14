@@ -18,7 +18,7 @@ import { ApiError, request } from '../src/api/client';
 import { NotifierProvider } from '../src/components/Notifier';
 import { theme } from '../src/theme';
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 interface RequestOptions {
   method?: Method;
   query?: Record<string, unknown>;

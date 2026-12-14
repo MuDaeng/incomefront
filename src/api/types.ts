@@ -756,3 +756,179 @@ export interface PeriodReturnResponse {
   };
   total: { items: TotalReturnItem[]; total: TotalReturnSummary };
 }
+
+/* ---------- 세금 적립 (GET·PUT /tax-reserve) ---------- */
+
+export type TaxBusinessType = 'FREELANCER' | 'VAT_INVOICE';
+export type TaxExpenseMode = 'RATE' | 'BOOK';
+export type TaxExpenseMethod = 'SIMPLE' | 'STANDARD' | 'BOOK';
+export type TaxExpenseMethodReason =
+  | 'NEW_BUSINESS'
+  | 'PREV_REVENUE_BELOW'
+  | 'PREV_REVENUE_MISSING'
+  | 'PREV_REVENUE_ABOVE'
+  | 'CURRENT_REVENUE_ABOVE'
+  | 'BOOK';
+export type MonthlyExpenseKind =
+  | 'NATIONAL_PENSION'
+  | 'HEALTH_INSURANCE'
+  | 'LIVING'
+  | 'UTILITY'
+  | 'FIXED'
+  | 'OTHER';
+
+/** 금액은 원 단위 정수 문자열, 비율은 소수 문자열('0.752' = 75.2%) */
+export interface TaxReserveSetting {
+  businessType: TaxBusinessType;
+  /** 월 계약금(공급가액) */
+  monthlyAmount: string;
+  bookExpenses: string;
+  yellowUmbrella: string;
+  otherDeductions: string;
+  pensionSavings: string;
+  irpContribution: string;
+  otherTaxCredits: string;
+  /** 'YYYY-MM' */
+  contractStart: string;
+  /** 'YYYY-MM', 종료 미정이면 null */
+  contractEnd: string | null;
+  occupation: string;
+  businessStartYear: number;
+  /** 기본공제 인원(본인 포함) */
+  dependents: number;
+  previousYearRevenue: string | null;
+  previousYearTax: string | null;
+  expenseMode: TaxExpenseMode;
+  /** 0·50·75·100 */
+  startupReductionRate: number;
+  startupReductionStartYear: number | null;
+  doubleEntryBookkeeping: boolean;
+  electronicFiling: boolean;
+}
+
+export interface TaxReserveExpenseItem {
+  name: string;
+  kind: MonthlyExpenseKind;
+  monthlyAmount: string;
+  sortOrder: number;
+}
+
+export interface TaxReserveExpenseByKind {
+  kind: MonthlyExpenseKind;
+  amount: string;
+}
+
+export interface TaxReserveResult {
+  /** 그해 계약 개월 수 (1~12) */
+  months: number;
+  revenue: string;
+  industryCode: string;
+  expenseMethod: TaxExpenseMethod;
+  expenseMethodReason: TaxExpenseMethodReason;
+  simpleRate: string;
+  standardRate: string;
+  excessRate: string | null;
+  /** STANDARD일 때만 '2.8' | '3.4' */
+  multiplier: string | null;
+  simpleThreshold: string;
+  bookkeepingThreshold: string;
+  necessaryExpenses: string;
+  incomeAmount: string;
+  pensionYear: string;
+  healthYear: string;
+  basicDeduction: string;
+  pensionDeduction: string;
+  yellowUmbrellaLimit: string;
+  yellowUmbrellaDeduction: string;
+  otherDeductions: string;
+  totalDeductions: string;
+  taxBase: string;
+  taxRate: string;
+  progressiveDeduction: string;
+  calculatedTax: string;
+  startupReductionApplied: boolean;
+  startupReduction: string;
+  pensionCreditRate: string;
+  pensionCredit: string;
+  bookkeepingCredit: string;
+  standardCredit: string;
+  electronicFilingCredit: string;
+  otherTaxCredits: string;
+  /** 한도 적용 전 세액공제 합계 */
+  totalTaxCredits: string;
+  /** 실제 적용 = min(합계, 감면 후 세액) */
+  appliedTaxCredits: string;
+  noBookkeepingPenalty: string;
+  determinedTax: string;
+  localTax: string;
+  withheldTax: string;
+  withheldLocalTax: string;
+  interimPrepayment: string;
+  /** 음수 = 환급 예상 */
+  mayPayment: string;
+  mayLocalPayment: string;
+  reserveTotal: string;
+  monthlyReserve: string;
+  monthlyDeposit: string;
+  monthlyVat: string;
+  monthlyExpenses: string;
+  /** 6종 모두, enum 순서 */
+  expensesByKind: TaxReserveExpenseByKind[];
+  /** 월 남는 돈(투자 가능액), 음수 가능 */
+  monthlyRemaining: string;
+}
+
+export interface TaxReserveFinancialIncome {
+  /** 그해 과세 배당 세전 합계(지급 예정 포함) */
+  krwAmount: string;
+  /** '20000000' */
+  threshold: string;
+  exceeds: boolean;
+  missingExchangeRate: boolean;
+}
+
+export interface TaxReserveOccupation {
+  code: string;
+  label: string;
+}
+
+export interface TaxReserveResponse {
+  year: number;
+  occupations: TaxReserveOccupation[];
+  setting: TaxReserveSetting | null;
+  expenses: TaxReserveExpenseItem[];
+  /** 설정이 없거나 계약 기간이 그해와 겹치지 않으면 null */
+  result: TaxReserveResult | null;
+  financialIncome: TaxReserveFinancialIncome;
+}
+
+export interface TaxReserveExpenseRequest {
+  name: string;
+  kind: MonthlyExpenseKind;
+  monthlyAmount: string;
+}
+
+/** PUT /tax-reserve 본문. 설정 전체 + 월 지출 목록(통째로 교체, 배열 순서 = sortOrder) */
+export interface UpdateTaxReserveRequest {
+  businessType: TaxBusinessType;
+  monthlyAmount: string;
+  contractStart: string;
+  contractEnd: string | null;
+  occupation: string;
+  businessStartYear: number;
+  previousYearRevenue: string | null;
+  expenseMode: TaxExpenseMode;
+  bookExpenses: string;
+  dependents: number;
+  yellowUmbrella: string;
+  otherDeductions: string;
+  startupReductionRate: number;
+  startupReductionStartYear: number | null;
+  pensionSavings: string;
+  irpContribution: string;
+  doubleEntryBookkeeping: boolean;
+  electronicFiling: boolean;
+  otherTaxCredits: string;
+  previousYearTax: string | null;
+  expenses: TaxReserveExpenseRequest[];
+}

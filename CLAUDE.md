@@ -13,6 +13,7 @@ Frontend for the **income** dividend-portfolio API (NestJS backend: https://gith
 - `docs/screens/security-detail.md` — 종목 상세: 카드, 매수 내역 표, 캔들 차트, 배당 이력
 - `docs/screens/purchase-dialogs.md` — 매수 등록·매도·일괄매도·환율 수정·삭제 대화상자
 - `docs/screens/accounts.md` — 계좌 관리, 계좌 필터(`?accountId=`), 계좌 칩, 계좌 이동
+- `docs/screens/tax-reserve.md` — 세금 적립: 설정 폼·월 지출 항목, 결과(월 남는 돈, 계산 근거, 금융소득)
 - `docs/screens/broker-import.md` — 일괄등록(토스·한국투자·키움)
 - `docs/screens/admin.md` — 관리자 메뉴와 탭 페이지(배치·시세 조회·토큰·감액배당)
 - `docs/deployment.md` — 빌드·Vercel 설정, 환경변수 우선순위, CSP·보안 헤더

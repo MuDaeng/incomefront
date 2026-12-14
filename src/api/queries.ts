@@ -35,9 +35,11 @@ import type {
   RegisterTaxFreeDividendRequest,
   TaxFreeDividendItem,
   TaxFreeDividendKey,
+  TaxReserveResponse,
   SellBalanceRequest,
   UpdateExchangeRateRequest,
   UpdatePurchaseAccountRequest,
+  UpdateTaxReserveRequest,
   User,
 } from './types';
 
@@ -45,6 +47,9 @@ export const fetchMe = () => request<User>('/auth/me');
 
 /** 잔고가 바뀌면 함께 무효화할 쿼리의 공통 prefix */
 const BALANCE_KEY = ['balance'] as const;
+
+/** 세금 적립 쿼리의 공통 prefix (저장하면 연도별 결과를 모두 무효화) */
+const TAX_RESERVE_KEY = ['tax-reserve'] as const;
 
 export const queryKeys = {
   integratedBalance: (accountId?: number) =>
@@ -76,6 +81,8 @@ export const queryKeys = {
   clientTokens: ['admin', 'client-tokens'] as const,
   /** 관리자 감액배당(비과세) 지정 목록 */
   taxFreeDividends: ['admin', 'tax-free-dividends'] as const,
+  /** 세금 적립 설정·결과 (잔고와 무관, 배당 합계는 서버가 매번 계산) */
+  taxReserve: (year: number) => [...TAX_RESERVE_KEY, year] as const,
 };
 
 /** 통합잔고. accountId를 주면 그 계좌 매수분만, 없으면 전체 */
@@ -408,5 +415,23 @@ export const useDeleteTaxFreeDividend = () => {
     mutationFn: ({ securityId, from }: TaxFreeDividendKey) =>
       request('/admin/tax-free-dividends', { method: 'DELETE', query: { securityId, from } }),
     onSuccess: invalidate,
+  });
+};
+
+/** GET /tax-reserve?year=. 설정이 없으면 setting·result가 null, 계약 기간이 그해와 안 겹치면 result만 null */
+export const useTaxReserve = (year: number) =>
+  useQuery({
+    queryKey: queryKeys.taxReserve(year),
+    queryFn: ({ signal }) => request<TaxReserveResponse>('/tax-reserve', { query: { year }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/** PUT /tax-reserve. 설정과 월 지출 목록을 통째로 저장한다 (400이면 ApiError.body에 필드별 오류) */
+export const useUpdateTaxReserve = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UpdateTaxReserveRequest) =>
+      request<TaxReserveResponse>('/tax-reserve', { method: 'PUT', body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: TAX_RESERVE_KEY }),
   });
 };
