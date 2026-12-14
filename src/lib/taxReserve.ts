@@ -1,5 +1,6 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import type {
+  ExpenseFillItem,
   MonthlyExpenseKind,
   TaxBusinessType,
   TaxExpenseMethod,
@@ -55,7 +56,8 @@ export const EXPENSE_METHOD_REASON_LABEL: Record<TaxExpenseMethodReason, string>
 /** 금액 입력의 한도: 백엔드 wonAmount(/^\d{1,15}$/) */
 const WON_MAX_DIGITS = 15;
 const NAME_MAX = 50;
-const EXPENSE_MAX = 100;
+/** 월 지출 항목 최대 개수 (백엔드 expenses 배열 한도) */
+export const EXPENSE_MAX = 100;
 export const CONTRACT_MAX = 20;
 const YEAR_MIN = 1900;
 const YEAR_MAX = 2999;
@@ -139,6 +141,18 @@ export const newExpenseRow = (overrides: Partial<Omit<ExpenseRow, 'key'>> = {}):
   monthlyAmount: '',
   ...overrides,
 });
+
+/**
+ * 거래내역 월평균 줄(`GET /expense-transactions/summary`의 fillItems)을 월 지출 행으로 바꾼다.
+ * 항목 개수 한도(EXPENSE_MAX)를 넘는 줄은 뒤에서부터 버리고 버린 개수를 함께 돌려준다 (서버가 연금·보험·공과금·고정비·생활비 순, 금액 큰 순으로 준다)
+ */
+export function expenseRowsFromFillItems(items: readonly ExpenseFillItem[]): { rows: ExpenseRow[]; dropped: number } {
+  const kept = items.slice(0, EXPENSE_MAX);
+  return {
+    rows: kept.map((i) => newExpenseRow({ name: i.name, kind: i.kind, monthlyAmount: i.monthlyAmount })),
+    dropped: items.length - kept.length,
+  };
+}
 
 export const newContractRow = (overrides: Partial<Omit<ContractRow, 'key'>> = {}): ContractRow => ({
   key: ++rowSeq,

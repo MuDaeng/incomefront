@@ -17,6 +17,7 @@
 - CSP:
   - `script-src 'self'`: Vite 빌드는 외부 모듈 스크립트만 내보내니 루트 `index.html`에 inline `<script>`를 넣지 않는다.
   - `style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net`: emotion inline 스타일과 Pretendard CSS.
+  - Web Worker(`worker-src`)는 따로 열지 않는다(`script-src 'self'`를 따라 blob: 워커가 막힌다). 지출 내역의 엑셀 읽기는 워커를 쓰지 않는 `read-excel-file/universal-single-thread`만 쓴다.
   - `font-src` jsdelivr, `img-src 'self' data:`, `connect-src 'self' https://api.mudaeng.online`, `frame-ancestors 'none'`.
 - 새 외부 스크립트·폰트·이미지 호스트·API origin을 쓰면 CSP에도 추가해야 한다. 안 그러면 브라우저가 막는다.
 - 그 밖에 `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: DENY`, `Permissions-Policy`(카메라·마이크·위치 끔).

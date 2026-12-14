@@ -24,6 +24,11 @@ import type {
   DeletePurchaseRequest,
   DividendHistoryResponse,
   DividendMetricsResponse,
+  ExpenseSummaryResponse,
+  ExpenseTransaction,
+  ImportExpenseTransactionsRequest,
+  ImportExpenseTransactionsResponse,
+  MonthlyExpenseKind,
   MonthlyBalanceResponse,
   IntegratedBalanceResponse,
   PeriodReturnResponse,
@@ -50,6 +55,9 @@ const BALANCE_KEY = ['balance'] as const;
 
 /** 세금 적립 쿼리의 공통 prefix (저장하면 연도별 결과를 모두 무효화) */
 const TAX_RESERVE_KEY = ['tax-reserve'] as const;
+
+/** 지출 내역 쿼리의 공통 prefix (등록하면 거래 목록·월별 합계를 모두 무효화) */
+const EXPENSE_KEY = ['expense-transactions'] as const;
 
 export const queryKeys = {
   integratedBalance: (accountId?: number) =>
@@ -83,6 +91,10 @@ export const queryKeys = {
   taxFreeDividends: ['admin', 'tax-free-dividends'] as const,
   /** 세금 적립 설정·결과 (잔고와 무관, 배당 합계는 서버가 매번 계산) */
   taxReserve: (year: number) => [...TAX_RESERVE_KEY, year] as const,
+  /** 지출 거래 목록 (잔고와 무관) */
+  expenseTransactions: (year: number, month?: number) => [...EXPENSE_KEY, 'list', year, month ?? null] as const,
+  /** 지출 월별·종류별 합계와 월 지출 채우기용 줄 */
+  expenseSummary: (year: number) => [...EXPENSE_KEY, 'summary', year] as const,
 };
 
 /** 통합잔고. accountId를 주면 그 계좌 매수분만, 없으면 전체 */
@@ -433,5 +445,39 @@ export const useUpdateTaxReserve = () => {
     mutationFn: (body: UpdateTaxReserveRequest) =>
       request<TaxReserveResponse>('/tax-reserve', { method: 'PUT', body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TAX_RESERVE_KEY }),
+  });
+};
+
+/** POST /expense-transactions/import. 그 사용자의 from~to 기간 거래를 지우고 받은 거래로 다시 넣는다 (겹치는 기간을 다시 올려도 중복 없음) */
+export const useImportExpenseTransactions = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ImportExpenseTransactionsRequest) =>
+      request<ImportExpenseTransactionsResponse>('/expense-transactions/import', { method: 'POST', body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: EXPENSE_KEY }),
+  });
+};
+
+/** GET /expense-transactions?year=&month=. 저장한 지출 거래, 최근 거래가 먼저. month를 생략하면 연 전체 */
+export const useExpenseTransactions = (year: number, month?: number) =>
+  useQuery({
+    queryKey: queryKeys.expenseTransactions(year, month),
+    queryFn: ({ signal }) => request<ExpenseTransaction[]>('/expense-transactions', { query: { year, month }, signal }),
+  });
+
+/** GET /expense-transactions/summary?year=. 거래가 없으면 monthCount 0, months·fillItems 빈 배열 */
+export const useExpenseSummary = (year: number) =>
+  useQuery({
+    queryKey: queryKeys.expenseSummary(year),
+    queryFn: ({ signal }) => request<ExpenseSummaryResponse>('/expense-transactions/summary', { query: { year }, signal }),
+  });
+
+/** PATCH /expense-transactions/:id. 저장한 거래의 종류만 바꾼다 (없거나 남의 거래면 404) */
+export const useUpdateExpenseTransactionKind = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, kind }: { id: number; kind: MonthlyExpenseKind }) =>
+      request<ExpenseTransaction>(`/expense-transactions/${id}`, { method: 'PATCH', body: { kind } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: EXPENSE_KEY }),
   });
 };

@@ -14,6 +14,7 @@ Frontend for the **income** dividend-portfolio API (NestJS backend: https://gith
 - `docs/screens/purchase-dialogs.md` — 매수 등록·매도·일괄매도·환율 수정·삭제 대화상자
 - `docs/screens/accounts.md` — 계좌 관리, 계좌 필터(`?accountId=`), 계좌 칩, 계좌 이동
 - `docs/screens/tax-reserve.md` — 세금 적립: 설정 폼·월 지출 항목, 결과(월 남는 돈, 계산 근거, 금융소득)
+- `docs/screens/expenses.md` — 지출 내역: 뱅크샐러드 엑셀 업로드·미리보기, 저장된 내역(월별 차트·표, 종류 변경)
 - `docs/screens/broker-import.md` — 일괄등록(토스·한국투자·키움)
 - `docs/screens/admin.md` — 관리자 메뉴와 탭 페이지(배치·시세 조회·토큰·감액배당)
 - `docs/deployment.md` — 빌드·Vercel 설정, 환경변수 우선순위, CSP·보안 헤더
@@ -76,6 +77,7 @@ Google login is a full-page redirect to `${API_URL}/auth/google`. The backend re
 
 **Shared conventions**
 - XSS rules. HTML injection APIs (`dangerouslySetInnerHTML`, `srcDoc`, `innerHTML`/`outerHTML` assignment, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`) are blocked by ESLint (`src/` only; tests may build DOM with `innerHTML`). ESLint can't see data flow, so also keep server, external-API and user data out of `href`, `src`, `action` and `window.location` (a `javascript:` URL runs code); use only fixed URLs or route paths built by helpers like `securityDetailPath`. Render such data as React text (it is escaped), e.g. batch `result` inside a `<pre>`. Keep tokens out of `localStorage`/`sessionStorage` (the access token stays in memory).
+- 엑셀(.xlsx)은 `read-excel-file/universal-single-thread`로만 읽는다 (`src/lib/expenseImport.ts`). 기본 `/browser`는 blob Web Worker를 만들어 CSP(`script-src 'self'`)에서 막힌다. npm `xlsx`(SheetJS)는 알려진 취약점 때문에 쓰지 않는다.
 - CSP / security headers live in `vercel.json` (production only; detail in `docs/deployment.md`). Don't add an inline `<script>` to the root `index.html`, and add any new external script, font, image host or API origin to the CSP, or the browser blocks it.
 - Primary color has a single source: `src/lib/brandColors.ts` (`PRIMARY_LIGHT`, `PRIMARY_DARK`, `THEME_COLOR`, which also feeds `index.html` and `/manifest.json`). Change it only there. Components use `primary.main`/`primary.contrastText` in `sx` or `color="primary"` instead of a hex (ESLint 강제됨: primary hex literals outside `brandColors.ts` fail lint). Where primary shows up: `docs/screens/common.md`.
 - 종목이 나오는 표는 공통 규칙을 따른다 (세부는 `docs/screens/common.md`): 종목 열이 맨 앞이고 가로 스크롤해도 왼쪽에 고정(`position: sticky`)되며, 칸 내용은 `SecurityLabel`(종목명 → 통화 칩 → 심볼 칩)로 그린다. 종목 열 폭과 고정 칸 스타일은 `src/lib/stickyColumn.ts`(`stickyCellSx`, `securityNameSx`, `securityColumnSx`, `securityTableContainerSx`)의 것을 쓰고 새로 만들지 않는다.

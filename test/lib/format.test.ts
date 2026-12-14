@@ -3,6 +3,7 @@ import {
   formatDuration,
   formatKrw,
   formatKrwCompact,
+  formatOccurredAt,
   formatRate,
   formatUsd,
   isPositiveDecimal,
@@ -96,5 +97,11 @@ describe('formatDateTime', () => {
 
   it('shows a dash for missing or invalid values', () => {
     expect(formatDateTime(null)).toBe(formatDateTime('not-a-date'));
+  });
+});
+
+describe('formatOccurredAt', () => {
+  it('KST 벽시계 시각을 시간대 변환 없이 날짜와 시:분으로 보인다', () => {
+    expect(formatOccurredAt('2026-03-05T16:00:12')).toBe('2026.03.05 16:00');
   });
 });

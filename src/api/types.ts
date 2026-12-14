@@ -962,3 +962,71 @@ export interface UpdateTaxReserveRequest {
   previousYearTax: string | null;
   expenses: TaxReserveExpenseRequest[];
 }
+
+/** 뱅크샐러드 지출 거래 한 건. 금액은 원 단위 정수 문자열 (지출 양수, 환불 음수) */
+export interface ExpenseTransaction {
+  id: number;
+  /** KST 벽시계 시각 'YYYY-MM-DDTHH:mm:ss' (시간대 표기 없음) */
+  occurredAt: string;
+  category: string;
+  subcategory: string | null;
+  content: string;
+  amount: string;
+  paymentMethod: string;
+  kind: MonthlyExpenseKind;
+}
+
+/** POST /expense-transactions/import 의 거래 한 건 (id 없음). amount는 0이 아닌 정수 문자열(음수 허용) */
+export interface ImportExpenseTransaction {
+  /** 'YYYY-MM-DDTHH:mm:ss' (KST), 날짜가 from~to 안 */
+  occurredAt: string;
+  /** trim 후 1~50자 */
+  category: string;
+  /** 50자 이하, 없으면 null */
+  subcategory: string | null;
+  /** 0~200자 */
+  content: string;
+  amount: string;
+  /** 0~100자 */
+  paymentMethod: string;
+  kind: MonthlyExpenseKind;
+}
+
+/** 그 사용자의 from~to 기간 거래를 지우고 transactions(0~10,000건)로 다시 넣는다 */
+export interface ImportExpenseTransactionsRequest {
+  /** 'YYYY-MM-DD', from ≤ to */
+  from: string;
+  to: string;
+  transactions: ImportExpenseTransaction[];
+}
+
+export interface ImportExpenseTransactionsResponse {
+  deletedCount: number;
+  insertedCount: number;
+}
+
+export interface ExpenseSummaryMonth {
+  /** 'YYYY-MM' */
+  month: string;
+  /** 그달 합계 (환불은 뺀다) */
+  total: string;
+  /** 여섯 종류 키가 항상 있고 없으면 '0' */
+  byKind: Record<MonthlyExpenseKind, string>;
+}
+
+/** 세금 적립 "거래내역으로 채우기"용 줄. OTHER는 없다 */
+export interface ExpenseFillItem {
+  name: string;
+  kind: MonthlyExpenseKind;
+  /** 그 연도 합계 ÷ monthCount, 원 단위 버림 */
+  monthlyAmount: string;
+}
+
+/** GET /expense-transactions/summary?year=. 거래가 없으면 monthCount 0, 빈 배열 */
+export interface ExpenseSummaryResponse {
+  year: number;
+  /** 그 연도에 거래가 있는 달 수 */
+  monthCount: number;
+  months: ExpenseSummaryMonth[];
+  fillItems: ExpenseFillItem[];
+}

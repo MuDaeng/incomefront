@@ -39,6 +39,7 @@ import {
 import { KeyValue } from './common';
 import { useNotify } from './Notifier';
 import { TaxReserveContractList } from './TaxReserveContractList';
+import { TaxReserveExpenseFill } from './TaxReserveExpenseFill';
 import { TaxReserveExpenseTable } from './TaxReserveExpenseTable';
 import { WonField } from './WonField';
 
@@ -392,12 +393,15 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
       </Section>
 
       <Section title="월 지출 항목">
-        <TaxReserveExpenseTable
-          rows={form.expenses}
-          onChange={(rows) => set('expenses', rows)}
-          errors={errors}
-          disabled={pending}
-        />
+        <Stack spacing={2}>
+          <TaxReserveExpenseFill year={year} onFill={(rows) => set('expenses', rows)} disabled={pending} />
+          <TaxReserveExpenseTable
+            rows={form.expenses}
+            onChange={(rows) => set('expenses', rows)}
+            errors={errors}
+            disabled={pending}
+          />
+        </Stack>
       </Section>
 
       {update.error && (

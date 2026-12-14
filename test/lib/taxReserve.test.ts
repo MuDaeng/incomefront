@@ -4,7 +4,9 @@ import {
   cashFlowRows,
   emptyTaxReserveForm,
   evidenceRows,
+  EXPENSE_MAX,
   expenseKindTotals,
+  expenseRowsFromFillItems,
   expenseRateRows,
   financialIncomeShare,
   formatRatio,
@@ -50,6 +52,27 @@ describe('taxYearOptions', () => {
   it('올해 기준 앞 2년~뒤 1년을 최신순으로, 고른 연도가 밖이면 함께 보여 준다', () => {
     expect(taxYearOptions(2026, 2026)).toEqual([2027, 2026, 2025, 2024]);
     expect(taxYearOptions(2020, 2026)).toEqual([2027, 2026, 2025, 2024, 2020]);
+  });
+});
+
+describe('expenseRowsFromFillItems', () => {
+  const item = (i: number) => ({ name: `항목${i}`, kind: 'FIXED' as const, monthlyAmount: String(1000 + i) });
+
+  it('채우기 줄을 월 지출 행으로 바꾼다 (key는 줄마다 다르다)', () => {
+    const { rows, dropped } = expenseRowsFromFillItems([item(1), { name: '생활비', kind: 'LIVING', monthlyAmount: '400000' }]);
+    expect(rows.map(({ name, kind, monthlyAmount }) => ({ name, kind, monthlyAmount }))).toEqual([
+      { name: '항목1', kind: 'FIXED', monthlyAmount: '1001' },
+      { name: '생활비', kind: 'LIVING', monthlyAmount: '400000' },
+    ]);
+    expect(new Set(rows.map((r) => r.key)).size).toBe(2);
+    expect(dropped).toBe(0);
+  });
+
+  it('항목 한도를 넘는 줄은 뒤에서부터 버리고 버린 개수를 알려 준다', () => {
+    const { rows, dropped } = expenseRowsFromFillItems(Array.from({ length: EXPENSE_MAX + 3 }, (_, i) => item(i)));
+    expect(rows).toHaveLength(EXPENSE_MAX);
+    expect(rows[EXPENSE_MAX - 1].name).toBe(`항목${EXPENSE_MAX - 1}`);
+    expect(dropped).toBe(3);
   });
 });
 

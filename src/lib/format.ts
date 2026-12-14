@@ -113,6 +113,10 @@ export const formatMonth = (month: string): string => {
 export const formatDate = (date: string | null | undefined): string =>
   date ? date.replaceAll('-', '.') : EMPTY;
 
+/** KST 벽시계 시각 'YYYY-MM-DDTHH:mm:ss' → '2026.03.05 16:00' (시간대 변환 없이 글자 그대로) */
+export const formatOccurredAt = (occurredAt: string): string =>
+  `${formatDate(occurredAt.slice(0, 10))} ${occurredAt.slice(11, 16)}`;
+
 /** ISO 시각 → 로컬 시간 '2026.03.05 16:00:12' */
 export const formatDateTime = (value: string | null | undefined): string => {
   if (!value) return EMPTY;

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { TaxReservePage } from '../../src/pages/TaxReservePage';
-import { taxReserveResponse, taxReserveResult, taxReserveSetting } from '../fixtures';
+import { expenseSummaryResponse, taxReserveResponse, taxReserveResult, taxReserveSetting } from '../fixtures';
 import type { TaxReserveResponse } from '../../src/api/types';
 import { apiError, mockApi, renderPage, requestCalls, selectOption } from '../testUtils';
 
@@ -15,6 +15,7 @@ const setup = (
   mockApi({
     'GET /tax-reserve': response,
     'PUT /tax-reserve': response,
+    'GET /expense-transactions/summary': expenseSummaryResponse(),
     ...extra,
   });
   return renderPage(<TaxReservePage />, { route: '/tax-reserve', path: '/tax-reserve' });
@@ -24,6 +25,13 @@ const setup = (
 const dateInput = (label: string) =>
   screen.getByRole('group', { name: label }).parentElement!.querySelector('input') as HTMLInputElement;
 const setDate = (label: string, value: string) => fireEvent.change(dateInput(label), { target: { value } });
+
+/** 거래내역 합계를 불러와 켜질 때까지 기다린 "거래내역으로 채우기" 버튼 */
+const enabledFillButton = async () => {
+  const button = screen.getByRole('button', { name: '거래내역으로 채우기' });
+  await waitFor(() => expect(button).toBeEnabled());
+  return button;
+};
 
 const evidence = () => screen.getByRole('table', { name: '계산 근거' });
 
@@ -106,6 +114,73 @@ describe('TaxReservePage 설정 폼', () => {
       ],
     });
     expect(await screen.findByText('세금 적립 설정을 저장했습니다.')).toBeInTheDocument();
+  });
+
+  it('"거래내역으로 채우기"는 확인 뒤 월 지출 행을 그 연도 거래내역 월평균으로 바꾸고 저장은 하지 않는다', async () => {
+    setup();
+    await screen.findByLabelText('지출 1 이름');
+    fireEvent.click(await enabledFillButton());
+    expect(
+      await screen.findByText(`지금 월 지출 항목을 ${THIS_YEAR}년 거래내역 월평균(2개월)으로 바꿉니다.`),
+    ).toBeInTheDocument();
+    expect(requestCalls('GET', '/expense-transactions/summary')[0].query).toEqual({ year: THIS_YEAR });
+    // 확인 전에는 그대로
+    expect(screen.getByLabelText('지출 1 이름')).toHaveValue('국민연금');
+
+    fireEvent.click(screen.getByRole('button', { name: '바꾸기' }));
+    await waitFor(() => expect(screen.getByLabelText('지출 1 이름')).toHaveValue('월세'));
+    expect(screen.getByLabelText('지출 1 월 금액')).toHaveValue('350000');
+    expect(screen.getByLabelText('지출 2 이름')).toHaveValue('생활비');
+    expect(screen.getByLabelText('지출 2 월 금액')).toHaveValue('400000');
+    expect(screen.queryByLabelText('지출 3 이름')).toBeNull();
+    expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
+
+    // 고친 뒤 기존 저장 버튼으로 저장한다
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.change(screen.getByLabelText('지출 2 월 금액'), { target: { value: '420000' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+    expect((requestCalls('PUT', '/tax-reserve')[0].body as { expenses: unknown[] }).expenses).toEqual([
+      { name: '월세', kind: 'FIXED', monthlyAmount: '350000' },
+      { name: '생활비', kind: 'LIVING', monthlyAmount: '420000' },
+    ]);
+  });
+
+  it('"거래내역으로 채우기"를 취소하면 월 지출 행을 바꾸지 않는다', async () => {
+    setup();
+    await screen.findByLabelText('지출 1 이름');
+    fireEvent.click(await enabledFillButton());
+    fireEvent.click(await screen.findByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByLabelText('지출 1 이름')).toHaveValue('국민연금');
+  });
+
+  it('그 연도 거래내역이 없으면 "거래내역으로 채우기"를 비활성하고 이유를 툴팁으로 알린다', async () => {
+    setup(taxReserveResponse(), {
+      'GET /expense-transactions/summary': expenseSummaryResponse({ monthCount: 0, months: [], fillItems: [] }),
+    });
+    await screen.findByLabelText('지출 1 이름');
+    const button = screen.getByRole('button', { name: '거래내역으로 채우기' });
+    await waitFor(() => expect(button).toBeDisabled());
+    fireEvent.mouseOver(button.parentElement as HTMLElement);
+    expect(await screen.findByText(new RegExp(`${THIS_YEAR}년 지출 거래내역이 없습니다`))).toBeInTheDocument();
+  });
+
+  it('채울 항목이 항목 한도(100개)를 넘으면 앞의 100개만 채운다', async () => {
+    const fillItems = Array.from({ length: 101 }, (_, i) => ({
+      name: `항목${i + 1}`,
+      kind: 'FIXED' as const,
+      monthlyAmount: String(1000 + i),
+    }));
+    setup(taxReserveResponse(), {
+      'GET /expense-transactions/summary': expenseSummaryResponse({ fillItems }),
+    });
+    await screen.findByLabelText('지출 1 이름');
+    fireEvent.click(await enabledFillButton());
+    expect(await screen.findByText(/항목이 100개를 넘어 뒤의 1개는 채우지 않습니다/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '바꾸기' }));
+    await waitFor(() => expect(screen.getByLabelText('지출 100 이름')).toHaveValue('항목100'));
+    expect(screen.queryByLabelText('지출 101 이름')).toBeNull();
   });
 
   it('월 지출 행을 위·아래로 옮기고 삭제하면 그 순서대로 보낸다', async () => {

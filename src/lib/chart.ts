@@ -1,3 +1,5 @@
+import type { MonthlyExpenseKind } from '../api/types';
+
 /** 차트 공통 색상 (라이트/다크 모두에서 구분되는 톤) */
 export const CHART_COLORS = [
   '#1B9E77',
@@ -15,3 +17,13 @@ export const USD_COLOR = CHART_COLORS[1];
 /** 자산 구성 카드 원금 탭: 실제 원금 / 세후 배당금 */
 export const PRINCIPAL_COLOR = CHART_COLORS[2];
 export const DIVIDEND_COLOR = CHART_COLORS[1];
+
+/** 지출 내역 월별 막대: 종류별 색 (빨강은 시장 색이라 쓰지 않는다) */
+export const EXPENSE_KIND_COLORS: Record<MonthlyExpenseKind, string> = {
+  NATIONAL_PENSION: CHART_COLORS[4],
+  HEALTH_INSURANCE: CHART_COLORS[5],
+  LIVING: CHART_COLORS[1],
+  UTILITY: CHART_COLORS[2],
+  FIXED: CHART_COLORS[0],
+  OTHER: CHART_COLORS[6],
+};

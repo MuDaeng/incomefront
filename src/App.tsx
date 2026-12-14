@@ -25,6 +25,7 @@ import { AccountsPage } from './pages/AccountsPage';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DividendsPage } from './pages/DividendsPage';
+import { ExpensesPage } from './pages/ExpensesPage';
 import { LoginPage } from './pages/LoginPage';
 import { ReturnsPage } from './pages/ReturnsPage';
 import { AdminBatchPage } from './pages/AdminBatchPage';
@@ -96,6 +97,7 @@ export default function App() {
                         <Route path="dividends" element={<DividendsPage />} />
                         <Route path="returns" element={<ReturnsPage />} />
                         <Route path="tax-reserve" element={<TaxReservePage />} />
+                        <Route path="expenses" element={<ExpensesPage />} />
                         <Route path="accounts" element={<AccountsPage />} />
                         <Route path="toss-import" element={<TossImportPage />} />
                         <Route path="admin" element={<AdminLayout />}>

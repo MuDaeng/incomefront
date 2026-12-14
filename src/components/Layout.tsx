@@ -2,6 +2,7 @@ import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined';
 import Add from '@mui/icons-material/Add';
+import CreditCardOutlined from '@mui/icons-material/CreditCardOutlined';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Logout from '@mui/icons-material/Logout';
@@ -39,6 +40,7 @@ const NAV = [
   { to: '/dividends', label: '배당금', icon: <PaidOutlined /> },
   { to: '/returns', label: '기간 수익률', icon: <ShowChart /> },
   { to: '/tax-reserve', label: '세금 적립', icon: <ReceiptLongOutlined /> },
+  { to: '/expenses', label: '지출 내역', icon: <CreditCardOutlined /> },
   { to: '/accounts', label: '계좌 관리', icon: <AccountBalanceOutlined /> },
 ];
 

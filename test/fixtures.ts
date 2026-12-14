@@ -8,9 +8,13 @@ import type {
   DividendItem,
   DividendMetricsResponse,
   DividendSummary,
+  ExpenseSummaryMonth,
+  ExpenseSummaryResponse,
+  ExpenseTransaction,
   IntegratedBalanceResponse,
   MonthlyBalanceItem,
   MonthlyBalanceResponse,
+  MonthlyExpenseKind,
   PeriodReturnResponse,
   PurchaseHistoryResponse,
   TaxReserveResponse,
@@ -480,5 +484,51 @@ export const taxReserveResponse = (overrides: Partial<TaxReserveResponse> = {}):
   ],
   result: taxReserveResult(),
   financialIncome: { krwAmount: '5000000', threshold: '20000000', exceeds: false, missingExchangeRate: false },
+  ...overrides,
+});
+
+const ZERO_BY_KIND: Record<MonthlyExpenseKind, string> = {
+  NATIONAL_PENSION: '0',
+  HEALTH_INSURANCE: '0',
+  LIVING: '0',
+  UTILITY: '0',
+  FIXED: '0',
+  OTHER: '0',
+};
+
+/** 월별 합계 한 줄. byKind에 준 종류만 값이 있고 나머지는 '0', total은 byKind의 합 */
+export const expenseSummaryMonth = (
+  month: string,
+  byKind: Partial<Record<MonthlyExpenseKind, string>>,
+): ExpenseSummaryMonth => ({
+  month,
+  total: String(Object.values(byKind).reduce((sum, v) => sum + Number(v), 0)),
+  byKind: { ...ZERO_BY_KIND, ...byKind },
+});
+
+/** 가짜 지출 거래 합계: 2개월 (3월 고정비·생활비, 4월 생활비), 채우기 줄 3개 */
+export const expenseSummaryResponse = (overrides: Partial<ExpenseSummaryResponse> = {}): ExpenseSummaryResponse => ({
+  year: new Date().getFullYear(),
+  monthCount: 2,
+  months: [
+    expenseSummaryMonth(`${new Date().getFullYear()}-03`, { FIXED: '700000', LIVING: '300000' }),
+    expenseSummaryMonth(`${new Date().getFullYear()}-04`, { LIVING: '500000' }),
+  ],
+  fillItems: [
+    { name: '월세', kind: 'FIXED', monthlyAmount: '350000' },
+    { name: '생활비', kind: 'LIVING', monthlyAmount: '400000' },
+  ],
+  ...overrides,
+});
+
+export const expenseTransaction = (overrides: Partial<ExpenseTransaction> = {}): ExpenseTransaction => ({
+  id: 1,
+  occurredAt: `${new Date().getFullYear()}-03-05T19:08:06`,
+  category: '주거/통신',
+  subcategory: '월세',
+  content: '가짜월세',
+  amount: '700000',
+  paymentMethod: '가짜은행',
+  kind: 'FIXED',
   ...overrides,
 });
