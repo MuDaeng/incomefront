@@ -14,8 +14,7 @@ import { useClientTokens } from '../api/queries';
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
 import { clientTypeLabel, formatElapsed } from '../lib/clientTokens';
 import { formatDateTime } from '../lib/format';
-
-const numericSx = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
+import { numericSx } from '../lib/numericSx';
 
 /**
  * 관리자: 외부 API 토큰을 마지막으로 발급(저장)한 시각 (GET /admin/client-tokens).

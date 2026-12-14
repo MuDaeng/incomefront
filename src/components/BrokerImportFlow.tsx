@@ -48,13 +48,13 @@ import {
   parseBrokerImport,
 } from '../lib/brokerImport';
 import { FALL_COLOR, formatDate, formatPrice, formatQuantity, RISE_COLOR } from '../lib/format';
+import { numericSx } from '../lib/numericSx';
 import { securityCompanyLabel } from '../lib/securityCompany';
 import { stickyCellSx } from '../lib/stickyColumn';
 import { AccountSelect } from './AccountSelect';
 import { EmptyState, KeyValue } from './common';
 import { useNotify } from './Notifier';
 
-const numericSx = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
 const ROWS_PER_PAGE = 100;
 
 type Skipped = KisSkippedTransaction | KiwoomSkippedTransaction;

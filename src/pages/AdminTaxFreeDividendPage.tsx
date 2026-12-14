@@ -28,10 +28,9 @@ import { EmptyState, ErrorAlert, KeyValue, Loading, PageHeader } from '../compon
 import { useNotify } from '../components/Notifier';
 import { RegisterTaxFreeDividendDialog } from '../components/RegisterTaxFreeDividendDialog';
 import { formatDate, formatDateTime } from '../lib/format';
+import { numericSx } from '../lib/numericSx';
 import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
 import { taxFreeRangeLabel } from '../lib/taxFreeDividends';
-
-const numericSx = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
 
 /**
  * 관리자: 감액배당(비과세) 지정 (GET·POST·DELETE /admin/tax-free-dividends).

@@ -40,6 +40,7 @@ import { EmptyState, KeyValue, PageHeader } from '../components/common';
 import { useNotify } from '../components/Notifier';
 import { SecurityCompanySelect } from '../components/SecurityCompanySelect';
 import { accountLabel } from '../lib/account';
+import { numericSx } from '../lib/numericSx';
 import { CHECKBOX_COLUMN_WIDTH, stickyCellSx, stickyCheckboxCellSx } from '../lib/stickyColumn';
 import type { SecurityCompany } from '../lib/securityCompany';
 import {
@@ -72,7 +73,6 @@ const IMPORT_COMPANY: SecurityCompany = 'TOSS';
 /** 일괄등록을 지원하는 증권사 (POST /balance/toss, /balance/kis, /balance/kiwoom) */
 const IMPORT_COMPANIES: readonly SecurityCompany[] = [IMPORT_COMPANY, 'KOREA_INVESTMENT', 'KIWOOM'];
 
-const numericSx ={ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
 const ROWS_PER_PAGE = 100;
 
 /**

@@ -29,9 +29,8 @@ import {
   taxYearOptions,
 } from '../lib/taxReserve';
 import { formatKrw, formatPercent, toNumber } from '../lib/format';
+import { numericSx } from '../lib/numericSx';
 import { EmptyState, ErrorAlert, KeyValue, Loading } from './common';
-
-const numericSx = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
 
 /** 계약 구간 하나의 월 현금흐름: 월 입금액 − 적립 − 지출 = 월 남는 돈(투자 가능액) */
 function PeriodCard({ period, result }: { period: TaxReservePeriod; result: TaxReserveResult }) {

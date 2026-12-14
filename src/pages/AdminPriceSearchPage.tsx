@@ -17,10 +17,9 @@ import { usePriceSearches } from '../api/queries';
 import type { PriceSearchItem } from '../api/types';
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
 import { formatDate, formatDateTime } from '../lib/format';
+import { numericSx } from '../lib/numericSx';
 import { filterPriceSearches } from '../lib/priceSearches';
 import { securityNameSx, stickyCellSx } from '../lib/stickyColumn';
-
-const numericSx = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
 
 /**
  * 관리자: 국내 종목 조회 때 KIS로 하루치 시세를 보충한 기록 (GET /admin/security-searches/price).

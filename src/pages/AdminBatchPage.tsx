@@ -19,6 +19,7 @@ import { useBatchHistories } from '../api/queries';
 import type { BatchHistoryItem, BatchStatus } from '../api/types';
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
 import { formatDateTime, formatDuration } from '../lib/format';
+import { numericSx } from '../lib/numericSx';
 
 /** 백엔드 apps/batch/src/scheduler/batch.jobs.ts의 잡 이름과 맞춘다 */
 const JOBS = [
@@ -157,10 +158,10 @@ function BatchRow({ item }: { item: BatchHistoryItem }) {
           sx={{ height: 22, fontSize: 12 }}
         />
       </TableCell>
-      <TableCell sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+      <TableCell sx={numericSx}>
         {formatDateTime(item.startedAt)}
       </TableCell>
-      <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+      <TableCell align="right" sx={numericSx}>
         {formatDuration(item.durationMs)}
       </TableCell>
       <TableCell sx={{ maxWidth: 420 }}>
