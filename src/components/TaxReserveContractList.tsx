@@ -12,7 +12,10 @@ import {
 } from '../lib/taxReserve';
 import { WonField } from './WonField';
 
-/** 'YYYY-MM' 월 선택 (연·월만). 입력 도중의 잘못된 값도 그대로 들고 있다가 저장할 때 검사한다 */
+/**
+ * 'YYYY-MM' 월 선택 (연·월만). 입력 도중의 잘못된 값도 그대로 들고 있다가 저장할 때 검사한다.
+ * referenceDate: 값이 비었을 때 달력이 열리는 기준 (없으면 오늘)
+ */
 function MonthField({
   label,
   value,
@@ -20,6 +23,7 @@ function MonthField({
   error,
   clearable,
   disabled,
+  referenceDate,
 }: {
   label: string;
   value: Dayjs | null;
@@ -27,12 +31,14 @@ function MonthField({
   error?: string;
   clearable?: boolean;
   disabled?: boolean;
+  referenceDate?: Dayjs;
 }) {
   return (
     <DatePicker
       label={label}
       value={value}
       onChange={onChange}
+      referenceDate={referenceDate}
       views={['year', 'month']}
       openTo="month"
       format="YYYY.MM"
@@ -90,6 +96,8 @@ export function TaxReserveContractList({
                 error={rowErrors?.end}
                 disabled={disabled}
                 clearable
+                // 비어 있으면 시작 월의 연도로 열어, 월만 누를 때 올해로 들어가지 않게 한다
+                referenceDate={row.start?.isValid() ? row.start : undefined}
               />
             </Grid>
             <Grid size={{ xs: 10, sm: 3, md: 4 }}>

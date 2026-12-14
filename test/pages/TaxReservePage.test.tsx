@@ -133,6 +133,18 @@ describe('TaxReservePage 설정 폼', () => {
     expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
   });
 
+  it('비어 있는 종료 월 달력은 시작 월의 연도로 열려, 월만 고르면 그 연도로 들어간다', async () => {
+    setup();
+    await screen.findByLabelText(/계약 1 월 계약금/);
+    setDate('계약 2 시작 월', '2025.07');
+    // 값이 빈 종료 월의 달력 열기 버튼 (테스트에는 한국어 로캘이 없어 이름이 영어)
+    fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/2025/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^(9월|September|Sep)/ }));
+    await waitFor(() => expect(dateInput('계약 2 종료 월 (비우면 종료 미정)').value).toBe('2025.09'));
+  });
+
   it('종료 월이 시작 월보다 이르면 그 계약의 종료 월 아래에 안내한다', async () => {
     setup();
     await screen.findByLabelText(/계약 1 월 계약금/);
