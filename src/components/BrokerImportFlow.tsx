@@ -47,7 +47,7 @@ import {
   type BrokerTradeSide,
   parseBrokerImport,
 } from '../lib/brokerImport';
-import { FALL_COLOR, formatDate, formatPrice, formatQuantity, RISE_COLOR } from '../lib/format';
+import { FALL_COLOR, formatDate, formatDisplayedRows, formatPrice, formatQuantity, RISE_COLOR } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import { securityCompanyLabel } from '../lib/securityCompany';
 import { stickyCellSx } from '../lib/stickyColumn';
@@ -496,7 +496,7 @@ function TradeGrid({ company, group }: { company: BrokerImportCompany; group: Gr
             onPageChange={(_, next) => setPage(next)}
             rowsPerPage={ROWS_PER_PAGE}
             rowsPerPageOptions={[ROWS_PER_PAGE]}
-            labelDisplayedRows={({ from, to, count: total }) => `${from}–${to} / ${total}건`}
+            labelDisplayedRows={formatDisplayedRows}
           />
         </>
       )}

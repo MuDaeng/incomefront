@@ -22,7 +22,16 @@ import { useState } from 'react';
 import { useExpenseSummary, useExpenseTransactions, useUpdateExpenseTransactionKind } from '../api/queries';
 import type { ExpenseSummaryResponse } from '../api/types';
 import { EXPENSE_KIND_COLORS } from '../lib/chart';
-import { formatKrw, formatKrwCompact, formatMonth, formatOccurredAt, toNumber, truncateDecimals } from '../lib/format';
+import { expenseCategoryLabel } from '../lib/expenseImport';
+import {
+  formatDisplayedRows,
+  formatKrw,
+  formatKrwCompact,
+  formatMonth,
+  formatOccurredAt,
+  toNumber,
+  truncateDecimals,
+} from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import { EXPENSE_KINDS, taxYearOptions } from '../lib/taxReserve';
 import { EmptyState, ErrorAlert, Loading } from './common';
@@ -248,7 +257,7 @@ function MonthTransactions({ year, month }: { year: number; month: string }) {
                     <TableRow key={t.id} hover>
                       <TableCell sx={numericSx}>{formatOccurredAt(t.occurredAt)}</TableCell>
                       <TableCell>{t.content || '-'}</TableCell>
-                      <TableCell>{t.subcategory ? `${t.category} / ${t.subcategory}` : t.category}</TableCell>
+                      <TableCell>{expenseCategoryLabel(t)}</TableCell>
                       <TableCell>{t.paymentMethod || '-'}</TableCell>
                       <TableCell align="right" sx={numericSx}>
                         {formatKrw(t.amount)}
@@ -279,7 +288,7 @@ function MonthTransactions({ year, month }: { year: number; month: string }) {
             onPageChange={(_, next) => setPage(next)}
             rowsPerPage={ROWS_PER_PAGE}
             rowsPerPageOptions={[ROWS_PER_PAGE]}
-            labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${count}건`}
+            labelDisplayedRows={formatDisplayedRows}
           />
         </>
       )}

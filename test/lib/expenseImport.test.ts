@@ -2,6 +2,7 @@ import type { SheetData } from 'read-excel-file/universal-single-thread';
 import {
   buildExpenseImportRequest,
   classifyExpense,
+  expenseCategoryLabel,
   MAX_IMPORT_TRANSACTIONS,
   parseBanksaladSheet,
   readBanksaladFile,
@@ -262,5 +263,12 @@ describe('sumByKind·buildExpenseImportRequest', () => {
 
   it('등록 한도는 서버와 같은 3,000건', () => {
     expect(MAX_IMPORT_TRANSACTIONS).toBe(3000);
+  });
+});
+
+describe('expenseCategoryLabel', () => {
+  it('소분류가 있으면 "대분류 / 소분류", 없으면 대분류만', () => {
+    expect(expenseCategoryLabel({ category: '주거/통신', subcategory: '월세' })).toBe('주거/통신 / 월세');
+    expect(expenseCategoryLabel({ category: '미분류', subcategory: null })).toBe('미분류');
   });
 });

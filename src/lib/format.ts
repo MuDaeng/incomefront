@@ -152,3 +152,7 @@ export const profitColor = (value: Value): string | undefined => {
   if (Number.isNaN(n) || n === 0) return undefined;
   return n > 0 ? RISE_COLOR : FALL_COLOR;
 };
+
+/** 표 페이지 표시 문구 (MUI TablePagination labelDisplayedRows): "1–100 / 2039건" */
+export const formatDisplayedRows = ({ from, to, count }: { from: number; to: number; count: number }): string =>
+  `${from}–${to} / ${count}건`;

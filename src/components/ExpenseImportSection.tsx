@@ -22,13 +22,14 @@ import { useImportExpenseTransactions } from '../api/queries';
 import type { ImportExpenseTransactionsResponse, MonthlyExpenseKind } from '../api/types';
 import {
   buildExpenseImportRequest,
+  expenseCategoryLabel,
   MAX_IMPORT_TRANSACTIONS,
   readBanksaladFile,
   sumByKind,
   type ExpenseImportRow,
   type ParsedExpenseFile,
 } from '../lib/expenseImport';
-import { formatDate, formatKrw, formatOccurredAt } from '../lib/format';
+import { formatDate, formatDisplayedRows, formatKrw, formatOccurredAt } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import { EXPENSE_KINDS } from '../lib/taxReserve';
 import { KeyValue } from './common';
@@ -219,7 +220,7 @@ export function ExpenseImportSection() {
                         </TableCell>
                         <TableCell sx={numericSx}>{formatOccurredAt(r.occurredAt)}</TableCell>
                         <TableCell>{r.content || '-'}</TableCell>
-                        <TableCell>{r.subcategory ? `${r.category} / ${r.subcategory}` : r.category}</TableCell>
+                        <TableCell>{expenseCategoryLabel(r)}</TableCell>
                         <TableCell>{r.paymentMethod || '-'}</TableCell>
                         <TableCell align="right" sx={numericSx}>
                           {formatKrw(r.amount)}
@@ -245,7 +246,7 @@ export function ExpenseImportSection() {
               onPageChange={(_, next) => setPage(next)}
               rowsPerPage={ROWS_PER_PAGE}
               rowsPerPageOptions={[ROWS_PER_PAGE]}
-              labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${count}건`}
+              labelDisplayedRows={formatDisplayedRows}
             />
           </Card>
 

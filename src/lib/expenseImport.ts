@@ -272,3 +272,7 @@ export function buildExpenseImportRequest(
     })),
   };
 }
+
+/** 분류 표시: "대분류 / 소분류" (소분류가 없으면 대분류만) */
+export const expenseCategoryLabel = ({ category, subcategory }: { category: string; subcategory: string | null }): string =>
+  subcategory ? `${category} / ${subcategory}` : category;

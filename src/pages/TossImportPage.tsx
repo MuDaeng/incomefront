@@ -46,6 +46,7 @@ import type { SecurityCompany } from '../lib/securityCompany';
 import {
   FALL_COLOR,
   formatDate,
+  formatDisplayedRows,
   formatExchangeRate,
   formatPrice,
   formatQuantity,
@@ -567,7 +568,7 @@ function TransactionGrid({ transactions }: { transactions: TossTransaction[] }) 
             onPageChange={(_, next) => setPage(next)}
             rowsPerPage={ROWS_PER_PAGE}
             rowsPerPageOptions={[ROWS_PER_PAGE]}
-            labelDisplayedRows={({ from, to, count }) => `${from}–${to} / ${count}건`}
+            labelDisplayedRows={formatDisplayedRows}
           />
         </>
       )}

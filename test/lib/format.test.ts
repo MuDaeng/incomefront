@@ -1,5 +1,6 @@
 import {
   formatDateTime,
+  formatDisplayedRows,
   formatDuration,
   formatKrw,
   formatKrwCompact,
@@ -103,5 +104,11 @@ describe('formatDateTime', () => {
 describe('formatOccurredAt', () => {
   it('KST 벽시계 시각을 시간대 변환 없이 날짜와 시:분으로 보인다', () => {
     expect(formatOccurredAt('2026-03-05T16:00:12')).toBe('2026.03.05 16:00');
+  });
+});
+
+describe('formatDisplayedRows', () => {
+  it('표 페이지 범위와 전체 건수를 보인다', () => {
+    expect(formatDisplayedRows({ from: 1, to: 100, count: 2039 })).toBe('1–100 / 2039건');
   });
 });
