@@ -175,7 +175,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
               value={form.previousYearRevenue}
               onValueChange={(v) => set('previousYearRevenue', v)}
               disabled={pending}
-              helperText="단순경비율 적용 여부 판정에 쓰입니다. 비우면 미입력으로 봅니다."
+              helperText="경비를 빼기 전 매출 기준입니다(세금계산서 사업자는 부가세 제외 공급가액, 3.3% 프리랜서는 원천징수 전 지급액). 단순경비율 적용 여부 판정에 쓰이며, 비우면 미입력으로 봅니다."
             />
           </Grid>
         </Grid>
