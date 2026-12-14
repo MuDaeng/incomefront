@@ -360,18 +360,15 @@ export const currentMonthBalance = (
   };
 };
 
-/** 3.3% 프리랜서, 월 700만 원, 직종 경비율 자동, 올해 1~12월 계약 */
+/** 3.3% 프리랜서, 직종 경비율 자동 (계약은 taxReserveResponse의 contracts) */
 export const taxReserveSetting = (overrides: Partial<TaxReserveSetting> = {}): TaxReserveSetting => ({
   businessType: 'FREELANCER',
-  monthlyAmount: '7000000',
   bookExpenses: '0',
   yellowUmbrella: '0',
   otherDeductions: '0',
   pensionSavings: '0',
   irpContribution: '0',
   otherTaxCredits: '0',
-  contractStart: '2026-01',
-  contractEnd: null,
   occupation: 'DEVELOPER',
   businessStartYear: 2024,
   dependents: 1,
@@ -385,10 +382,10 @@ export const taxReserveSetting = (overrides: Partial<TaxReserveSetting> = {}): T
   ...overrides,
 });
 
-/** 기준경비율로 계산된 결과 (월 입금 6,769,000 − 적립 186,162 − 지출 1,234,000 = 5,348,838). 화면에서 값이 겹치지 않게 서로 다른 금액을 쓴다 */
+/** 기준경비율로 계산된 결과. 계약 2개(2026-01~06 월 370만, 2026-07~ 월 450만) 구간별 월 현금흐름이 periods에 있다. 화면에서 서로 헷갈리지 않게 겹치지 않는 금액을 쓰므로 세액이 계산식과 맞지 않을 수 있다 */
 export const taxReserveResult = (overrides: Partial<TaxReserveResult> = {}): TaxReserveResult => ({
   months: 12,
-  revenue: '84000000',
+  revenue: '49200000',
   industryCode: '722000',
   expenseMethod: 'STANDARD',
   expenseMethodReason: 'PREV_REVENUE_MISSING',
@@ -431,9 +428,7 @@ export const taxReserveResult = (overrides: Partial<TaxReserveResult> = {}): Tax
   mayPayment: '2030850',
   mayLocalPayment: '203085',
   reserveTotal: '2233935',
-  monthlyReserve: '186162',
-  monthlyDeposit: '6769000',
-  monthlyVat: '0',
+  reserveRate: '0.045',
   monthlyExpenses: '1234000',
   expensesByKind: [
     { kind: 'NATIONAL_PENSION', amount: '180000' },
@@ -443,7 +438,28 @@ export const taxReserveResult = (overrides: Partial<TaxReserveResult> = {}): Tax
     { kind: 'FIXED', amount: '4000' },
     { kind: 'OTHER', amount: '0' },
   ],
-  monthlyRemaining: '5348838',
+  periods: [
+    {
+      start: '2026-01',
+      end: '2026-06',
+      months: 6,
+      monthlyAmount: '3700000',
+      monthlyDeposit: '3577900',
+      monthlyReserve: '111000',
+      monthlyVat: '0',
+      monthlyRemaining: '2232900',
+    },
+    {
+      start: '2026-07',
+      end: '2026-12',
+      months: 6,
+      monthlyAmount: '4500000',
+      monthlyDeposit: '4351500',
+      monthlyReserve: '135000',
+      monthlyVat: '0',
+      monthlyRemaining: '2982500',
+    },
+  ],
   ...overrides,
 });
 
@@ -451,6 +467,10 @@ export const taxReserveResponse = (overrides: Partial<TaxReserveResponse> = {}):
   year: new Date().getFullYear(),
   occupations: [{ code: 'DEVELOPER', label: '개발자' }],
   setting: taxReserveSetting(),
+  contracts: [
+    { start: '2026-01', end: '2026-06', monthlyAmount: '3700000' },
+    { start: '2026-07', end: null, monthlyAmount: '4500000' },
+  ],
   expenses: [
     { name: '국민연금', kind: 'NATIONAL_PENSION', monthlyAmount: '180000', sortOrder: 0 },
     { name: '월세', kind: 'LIVING', monthlyAmount: '800000', sortOrder: 1 },

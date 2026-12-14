@@ -18,75 +18,87 @@ import {
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { useTaxReserve } from '../api/queries';
-import type { TaxReserveFinancialIncome, TaxReserveResult } from '../api/types';
+import type { TaxReserveFinancialIncome, TaxReservePeriod, TaxReserveResult } from '../api/types';
 import {
   cashFlowRows,
   evidenceRows,
   expenseKindLabel,
   expenseKindTotals,
   financialIncomeShare,
+  periodLabel,
   taxYearOptions,
 } from '../lib/taxReserve';
 import { formatKrw, formatPercent, toNumber } from '../lib/format';
-import { EmptyState, ErrorAlert, KeyValue, Loading, StatCard } from './common';
+import { EmptyState, ErrorAlert, KeyValue, Loading } from './common';
 
 const numericSx = { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' } as const;
 
-/** 월 현금흐름: 월 입금액 − 적립 − 지출 = 월 남는 돈(투자 가능액) */
+/** 계약 구간 하나의 월 현금흐름: 월 입금액 − 적립 − 지출 = 월 남는 돈(투자 가능액) */
+function PeriodCard({ period, result }: { period: TaxReservePeriod; result: TaxReserveResult }) {
+  const remaining = toNumber(period.monthlyRemaining);
+  const remainingSx = { color: remaining < 0 ? 'error.main' : undefined };
+  return (
+    <Card sx={{ height: '100%' }}>
+      <CardContent>
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+          {periodLabel(period)}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          월 계약금 {formatKrw(period.monthlyAmount)}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+          월 남는 돈 (투자 가능액)
+        </Typography>
+        <Typography variant="h5" sx={{ ...remainingSx, fontVariantNumeric: 'tabular-nums', wordBreak: 'keep-all' }}>
+          {formatKrw(period.monthlyRemaining)}
+        </Typography>
+        <Stack spacing={0.5} sx={{ mt: 1.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
+          {cashFlowRows(period, result).map((row) => (
+            <KeyValue
+              key={row.key}
+              label={row.sign === '+' ? row.label : `− ${row.label}`}
+              value={formatKrw(row.amount)}
+            />
+          ))}
+          <KeyValue
+            label="= 월 남는 돈"
+            value={
+              <Box component="span" sx={{ fontWeight: 700, ...remainingSx }}>
+                {formatKrw(period.monthlyRemaining)}
+              </Box>
+            }
+          />
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** 구간별 월 현금흐름 카드와 (공통) 지출 종류별 합계 */
 function CashFlow({ result }: { result: TaxReserveResult }) {
-  const remaining = toNumber(result.monthlyRemaining);
   const totals = expenseKindTotals(result);
   return (
-    <Grid container spacing={2}>
-      <Grid size={{ xs: 12, md: 5 }}>
-        <StatCard
-          label="월 남는 돈 (투자 가능액)"
-          value={
-            <Box component="span" sx={{ color: remaining < 0 ? 'error.main' : undefined }}>
-              {formatKrw(result.monthlyRemaining)}
-            </Box>
-          }
-          sub={
-            <Typography variant="caption" color="text.secondary">
-              월 입금액 − 월 적립 − 월 지출 (추정치)
-            </Typography>
-          }
-        />
+    <Stack spacing={2}>
+      <Grid container spacing={2}>
+        {result.periods.map((period) => (
+          <Grid key={period.start} size={{ xs: 12, md: 6 }}>
+            <PeriodCard period={period} result={result} />
+          </Grid>
+        ))}
       </Grid>
-      <Grid size={{ xs: 12, md: 7 }}>
-        <Card sx={{ height: '100%' }}>
+      {totals.length > 0 && (
+        <Card>
           <CardContent>
-            <Stack spacing={0.5}>
-              {cashFlowRows(result).map((row) => (
-                <KeyValue
-                  key={row.key}
-                  label={row.sign === '+' ? row.label : `− ${row.label}`}
-                  value={formatKrw(row.amount)}
-                />
-              ))}
-              <KeyValue
-                label="= 월 남는 돈"
-                value={
-                  <Box component="span" sx={{ fontWeight: 700, color: remaining < 0 ? 'error.main' : undefined }}>
-                    {formatKrw(result.monthlyRemaining)}
-                  </Box>
-                }
-              />
-            </Stack>
-            {totals.length > 0 && (
-              <Box sx={{ mt: 2, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                  지출 종류별 합계
-                </Typography>
-                {totals.map((t) => (
-                  <KeyValue key={t.kind} label={expenseKindLabel(t.kind)} value={formatKrw(t.amount)} />
-                ))}
-              </Box>
-            )}
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+              지출 종류별 합계
+            </Typography>
+            {totals.map((t) => (
+              <KeyValue key={t.kind} label={expenseKindLabel(t.kind)} value={formatKrw(t.amount)} />
+            ))}
           </CardContent>
         </Card>
-      </Grid>
-    </Grid>
+      )}
+    </Stack>
   );
 }
 

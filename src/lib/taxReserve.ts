@@ -5,13 +5,15 @@ import type {
   TaxExpenseMethod,
   TaxExpenseMethodReason,
   TaxExpenseMode,
+  TaxReserveContract,
   TaxReserveExpenseItem,
   TaxReserveFinancialIncome,
+  TaxReservePeriod,
   TaxReserveResult,
   TaxReserveSetting,
   UpdateTaxReserveRequest,
 } from '../api/types';
-import { formatKrw, toNumber } from './format';
+import { formatKrw, formatKrwCompact, toNumber } from './format';
 
 /* ---------- 이름표 (백엔드 enum과 같아야 한다: libs/common/src/user/*.enum.ts) ---------- */
 
@@ -54,6 +56,7 @@ export const EXPENSE_METHOD_REASON_LABEL: Record<TaxExpenseMethodReason, string>
 const WON_MAX_DIGITS = 15;
 const NAME_MAX = 50;
 const EXPENSE_MAX = 100;
+export const CONTRACT_MAX = 20;
 const YEAR_MIN = 1900;
 const YEAR_MAX = 2999;
 
@@ -94,12 +97,19 @@ export interface ExpenseRow {
   monthlyAmount: string;
 }
 
+export interface ContractRow {
+  /** 목록 key (서버에 보내지 않는다) */
+  key: number;
+  start: Dayjs | null;
+  /** 비우면 종료 미정 */
+  end: Dayjs | null;
+  monthlyAmount: string;
+}
+
 export interface TaxReserveForm {
   businessType: TaxBusinessType;
-  monthlyAmount: string;
-  contractStart: Dayjs | null;
-  /** 비우면 종료 미정 */
-  contractEnd: Dayjs | null;
+  /** 1~20개 */
+  contracts: ContractRow[];
   occupation: string;
   businessStartYear: string;
   previousYearRevenue: string;
@@ -128,12 +138,18 @@ export const newExpenseRow = (overrides: Partial<Omit<ExpenseRow, 'key'>> = {}):
   ...overrides,
 });
 
+export const newContractRow = (overrides: Partial<Omit<ContractRow, 'key'>> = {}): ContractRow => ({
+  key: ++rowSeq,
+  start: null,
+  end: null,
+  monthlyAmount: '',
+  ...overrides,
+});
+
 /** 설정이 없을 때의 빈 폼 (기본값은 백엔드 기본값과 같다) */
 export const emptyTaxReserveForm = (year: number, occupation = ''): TaxReserveForm => ({
   businessType: 'FREELANCER',
-  monthlyAmount: '',
-  contractStart: null,
-  contractEnd: null,
+  contracts: [newContractRow()],
   occupation,
   businessStartYear: String(year),
   previousYearRevenue: '',
@@ -157,9 +173,10 @@ const zeroToBlank = (value: string): string => (value === '0' ? '' : value);
 
 const parseMonth = (value: string): Dayjs => dayjs(`${value}-01`);
 
-/** 저장된 설정·월 지출을 폼 값으로 (설정이 없으면 빈 폼) */
+/** 저장된 설정·계약·월 지출을 폼 값으로 (설정이 없으면 빈 폼) */
 export function toTaxReserveForm(
   setting: TaxReserveSetting | null,
+  contracts: readonly TaxReserveContract[],
   expenses: readonly TaxReserveExpenseItem[],
   year: number,
   occupation = '',
@@ -167,9 +184,12 @@ export function toTaxReserveForm(
   if (!setting) return emptyTaxReserveForm(year, occupation);
   return {
     businessType: setting.businessType,
-    monthlyAmount: setting.monthlyAmount,
-    contractStart: parseMonth(setting.contractStart),
-    contractEnd: setting.contractEnd ? parseMonth(setting.contractEnd) : null,
+    contracts:
+      contracts.length > 0
+        ? contracts.map((c) =>
+            newContractRow({ start: parseMonth(c.start), end: c.end ? parseMonth(c.end) : null, monthlyAmount: c.monthlyAmount }),
+          )
+        : [newContractRow()],
     occupation: setting.occupation,
     businessStartYear: String(setting.businessStartYear),
     previousYearRevenue: setting.previousYearRevenue ?? '',
@@ -193,7 +213,7 @@ export function toTaxReserveForm(
   };
 }
 
-export type FormFieldError = Exclude<keyof TaxReserveForm, 'expenses'>;
+export type FormFieldError = Exclude<keyof TaxReserveForm, 'expenses' | 'contracts'>;
 
 export interface TaxReserveFormErrors {
   fields: Partial<Record<FormFieldError, string>>;
@@ -201,12 +221,23 @@ export interface TaxReserveFormErrors {
   expenses: Record<number, { name?: string; monthlyAmount?: string }>;
   /** 행 개수 같은 목록 전체 오류 */
   expenseList?: string;
+  /** 계약 행 key별 오류 */
+  contracts: Record<number, ContractRowErrors>;
+  contractList?: string;
+}
+
+export interface ContractRowErrors {
+  start?: string;
+  end?: string;
+  monthlyAmount?: string;
 }
 
 const hasErrors = (errors: TaxReserveFormErrors): boolean =>
   Object.keys(errors.fields).length > 0 ||
   Object.keys(errors.expenses).length > 0 ||
-  errors.expenseList !== undefined;
+  Object.keys(errors.contracts).length > 0 ||
+  errors.expenseList !== undefined ||
+  errors.contractList !== undefined;
 
 const isYear = (value: string): boolean => {
   const n = Number(value);
@@ -215,18 +246,44 @@ const isYear = (value: string): boolean => {
 
 const validMonth = (value: Dayjs | null): value is Dayjs => !!value && value.isValid();
 
+/** 두 계약 기간이 한 달이라도 겹치는지 (종료 비움 = 끝 없음) */
+const overlaps = (a: ContractRow, b: ContractRow): boolean =>
+  validMonth(a.start) &&
+  validMonth(b.start) &&
+  (b.end === null || !validMonth(b.end) || !a.start.isAfter(b.end, 'month')) &&
+  (a.end === null || !validMonth(a.end) || !b.start.isAfter(a.end, 'month'));
+
+const CONTRACT_END_ORDER = '계약 종료 월은 시작 월과 같거나 이후여야 합니다.';
+const CONTRACT_OVERLAP = '다른 계약과 기간이 겹칩니다.';
+
+/** 계약 목록 검사. 겹침은 백엔드처럼 배열에서 뒤쪽 계약의 시작 월에 표시한다 */
+function validateContracts(contracts: readonly ContractRow[], errors: TaxReserveFormErrors) {
+  if (contracts.length < 1) errors.contractList = '계약을 1개 이상 입력하세요.';
+  else if (contracts.length > CONTRACT_MAX) errors.contractList = `계약은 ${CONTRACT_MAX}개까지 등록할 수 있습니다.`;
+  contracts.forEach((c, i) => {
+    const rowErrors: ContractRowErrors = {};
+    if (!validMonth(c.start)) rowErrors.start = '시작 월을 입력하세요.';
+    if (c.end !== null) {
+      if (!validMonth(c.end)) rowErrors.end = '종료 월이 올바르지 않습니다.';
+      else if (validMonth(c.start) && c.end.isBefore(c.start, 'month')) rowErrors.end = CONTRACT_END_ORDER;
+    }
+    if (c.monthlyAmount === '') rowErrors.monthlyAmount = '월 계약금을 입력하세요.';
+    if (
+      !rowErrors.start &&
+      !rowErrors.end &&
+      contracts.slice(0, i).some((earlier) => overlaps(earlier, c))
+    )
+      rowErrors.start = CONTRACT_OVERLAP;
+    if (Object.keys(rowErrors).length > 0) errors.contracts[c.key] = rowErrors;
+  });
+}
+
 /** 화면 검사. 백엔드 Zod 스키마(updateTaxReserveSchema)와 같은 규칙 */
 export function validateTaxReserveForm(form: TaxReserveForm): TaxReserveFormErrors {
-  const errors: TaxReserveFormErrors = { fields: {}, expenses: {} };
+  const errors: TaxReserveFormErrors = { fields: {}, expenses: {}, contracts: {} };
   const { fields } = errors;
 
-  if (form.monthlyAmount === '') fields.monthlyAmount = '월 계약금을 입력하세요.';
-  if (!validMonth(form.contractStart)) fields.contractStart = '계약 시작 월을 입력하세요.';
-  if (form.contractEnd !== null) {
-    if (!validMonth(form.contractEnd)) fields.contractEnd = '계약 종료 월이 올바르지 않습니다.';
-    else if (validMonth(form.contractStart) && form.contractEnd.isBefore(form.contractStart, 'month'))
-      fields.contractEnd = '계약 종료 월은 시작 월과 같거나 이후여야 합니다.';
-  }
+  validateContracts(form.contracts, errors);
   if (!form.occupation) fields.occupation = '직종을 선택하세요.';
   if (!isYear(form.businessStartYear)) fields.businessStartYear = '개업 연도를 4자리로 입력하세요.';
   if (!/^\d{1,2}$/.test(form.dependents) || Number(form.dependents) < 1)
@@ -256,14 +313,16 @@ export function buildTaxReserveRequest(
   form: TaxReserveForm,
 ): { ok: true; body: UpdateTaxReserveRequest } | { ok: false; errors: TaxReserveFormErrors } {
   const errors = validateTaxReserveForm(form);
-  if (hasErrors(errors) || !form.contractStart) return { ok: false, errors };
+  if (hasErrors(errors)) return { ok: false, errors };
   return {
     ok: true,
     body: {
       businessType: form.businessType,
-      monthlyAmount: normalizeWon(form.monthlyAmount),
-      contractStart: form.contractStart.format('YYYY-MM'),
-      contractEnd: form.contractEnd ? form.contractEnd.format('YYYY-MM') : null,
+      contracts: form.contracts.map((c) => ({
+        start: (c.start as Dayjs).format('YYYY-MM'),
+        end: c.end ? c.end.format('YYYY-MM') : null,
+        monthlyAmount: normalizeWon(c.monthlyAmount),
+      })),
       occupation: form.occupation,
       businessStartYear: Number(form.businessStartYear),
       previousYearRevenue: optionalWon(form.previousYearRevenue),
@@ -289,24 +348,46 @@ export function buildTaxReserveRequest(
   };
 }
 
-/**
- * 400 응답 본문에서 한 필드의 오류 문구를 찾는다 (Zod 이슈 { path, message }가 message 또는 errors 배열에 들어온다).
- * 화면 검사를 통과한 뒤 서버만 거절한 경우에 그 필드 아래에 보여 주려는 것
- */
-export function serverFieldError(error: unknown, field: string): string | null {
+interface ServerIssue {
+  path: unknown[];
+  message: string;
+}
+
+/** 400 본문의 Zod 이슈 목록 ({ path, message }가 message 또는 errors 배열에 들어온다) */
+function serverIssues(error: unknown): ServerIssue[] {
   const body = (error as { body?: unknown } | null)?.body;
-  if (!body || typeof body !== 'object') return null;
+  if (!body || typeof body !== 'object') return [];
   const { message, errors } = body as { message?: unknown; errors?: unknown };
+  const issues: ServerIssue[] = [];
   for (const list of [message, errors]) {
     if (!Array.isArray(list)) continue;
     for (const issue of list) {
       if (!issue || typeof issue !== 'object') continue;
       const { path, message: text } = issue as { path?: unknown; message?: unknown };
-      const first = Array.isArray(path) ? path[0] : path;
-      if (first === field && typeof text === 'string') return text;
+      if (typeof text === 'string') issues.push({ path: Array.isArray(path) ? path : [path], message: text });
     }
   }
-  return null;
+  return issues;
+}
+
+/**
+ * 서버가 거절한 계약 목록 오류를 화면 칸에 맞춘다.
+ * ['contracts', i, 'start' | 'end' | 'monthlyAmount']는 배열의 i번째 계약, ['contracts']는 목록 전체
+ */
+export function serverContractErrors(
+  error: unknown,
+  contracts: readonly ContractRow[],
+): Pick<TaxReserveFormErrors, 'contracts' | 'contractList'> {
+  const result: Pick<TaxReserveFormErrors, 'contracts' | 'contractList'> = { contracts: {} };
+  for (const { path, message } of serverIssues(error)) {
+    if (path[0] !== 'contracts') continue;
+    const row = typeof path[1] === 'number' ? contracts[path[1]] : undefined;
+    const field = path[2];
+    if (row && (field === 'start' || field === 'end' || field === 'monthlyAmount'))
+      result.contracts[row.key] = { ...result.contracts[row.key], [field]: message };
+    else result.contractList = message;
+  }
+  return result;
 }
 
 /* ---------- 결과 표시 ---------- */
@@ -329,6 +410,10 @@ const isPositive = (value: string | null | undefined): boolean => toNumber(value
 /** 장부를 쓰지 않아 무기장가산세가 붙는지 */
 export const hasNoBookkeepingPenalty = (result: TaxReserveResult): boolean => isPositive(result.noBookkeepingPenalty);
 
+/** 'YYYY-MM' 구간 제목: 2026-01 ~ 2026-06 (6개월) */
+export const periodLabel = (p: Pick<TaxReservePeriod, 'start' | 'end' | 'months'>): string =>
+  `${p.start} ~ ${p.end} (${p.months}개월)`;
+
 export interface CashFlowRow {
   key: string;
   label: string;
@@ -338,13 +423,13 @@ export interface CashFlowRow {
   sign: '+' | '-';
 }
 
-/** 월 현금흐름: 월 입금액 − 종소세 적립 − 부가세 적립(세금계산서일 때만) − 월 지출 합계 = 월 남는 돈 */
-export function cashFlowRows(result: TaxReserveResult): CashFlowRow[] {
+/** 구간별 월 현금흐름: 월 입금액 − 종소세 적립 − 부가세 적립(세금계산서일 때만) − 월 지출 합계 = 월 남는 돈 */
+export function cashFlowRows(period: TaxReservePeriod, result: TaxReserveResult): CashFlowRow[] {
   return [
-    { key: 'deposit', label: '월 입금액', amount: result.monthlyDeposit, sign: '+' },
-    { key: 'reserve', label: '월 종소세 적립', amount: result.monthlyReserve, sign: '-' },
-    ...(isPositive(result.monthlyVat)
-      ? [{ key: 'vat', label: '월 부가세 적립', amount: result.monthlyVat, sign: '-' as const }]
+    { key: 'deposit', label: '월 입금액', amount: period.monthlyDeposit, sign: '+' },
+    { key: 'reserve', label: '월 종소세 적립', amount: period.monthlyReserve, sign: '-' },
+    ...(isPositive(period.monthlyVat)
+      ? [{ key: 'vat', label: '월 부가세 적립', amount: period.monthlyVat, sign: '-' as const }]
       : []),
     { key: 'expenses', label: '월 지출 합계', amount: result.monthlyExpenses, sign: '-' },
   ];
@@ -393,6 +478,10 @@ export interface EvidenceRow {
   emphasis?: boolean;
 }
 
+/** 수입 줄의 비고: 구간별 '370만×6 + 450만×6' */
+export const revenueBreakdown = (periods: readonly TaxReservePeriod[]): string =>
+  periods.map((p) => `${formatKrwCompact(p.monthlyAmount)}×${p.months}`).join(' + ');
+
 /** 계산 근거 표의 줄. 위에서 아래로 수입 → … → 월 적립액 순서 */
 export function evidenceRows(r: TaxReserveResult): EvidenceRow[] {
   const krw = formatKrw;
@@ -408,7 +497,7 @@ export function evidenceRows(r: TaxReserveResult): EvidenceRow[] {
         : `기준경비율 ${formatRatio(r.standardRate)}${r.multiplier !== null ? ` · 배율 ${Number(r.multiplier)}배` : ''}`;
 
   const rows: EvidenceRow[] = [
-    { key: 'revenue', label: `수입 (${r.months}개월)`, value: krw(r.revenue), level: 0 },
+    { key: 'revenue', label: `수입 (${r.months}개월)`, value: krw(r.revenue), note: revenueBreakdown(r.periods), level: 0 },
     { key: 'expenses', label: '필요경비', value: minus(r.necessaryExpenses), note: expenseNote, level: 0 },
     { key: 'income', label: '소득금액', value: krw(r.incomeAmount), level: 0, emphasis: true },
     { key: 'basic', label: '기본공제', value: minus(r.basicDeduction), level: 1 },
@@ -483,7 +572,14 @@ export function evidenceRows(r: TaxReserveResult): EvidenceRow[] {
       level: 0,
       emphasis: true,
     },
-    { key: 'monthlyReserve', label: '월 적립액', value: krw(r.monthlyReserve), note: `${r.months}개월로 나눠 올림`, level: 0, emphasis: true },
+    { key: 'reserveRate', label: '적립 비율', value: formatRatio(r.reserveRate), note: '연 적립 합계 ÷ 수입', level: 0, emphasis: true },
+    ...r.periods.map((p, i) => ({
+      key: `monthlyReserve-${i}`,
+      label: `월 적립액 ${periodLabel(p)}`,
+      value: krw(p.monthlyReserve),
+      note: `월 계약금 ${krw(p.monthlyAmount)}`,
+      level: 1 as const,
+    })),
   ];
   return rows;
 }

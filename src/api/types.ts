@@ -780,18 +780,12 @@ export type MonthlyExpenseKind =
 /** 금액은 원 단위 정수 문자열, 비율은 소수 문자열('0.752' = 75.2%) */
 export interface TaxReserveSetting {
   businessType: TaxBusinessType;
-  /** 월 계약금(공급가액) */
-  monthlyAmount: string;
   bookExpenses: string;
   yellowUmbrella: string;
   otherDeductions: string;
   pensionSavings: string;
   irpContribution: string;
   otherTaxCredits: string;
-  /** 'YYYY-MM' */
-  contractStart: string;
-  /** 'YYYY-MM', 종료 미정이면 null */
-  contractEnd: string | null;
   occupation: string;
   businessStartYear: number;
   /** 기본공제 인원(본인 포함) */
@@ -806,6 +800,15 @@ export interface TaxReserveSetting {
   electronicFiling: boolean;
 }
 
+/** 계약 한 건: 이 기간 동안 매달 같은 계약금(공급가액). 한 해에 금액이 다른 계약이 여러 개일 수 있다 */
+export interface TaxReserveContract {
+  /** 'YYYY-MM' */
+  start: string;
+  /** 'YYYY-MM', 종료 미정이면 null */
+  end: string | null;
+  monthlyAmount: string;
+}
+
 export interface TaxReserveExpenseItem {
   name: string;
   kind: MonthlyExpenseKind;
@@ -818,9 +821,25 @@ export interface TaxReserveExpenseByKind {
   amount: string;
 }
 
-export interface TaxReserveResult {
-  /** 그해 계약 개월 수 (1~12) */
+/** 조회 연도 안의 계약 구간 하나의 월 현금흐름 */
+export interface TaxReservePeriod {
+  /** 'YYYY-MM' */
+  start: string;
+  /** 'YYYY-MM', 연도 안으로 자른 값 */
+  end: string;
   months: number;
+  monthlyAmount: string;
+  monthlyDeposit: string;
+  monthlyReserve: string;
+  monthlyVat: string;
+  /** 월 남는 돈(투자 가능액), 음수 가능 */
+  monthlyRemaining: string;
+}
+
+export interface TaxReserveResult {
+  /** 그해 계약 개월 수 합 (1~12) */
+  months: number;
+  /** Σ(월 계약금 × 개월) */
   revenue: string;
   industryCode: string;
   expenseMethod: TaxExpenseMethod;
@@ -868,14 +887,13 @@ export interface TaxReserveResult {
   mayPayment: string;
   mayLocalPayment: string;
   reserveTotal: string;
-  monthlyReserve: string;
-  monthlyDeposit: string;
-  monthlyVat: string;
+  /** 적립 비율 = reserveTotal / revenue (소수 문자열) */
+  reserveRate: string;
   monthlyExpenses: string;
   /** 6종 모두, enum 순서 */
   expensesByKind: TaxReserveExpenseByKind[];
-  /** 월 남는 돈(투자 가능액), 음수 가능 */
-  monthlyRemaining: string;
+  /** 조회 연도 안 계약 구간별 월 현금흐름 (start 순) */
+  periods: TaxReservePeriod[];
 }
 
 export interface TaxReserveFinancialIncome {
@@ -896,6 +914,8 @@ export interface TaxReserveResponse {
   year: number;
   occupations: TaxReserveOccupation[];
   setting: TaxReserveSetting | null;
+  /** start 순 */
+  contracts: TaxReserveContract[];
   expenses: TaxReserveExpenseItem[];
   /** 설정이 없거나 계약 기간이 그해와 겹치지 않으면 null */
   result: TaxReserveResult | null;
@@ -908,12 +928,11 @@ export interface TaxReserveExpenseRequest {
   monthlyAmount: string;
 }
 
-/** PUT /tax-reserve 본문. 설정 전체 + 월 지출 목록(통째로 교체, 배열 순서 = sortOrder) */
+/** PUT /tax-reserve 본문. 설정 전체 + 계약 목록 + 월 지출 목록(통째로 교체, 배열 순서 = sortOrder) */
 export interface UpdateTaxReserveRequest {
   businessType: TaxBusinessType;
-  monthlyAmount: string;
-  contractStart: string;
-  contractEnd: string | null;
+  /** 1~20개, 통째로 교체 (배열 순서 = sortOrder) */
+  contracts: TaxReserveContract[];
   occupation: string;
   businessStartYear: number;
   previousYearRevenue: string | null;

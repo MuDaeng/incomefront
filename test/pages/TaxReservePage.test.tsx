@@ -29,8 +29,12 @@ const evidence = () => screen.getByRole('table', { name: '계산 근거' });
 describe('TaxReservePage 설정 폼', () => {
   it('저장된 설정과 월 지출 항목으로 폼을 채운다', async () => {
     setup();
-    expect(await screen.findByLabelText(/월 계약금/)).toHaveValue('7000000');
-    expect(dateInput('계약 시작 월').value).toBe('2026.01');
+    expect(await screen.findByLabelText(/계약 1 월 계약금/)).toHaveValue('3700000');
+    expect(dateInput('계약 1 시작 월').value).toBe('2026.01');
+    expect(dateInput('계약 1 종료 월 (비우면 종료 미정)').value).toBe('2026.06');
+    expect(screen.getByLabelText(/계약 2 월 계약금/)).toHaveValue('4500000');
+    expect(dateInput('계약 2 시작 월').value).toBe('2026.07');
+    expect(dateInput('계약 2 종료 월 (비우면 종료 미정)').value).toBe('');
     expect(screen.getByLabelText('개업 연도')).toHaveValue('2024');
     expect(screen.getByLabelText('지출 1 이름')).toHaveValue('국민연금');
     expect(screen.getByLabelText('지출 2 이름')).toHaveValue('월세');
@@ -39,27 +43,28 @@ describe('TaxReservePage 설정 폼', () => {
 
   it('금액 입력의 콤마·소수점 같은 글자는 지우고 정수만 남긴다', async () => {
     setup();
-    const amount = await screen.findByLabelText(/월 계약금/);
+    const amount = await screen.findByLabelText(/계약 1 월 계약금/);
     fireEvent.change(amount, { target: { value: '1,234,567.89원' } });
     expect(amount).toHaveValue('123456789');
   });
 
   it('설정이 없으면 빈 폼으로 시작하고, 필수 값이 비면 저장 요청 없이 안내한다', async () => {
     setup(taxReserveResponse({ setting: null, expenses: [], result: null }));
-    expect(await screen.findByLabelText(/월 계약금/)).toHaveValue('');
+    expect(await screen.findByLabelText(/계약 1 월 계약금/)).toHaveValue('');
+    expect(screen.queryByLabelText(/계약 2 월 계약금/)).toBeNull();
     expect(screen.getByLabelText('개업 연도')).toHaveValue(String(THIS_YEAR));
     expect(screen.getByLabelText('기본공제 인원 (본인 포함)')).toHaveValue('1');
 
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     expect(await screen.findByText('월 계약금을 입력하세요.')).toBeInTheDocument();
-    expect(screen.getByText('계약 시작 월을 입력하세요.')).toBeInTheDocument();
+    expect(screen.getByText('시작 월을 입력하세요.')).toBeInTheDocument();
     expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
   });
 
   it('고친 설정과 월 지출 목록을 한 번의 PUT으로 보낸다', async () => {
     setup();
-    const amount = await screen.findByLabelText(/월 계약금/);
-    fireEvent.change(amount, { target: { value: '8,000,000' } });
+    const amount = await screen.findByLabelText(/계약 1 월 계약금/);
+    fireEvent.change(amount, { target: { value: '4,000,000' } });
     fireEvent.change(screen.getByLabelText(/직전연도 수입금액/), { target: { value: '50000000' } });
     fireEvent.click(screen.getByRole('button', { name: '항목 추가' }));
     fireEvent.change(screen.getByLabelText('지출 3 이름'), { target: { value: ' 통신비 ' } });
@@ -70,9 +75,10 @@ describe('TaxReservePage 설정 폼', () => {
     await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
     expect(requestCalls('PUT', '/tax-reserve')[0].body).toEqual({
       businessType: 'FREELANCER',
-      monthlyAmount: '8000000',
-      contractStart: '2026-01',
-      contractEnd: null,
+      contracts: [
+        { start: '2026-01', end: '2026-06', monthlyAmount: '4000000' },
+        { start: '2026-07', end: null, monthlyAmount: '4500000' },
+      ],
       occupation: 'DEVELOPER',
       businessStartYear: 2024,
       previousYearRevenue: '50000000',
@@ -125,26 +131,58 @@ describe('TaxReservePage 설정 폼', () => {
     expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
   });
 
-  it('종료 월이 시작 월보다 이르면 종료 월 아래에 안내한다', async () => {
+  it('종료 월이 시작 월보다 이르면 그 계약의 종료 월 아래에 안내한다', async () => {
     setup();
-    await screen.findByLabelText(/월 계약금/);
-    setDate('계약 종료 월 (비우면 종료 미정)', '2025.12');
+    await screen.findByLabelText(/계약 1 월 계약금/);
+    setDate('계약 1 종료 월 (비우면 종료 미정)', '2025.12');
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
     expect(await screen.findByText('계약 종료 월은 시작 월과 같거나 이후여야 합니다.')).toBeInTheDocument();
     expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
   });
 
-  it('서버가 종료 월을 400으로 거절하면 종료 월 아래에도 그 문구를 보여 준다', async () => {
-    const issue = { path: ['contractEnd'], message: '서버: 종료 월 오류' };
+  it('계약 기간이 앞 계약과 겹치면 저장 요청 없이 뒤쪽 계약의 시작 월 아래에 안내한다', async () => {
+    setup();
+    await screen.findByLabelText(/계약 1 월 계약금/);
+    setDate('계약 2 시작 월', '2026.06');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('다른 계약과 기간이 겹칩니다.')).toBeInTheDocument();
+    expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
+  });
+
+  it('서버가 계약 오류를 400으로 거절하면 그 계약의 칸 아래에도 문구를 보여 주고, 고치면 지운다', async () => {
+    const issue = { path: ['contracts', 1, 'start'], message: '서버: 겹침' };
     setup(taxReserveResponse(), {
-      'PUT /tax-reserve': Object.assign(apiError(400, '서버: 종료 월 오류'), {
+      'PUT /tax-reserve': Object.assign(apiError(400, '서버: 겹침'), {
         body: { statusCode: 400, message: [issue] },
       }),
     });
-    await screen.findByLabelText(/월 계약금/);
+    await screen.findByLabelText(/계약 1 월 계약금/);
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
-    // 필드 아래와 위쪽 오류 알림에 같은 문구가 나온다
-    await waitFor(() => expect(screen.getAllByText('서버: 종료 월 오류')).toHaveLength(2));
+    // 칸 아래와 위쪽 오류 알림에 같은 문구가 나온다
+    await waitFor(() => expect(screen.getAllByText('서버: 겹침')).toHaveLength(2));
+
+    fireEvent.change(screen.getByLabelText(/계약 2 월 계약금/), { target: { value: '1' } });
+    expect(screen.queryByText('서버: 겹침')).toBeNull();
+  });
+
+  it('계약을 추가·삭제하고, 하나만 남으면 삭제할 수 없다', async () => {
+    setup(taxReserveResponse({ contracts: [{ start: '2026-01', end: null, monthlyAmount: '3700000' }] }));
+    await screen.findByLabelText(/계약 1 월 계약금/);
+    expect(screen.getByRole('button', { name: '계약 1 삭제' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '계약 추가' }));
+    expect(screen.getByLabelText(/계약 2 월 계약금/)).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: '계약 1 삭제' }));
+    expect(screen.queryByLabelText(/계약 2 월 계약금/)).toBeNull();
+    expect(screen.getByLabelText(/계약 1 월 계약금/)).toHaveValue('');
+  });
+
+  it('계약은 20개까지 추가할 수 있다', async () => {
+    setup();
+    await screen.findByLabelText(/계약 1 월 계약금/);
+    for (let i = 0; i < 18; i++) fireEvent.click(screen.getByRole('button', { name: '계약 추가' }));
+    expect(screen.getByLabelText(/계약 20 월 계약금/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '계약 추가' })).toBeDisabled();
   });
 
   it('장부를 고르면 연 실제 경비와 기장세액공제를 입력하고, 경비율 정보는 숨긴다', async () => {
@@ -195,7 +233,7 @@ describe('TaxReservePage 설정 폼', () => {
 
   it('청년창업감면율을 고르면 감면 시작 연도가 필요하다', async () => {
     setup();
-    await screen.findByLabelText(/월 계약금/);
+    await screen.findByLabelText(/계약 1 월 계약금/);
     expect(screen.getByLabelText('감면 시작 연도')).toBeDisabled();
     selectOption('청년창업감면율', '50%');
     fireEvent.click(screen.getByRole('button', { name: '저장' }));
@@ -220,14 +258,22 @@ describe('TaxReservePage 설정 폼', () => {
 describe('TaxReservePage 결과', () => {
   it('월 입금액에서 적립과 지출을 뺀 월 남는 돈과 지출 종류별 합계(0은 숨김)를 보여 준다', async () => {
     setup();
-    expect(await screen.findByText('월 남는 돈 (투자 가능액)')).toBeInTheDocument();
-    expect(screen.getAllByText('5,348,838원')).toHaveLength(2); // 요약 카드 + 계산식 마지막 줄
-    expect(screen.getByText('6,769,000원')).toBeInTheDocument(); // 월 입금액
-    expect(screen.getByText('− 월 종소세 적립')).toBeInTheDocument();
-    expect(screen.getAllByText('186,162원')).toHaveLength(2); // 계산식 + 계산 근거의 월 적립액
+    // 구간마다 카드 하나: 제목, 월 계약금, 월 남는 돈(요약 + 계산식 마지막 줄)
+    expect(await screen.findByText('2026-01 ~ 2026-06 (6개월)')).toBeInTheDocument();
+    expect(screen.getByText('2026-07 ~ 2026-12 (6개월)')).toBeInTheDocument();
+    expect(screen.getAllByText('월 계약금 3,700,000원')).toHaveLength(2); // 카드 + 계산 근거
+    expect(screen.getAllByText('월 계약금 4,500,000원')).toHaveLength(2);
+    expect(screen.getAllByText('2,232,900원')).toHaveLength(2);
+    expect(screen.getAllByText('2,982,500원')).toHaveLength(2);
+    expect(screen.getByText('3,577,900원')).toBeInTheDocument(); // 첫 구간 월 입금액
+    expect(screen.getByText('4,351,500원')).toBeInTheDocument(); // 둘째 구간 월 입금액
+    expect(screen.getAllByText('− 월 종소세 적립')).toHaveLength(2);
+    expect(screen.getAllByText('111,000원')).toHaveLength(2); // 카드 + 계산 근거의 구간별 월 적립액
+    expect(screen.getAllByText('135,000원')).toHaveLength(2);
     expect(screen.queryByText('− 월 부가세 적립')).toBeNull();
-    expect(screen.getByText('1,234,000원')).toBeInTheDocument(); // 월 지출 합계
+    expect(screen.getAllByText('1,234,000원')).toHaveLength(2); // 월 지출 합계 (구간마다)
 
+    expect(screen.getAllByText('지출 종류별 합계')).toHaveLength(1); // 공통으로 한 번
     const kinds = screen.getByText('지출 종류별 합계').parentElement as HTMLElement;
     expect(within(kinds).getByText('국민연금')).toBeInTheDocument();
     expect(within(kinds).getByText('생활비')).toBeInTheDocument();
@@ -238,25 +284,30 @@ describe('TaxReservePage 결과', () => {
     setup(
       taxReserveResponse({
         setting: taxReserveSetting({ businessType: 'VAT_INVOICE' }),
-        result: taxReserveResult({ monthlyDeposit: '7700000', monthlyVat: '700000', withheldTax: '0', withheldLocalTax: '0' }),
+        result: taxReserveResult({
+          periods: [{ ...taxReserveResult().periods[0], monthlyDeposit: '4070000', monthlyVat: '370000' }],
+          withheldTax: '0',
+          withheldLocalTax: '0',
+        }),
       }),
     );
     expect(await screen.findByText('− 월 부가세 적립')).toBeInTheDocument();
-    expect(screen.getByText('700,000원')).toBeInTheDocument();
+    expect(screen.getByText('370,000원')).toBeInTheDocument();
   });
 
   it('남는 돈이 음수여도 그대로 보여 준다', async () => {
-    setup(taxReserveResponse({ result: taxReserveResult({ monthlyRemaining: '-123456' }) }));
+    setup(taxReserveResponse({ result: taxReserveResult({ periods: [{ ...taxReserveResult().periods[0], monthlyRemaining: '-123456' }] }) }));
     expect(await screen.findAllByText('-123,456원')).toHaveLength(2);
   });
 
-  it('계산 근거 표에 수입부터 월 적립액까지 단계별 금액을 보여 준다', async () => {
+  it('계산 근거 표에 수입부터 적립 비율까지 단계별 금액을 보여 준다', async () => {
     setup();
-    await screen.findByText('월 남는 돈 (투자 가능액)');
+    await screen.findByText('지출 종류별 합계');
     const table = within(evidence());
     const rowOf = (label: string) => table.getByText(label).closest('tr') as HTMLElement;
 
-    expect(within(rowOf('수입 (12개월)')).getByText('84,000,000원')).toBeInTheDocument();
+    expect(within(rowOf('수입 (12개월)')).getByText('49,200,000원')).toBeInTheDocument();
+    expect(within(rowOf('수입 (12개월)')).getByText('370만×6 + 450만×6')).toBeInTheDocument();
     expect(within(rowOf('필요경비')).getByText('-41,001,000원')).toBeInTheDocument();
     expect(within(rowOf('필요경비')).getByText('기준경비율 24.7% · 배율 2.8배')).toBeInTheDocument();
     expect(within(rowOf('소득금액')).getByText('42,999,000원')).toBeInTheDocument();
@@ -272,13 +323,14 @@ describe('TaxReservePage 결과', () => {
     expect(within(rowOf('기납부: 원천징수 3%')).getByText('-2,520,000원')).toBeInTheDocument();
     expect(within(rowOf('5월 종합소득세 납부')).getByText('2,030,850원')).toBeInTheDocument();
     expect(within(rowOf('연 적립 합계')).getByText('2,233,935원')).toBeInTheDocument();
-    expect(within(rowOf('월 적립액')).getByText('186,162원')).toBeInTheDocument();
-    expect(within(rowOf('월 적립액')).getByText('12개월로 나눠 올림')).toBeInTheDocument();
+    expect(within(rowOf('적립 비율')).getByText('4.5%')).toBeInTheDocument();
+    expect(within(rowOf('월 적립액 2026-01 ~ 2026-06 (6개월)')).getByText('111,000원')).toBeInTheDocument();
+    expect(within(rowOf('월 적립액 2026-07 ~ 2026-12 (6개월)')).getByText('135,000원')).toBeInTheDocument();
   });
 
   it('5월 납부액이 음수면 환급 예상으로 보여 준다', async () => {
     setup(taxReserveResponse({ result: taxReserveResult({ mayPayment: '-300000', mayLocalPayment: '-30000' }) }));
-    await screen.findByText('월 남는 돈 (투자 가능액)');
+    await screen.findByText('지출 종류별 합계');
     const table = within(evidence());
     expect(within(table.getByText('5월 종합소득세 환급 예상').closest('tr') as HTMLElement).getByText('300,000원')).toBeInTheDocument();
     expect(table.getByText('5월 지방소득세 환급 예상')).toBeInTheDocument();
@@ -295,7 +347,7 @@ describe('TaxReservePage 결과', () => {
 
   it('연도를 바꾸면 그 연도로 다시 조회한다', async () => {
     setup();
-    await screen.findByText('월 남는 돈 (투자 가능액)');
+    await screen.findByText('지출 종류별 합계');
     selectOption('연도', `${THIS_YEAR + 1}년`);
     await waitFor(() =>
       expect(requestCalls('GET', '/tax-reserve').some((c) => c.query?.year === THIS_YEAR + 1)).toBe(true),

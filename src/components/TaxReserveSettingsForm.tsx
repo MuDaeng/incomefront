@@ -20,8 +20,6 @@ import {
   Typography,
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import type { Dayjs } from 'dayjs';
 import { useState, type ReactNode } from 'react';
 import { useUpdateTaxReserve } from '../api/queries';
 import type { TaxBusinessType, TaxExpenseMode, TaxReserveResponse } from '../api/types';
@@ -31,7 +29,7 @@ import {
   expenseRateRows,
   hasNoBookkeepingPenalty,
   sanitizeInt,
-  serverFieldError,
+  serverContractErrors,
   STARTUP_REDUCTION_RATES,
   toTaxReserveForm,
   validateTaxReserveForm,
@@ -40,10 +38,11 @@ import {
 } from '../lib/taxReserve';
 import { KeyValue } from './common';
 import { useNotify } from './Notifier';
+import { TaxReserveContractList } from './TaxReserveContractList';
 import { TaxReserveExpenseTable } from './TaxReserveExpenseTable';
 import { WonField } from './WonField';
 
-const NO_ERRORS: TaxReserveFormErrors = { fields: {}, expenses: {} };
+const NO_ERRORS: TaxReserveFormErrors = { fields: {}, expenses: {}, contracts: {} };
 
 function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -63,39 +62,6 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
-/** 'YYYY-MM' 월 선택 (연·월만). 입력 도중의 잘못된 값도 그대로 들고 있다가 저장할 때 검사한다 */
-function MonthField({
-  label,
-  value,
-  onChange,
-  error,
-  clearable,
-  disabled,
-}: {
-  label: string;
-  value: Dayjs | null;
-  onChange: (value: Dayjs | null) => void;
-  error?: string;
-  clearable?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <DatePicker
-      label={label}
-      value={value}
-      onChange={onChange}
-      views={['year', 'month']}
-      openTo="month"
-      format="YYYY.MM"
-      disabled={disabled}
-      slotProps={{
-        textField: { size: 'small', fullWidth: true, error: !!error, helperText: error },
-        field: { clearable },
-      }}
-    />
-  );
-}
-
 /**
  * 세금 적립 설정 폼: 수입, 직종, 경비, 감면·공제, 전년도 세액과 월 지출 항목을 한 번에 PUT /tax-reserve로 저장한다.
  * 설정이 없으면 빈 폼(기본값)에서 시작한다
@@ -104,14 +70,22 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
   const notify = useNotify();
   const update = useUpdateTaxReserve();
   const [form, setForm] = useState<TaxReserveForm>(() =>
-    toTaxReserveForm(data.setting, data.expenses, year, data.occupations[0]?.code ?? ''),
+    toTaxReserveForm(data.setting, data.contracts, data.expenses, year, data.occupations[0]?.code ?? ''),
   );
   const [submitted, setSubmitted] = useState(false);
   const errors = submitted ? validateTaxReserveForm(form) : NO_ERRORS;
-  const set = <K extends keyof TaxReserveForm>(key: K, value: TaxReserveForm[K]) =>
+  // 고치면 이전 저장 시도의 서버 오류는 지운다 (행이 바뀌면 오류 위치가 어긋나므로)
+  const set = <K extends keyof TaxReserveForm>(key: K, value: TaxReserveForm[K]) => {
+    if (update.isError) update.reset();
     setForm((prev) => ({ ...prev, [key]: value }));
+  };
   const { result } = data;
-  const contractEndError = errors.fields.contractEnd ?? serverFieldError(update.error, 'contractEnd') ?? undefined;
+  // 화면 검사 오류가 우선, 서버만 거절한 계약 오류는 해당 행·칸에 보인다
+  const serverContracts = serverContractErrors(update.error, form.contracts);
+  const contractErrors = {
+    contracts: { ...serverContracts.contracts, ...errors.contracts },
+    contractList: errors.contractList ?? serverContracts.contractList,
+  };
   const bookMode = form.expenseMode === 'BOOK';
 
   const save = () => {
@@ -120,7 +94,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
     if (!built.ok) return;
     update.mutate(built.body, {
       onSuccess: (saved) => {
-        setForm(toTaxReserveForm(saved.setting, saved.expenses, year, saved.occupations[0]?.code ?? ''));
+        setForm(toTaxReserveForm(saved.setting, saved.contracts, saved.expenses, year, saved.occupations[0]?.code ?? ''));
         setSubmitted(false);
         notify('세금 적립 설정을 저장했습니다.');
       },
@@ -150,34 +124,12 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
               ))}
             </ToggleButtonGroup>
           </Grid>
-          <Grid size={{ xs: 12, md: 4 }}>
-            <WonField
-              label="월 계약금 (공급가액)"
-              value={form.monthlyAmount}
-              onValueChange={(v) => set('monthlyAmount', v)}
+          <Grid size={{ xs: 12 }}>
+            <TaxReserveContractList
+              rows={form.contracts}
+              onChange={(rows) => set('contracts', rows)}
+              errors={contractErrors}
               disabled={pending}
-              error={!!errors.fields.monthlyAmount}
-              helperText={errors.fields.monthlyAmount}
-              showFormatted
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <MonthField
-              label="계약 시작 월"
-              value={form.contractStart}
-              onChange={(v) => set('contractStart', v)}
-              error={errors.fields.contractStart}
-              disabled={pending}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <MonthField
-              label="계약 종료 월 (비우면 종료 미정)"
-              value={form.contractEnd}
-              onChange={(v) => set('contractEnd', v)}
-              error={contractEndError}
-              disabled={pending}
-              clearable
             />
           </Grid>
         </Grid>
@@ -424,7 +376,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
           {update.error.message}
         </Alert>
       )}
-      {submitted && !update.error && Object.keys(errors.fields).length + Object.keys(errors.expenses).length > 0 && (
+      {submitted && !update.error && Object.keys(errors.fields).length + Object.keys(errors.expenses).length + Object.keys(errors.contracts).length > 0 && (
         <Alert severity="warning">입력을 확인해 주세요.</Alert>
       )}
       <Box>
