@@ -27,6 +27,29 @@ import {
 } from '../lib/taxReserve';
 import { WonField } from './WonField';
 
+/**
+ * 좁은 화면(md 미만)에서는 네 칸이 한 줄에 들어가지 않아 입력값이 가려진다.
+ * 행을 두 줄 격자로 바꿔 윗줄에 이름·버튼, 아랫줄에 종류·월 금액을 둔다.
+ */
+const rowSx = {
+  display: { xs: 'grid', md: 'table-row' },
+  gridTemplateColumns: '130px minmax(0, 1fr) auto',
+  gridTemplateAreas: '"name name actions" "kind amount amount"',
+  gap: 1,
+  py: { xs: 1.5, md: 0 },
+  borderBottom: { xs: 1, md: 0 },
+  borderColor: { xs: 'divider' },
+} as const;
+
+const cellSx = (gridArea: string) =>
+  ({
+    gridArea,
+    verticalAlign: 'top',
+    p: { xs: 0, md: '6px 16px' },
+    borderBottom: { xs: 0, md: 1 },
+    borderColor: { md: 'divider' },
+  }) as const;
+
 /** 월 지출 항목 편집 표: 행 추가·삭제·위/아래 이동. 순서가 저장 순서(sortOrder)가 된다 */
 export function TaxReserveExpenseTable({
   rows,
@@ -49,8 +72,8 @@ export function TaxReserveExpenseTable({
       </Typography>
       {rows.length > 0 && (
         <TableContainer>
-          <Table size="small">
-            <TableHead>
+          <Table size="small" sx={{ display: { xs: 'block', md: 'table' } }}>
+            <TableHead sx={{ display: { xs: 'none', md: 'table-header-group' } }}>
               <TableRow>
                 <TableCell>이름</TableCell>
                 <TableCell sx={{ width: 140 }}>종류</TableCell>
@@ -58,16 +81,17 @@ export function TaxReserveExpenseTable({
                 <TableCell align="right" sx={{ width: 130 }} />
               </TableRow>
             </TableHead>
-            <TableBody>
+            <TableBody sx={{ display: { xs: 'block', md: 'table-row-group' } }}>
               {rows.map((row, i) => {
                 const rowErrors = errors.expenses[row.key];
                 const n = i + 1;
                 return (
-                  <TableRow key={row.key}>
-                    <TableCell sx={{ verticalAlign: 'top' }}>
+                  <TableRow key={row.key} sx={rowSx}>
+                    <TableCell sx={cellSx('name')}>
                       <TextField
                         size="small"
                         fullWidth
+                        placeholder="이름"
                         value={row.name}
                         onChange={(e) => update(row.key, { name: e.target.value })}
                         disabled={disabled}
@@ -76,7 +100,7 @@ export function TaxReserveExpenseTable({
                         slotProps={{ htmlInput: { 'aria-label': `지출 ${n} 이름`, maxLength: 50 } }}
                       />
                     </TableCell>
-                    <TableCell sx={{ verticalAlign: 'top' }}>
+                    <TableCell sx={cellSx('kind')}>
                       <TextField
                         select
                         size="small"
@@ -93,7 +117,7 @@ export function TaxReserveExpenseTable({
                         ))}
                       </TextField>
                     </TableCell>
-                    <TableCell sx={{ verticalAlign: 'top' }}>
+                    <TableCell sx={cellSx('amount')}>
                       <WonField
                         value={row.monthlyAmount}
                         onValueChange={(monthlyAmount) => update(row.key, { monthlyAmount })}
@@ -103,7 +127,7 @@ export function TaxReserveExpenseTable({
                         slotProps={{ htmlInput: { 'aria-label': `지출 ${n} 월 금액` } }}
                       />
                     </TableCell>
-                    <TableCell align="right" sx={{ whiteSpace: 'nowrap', verticalAlign: 'top' }}>
+                    <TableCell align="right" sx={{ ...cellSx('actions'), whiteSpace: 'nowrap' }}>
                       <Tooltip title="위로">
                         <span>
                           <IconButton
