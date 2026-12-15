@@ -11,6 +11,8 @@ import {
   expenseRateRows,
   financialIncomeShare,
   formatRatio,
+  hasLaborInsuranceBase,
+  laborInsuranceOf,
   periodLabel,
   revenueBreakdown,
   serverContractErrors,
@@ -495,5 +497,53 @@ describe('결과 표시', () => {
     const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
     expect(byKey.otherDeduction.value).toBe('0원');
     expect(byKey.standardCredit.value).toBe('-70,000원');
+  });
+});
+
+describe('laborInsuranceOf', () => {
+  it('월 450만 원: 보수액 3,559,500원에서 고용 28,470원 · 산재 9,960원 (실제 입금액과 일치)', () => {
+    expect(laborInsuranceOf('4500000')).toEqual({ employmentInsurance: '28470', industrialAccidentInsurance: '9960' });
+    // 실제 입금액: 4,500,000 + 부가세 450,000 - 38,430
+    expect(4_500_000 + 450_000 - (28470 + 9960)).toBe(4_911_570);
+  });
+
+  it('보수액은 원 미만을 버리고, 보험료는 10원 미만을 버린다', () => {
+    // 3,700,000 x 0.791 = 2,926,700 → 고용 23,413.6 · 산재 8,194.76
+    expect(laborInsuranceOf('3700000')).toEqual({ employmentInsurance: '23410', industrialAccidentInsurance: '8190' });
+    // 1,000,000 x 0.791 = 791,000 → 고용 6,328 · 산재 2,214.8
+    expect(laborInsuranceOf('1000000')).toEqual({ employmentInsurance: '6320', industrialAccidentInsurance: '2210' });
+  });
+
+  it('10원 경계: 고용보험은 월 1,581원부터, 산재보험은 월 4,516원부터 10원이 된다', () => {
+    expect(laborInsuranceOf('1580').employmentInsurance).toBe('0');
+    expect(laborInsuranceOf('1581').employmentInsurance).toBe('10');
+    expect(laborInsuranceOf('4515').industrialAccidentInsurance).toBe('0');
+    expect(laborInsuranceOf('4516').industrialAccidentInsurance).toBe('10');
+  });
+
+  it('빈 값·0·숫자가 아닌 값은 둘 다 0', () => {
+    const zero = { employmentInsurance: '0', industrialAccidentInsurance: '0' };
+    expect(laborInsuranceOf('')).toEqual(zero);
+    expect(laborInsuranceOf('0')).toEqual(zero);
+    expect(laborInsuranceOf('000')).toEqual(zero);
+    expect(laborInsuranceOf('1.5')).toEqual(zero);
+    expect(laborInsuranceOf('-100')).toEqual(zero);
+  });
+
+  it('15자리 최대 금액도 정확하다 (부동소수 오차 없음)', () => {
+    // 999,999,999,999,999 x 0.791 = 790,999,999,999,999.2 → 790,999,999,999,999 → 고용 6,327,999,999,999.99 · 산재 2,214,799,999,999.99
+    expect(laborInsuranceOf('999999999999999')).toEqual({
+      employmentInsurance: '6327999999990',
+      industrialAccidentInsurance: '2214799999990',
+    });
+  });
+});
+
+describe('hasLaborInsuranceBase', () => {
+  it('월 계약금이 양의 정수일 때만 참', () => {
+    expect(hasLaborInsuranceBase('4500000')).toBe(true);
+    expect(hasLaborInsuranceBase('')).toBe(false);
+    expect(hasLaborInsuranceBase('0')).toBe(false);
+    expect(hasLaborInsuranceBase('12a')).toBe(false);
   });
 });

@@ -73,6 +73,52 @@ export const sanitizeInt = (input: string, maxDigits = 4): string => input.repla
 /** 앞자리 0을 없앤 금액 문자열 ('007' → '7', '' → '0') */
 const normalizeWon = (value: string): string => value.replace(/^0+(?=\d)/, '') || '0';
 
+/* ---------- 노무제공자 고용·산재보험료 자동 계산 ---------- */
+
+/**
+ * 노무제공자(특수고용) 보험료 요율. 출처: 고용노동부고시 제2026-46호 (시행 2026-07-01 ~ 2027-06-30).
+ * 고시가 바뀌면 이 값과 docs/screens/tax-reserve.md를 같이 고친다. 모두 만분율(1/10000)이다.
+ * - expenseDeduction: 소프트웨어기술자 필요경비 공제율 20.9%. 보수액 = 월 계약금 × (1 − 공제율)
+ * - employment: 노무제공자 고용보험료율 1.6% (본인과 사업주가 반씩 부담)
+ * - industrialAccident: 소프트웨어기술자 산재보험료율 5‰
+ * - commutingAccident: 출퇴근재해 요율 0.6‰ (산재와 함께 부과)
+ */
+export const LABOR_INSURANCE_RATES = {
+  expenseDeduction: 2090,
+  employment: 160,
+  industrialAccident: 50,
+  commutingAccident: 6,
+} as const;
+
+const RATE_SCALE = 10000n;
+/** 본인 부담은 사업주와 반씩 */
+const EMPLOYEE_SHARE_DIVISOR = 2n;
+/** 보험료는 10원 미만 절사 */
+const INSURANCE_UNIT = 10n;
+
+/** 월 계약금이 숫자(0 이상 정수)로 양수인지. 자동 계산 버튼을 켤지 정할 때 쓴다 */
+export const hasLaborInsuranceBase = (monthlyAmount: string): boolean => /^\d+$/.test(monthlyAmount) && BigInt(monthlyAmount) > 0n;
+
+/**
+ * 월 계약금(공급가액, 부가세 제외)으로 본인 부담 고용·산재보험료(월)를 계산한다.
+ * 보수액 = 월 계약금 × (1 − 0.209) 원 미만 절사, 각 보험료 = 보수액 × 요율 ÷ 2 의 10원 미만 절사.
+ * 정수(BigInt)로만 계산해 부동소수 오차가 없다. 예: 4,500,000 → 보수액 3,559,500 → 고용 28,470 · 산재 9,960.
+ * 빈 값·0·숫자가 아닌 값은 둘 다 '0'
+ */
+export function laborInsuranceOf(monthlyAmount: string): {
+  employmentInsurance: string;
+  industrialAccidentInsurance: string;
+} {
+  if (!hasLaborInsuranceBase(monthlyAmount)) return { employmentInsurance: '0', industrialAccidentInsurance: '0' };
+  const remuneration = (BigInt(monthlyAmount) * (RATE_SCALE - BigInt(LABOR_INSURANCE_RATES.expenseDeduction))) / RATE_SCALE;
+  const premium = (rate: number): string =>
+    String(((remuneration * BigInt(rate)) / (RATE_SCALE * EMPLOYEE_SHARE_DIVISOR * INSURANCE_UNIT)) * INSURANCE_UNIT);
+  return {
+    employmentInsurance: premium(LABOR_INSURANCE_RATES.employment),
+    industrialAccidentInsurance: premium(LABOR_INSURANCE_RATES.industrialAccident + LABOR_INSURANCE_RATES.commutingAccident),
+  };
+}
+
 /** 목록에서 index 항목을 delta(−1 위, +1 아래)만큼 옮긴 새 배열. 범위를 벗어나면 그대로 */
 export function moveItem<T>(list: readonly T[], index: number, delta: number): T[] {
   const target = index + delta;

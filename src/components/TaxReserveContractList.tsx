@@ -7,6 +7,8 @@ import type { Dayjs } from 'dayjs';
 import {
   CONTRACT_MAX,
   contractMonthBounds,
+  hasLaborInsuranceBase,
+  laborInsuranceOf,
   newContractRow,
   type ContractRow,
   type TaxReserveFormErrors,
@@ -58,7 +60,7 @@ function MonthField({
 /**
  * year의 계약 목록 편집: 기간(시작 월~종료 월, 비우면 그해 12월까지)마다 월 계약금이 다를 수 있다.
  * 최소 1행, 최대 20행. 서버로는 배열 순서대로 보낸다.
- * laborInsurance가 켜져 있으면 행마다 본인 부담 고용·산재보험료(월) 칸이 더 보인다
+ * laborInsurance가 켜져 있으면 행마다 본인 부담 고용·산재보험료(월) 칸과, 월 계약금으로 두 칸을 채우는 "자동 계산" 버튼이 더 보인다
  */
 export function TaxReserveContractList({
   year,
@@ -159,6 +161,18 @@ export function TaxReserveContractList({
                     helperText={rowErrors?.industrialAccidentInsurance}
                     showFormatted
                   />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 12, md: 4 }}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    aria-label={`계약 ${n} 보험료 자동 계산`}
+                    disabled={disabled || !hasLaborInsuranceBase(row.monthlyAmount)}
+                    onClick={() => update(row.key, laborInsuranceOf(row.monthlyAmount))}
+                    sx={{ mt: 0.5 }}
+                  >
+                    자동 계산
+                  </Button>
                 </Grid>
               </>
             )}

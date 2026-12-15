@@ -406,7 +406,9 @@ describe('TaxReservePage 설정 폼', () => {
       const option = await screen.findByRole('checkbox', { name: LABEL });
       expect(option).not.toBeChecked();
       expect(
-        screen.getByText('지급명세서의 본인 부담 월 보험료를 계약마다 입력하세요. 장부 모드에서는 필요경비에 들어갑니다.'),
+        screen.getByText(
+          '지급명세서의 본인 부담 월 보험료를 계약마다 입력하세요. 장부 모드에서는 필요경비에 들어갑니다. 자동 계산은 소프트웨어기술자 기준(고용노동부고시 제2026-46호)이며, 명세서와 다르면 직접 고치세요.',
+        ),
       ).toBeInTheDocument();
       expect(screen.queryByLabelText('계약 1 고용보험 (월)')).toBeNull();
 
@@ -421,6 +423,44 @@ describe('TaxReservePage 설정 폼', () => {
       expect(body.laborInsurance).toBe(true);
       expect(body.contracts[0]).toMatchObject({ employmentInsurance: '7000', industrialAccidentInsurance: '3000' });
       expect(body.contracts[1]).toMatchObject({ employmentInsurance: '0', industrialAccidentInsurance: '0' });
+    });
+
+    it('자동 계산 버튼은 옵션이 켜져 있을 때만 보이고, 누르면 그 계약의 월 계약금으로 두 칸을 채워 저장 body에 들어간다', async () => {
+      setup();
+      const option = await screen.findByRole('checkbox', { name: LABEL });
+      expect(screen.queryByRole('button', { name: '계약 1 보험료 자동 계산' })).toBeNull();
+
+      fireEvent.click(option);
+      fireEvent.click(screen.getByRole('button', { name: '계약 2 보험료 자동 계산' }));
+      // 계약 2(월 450만 원)만 채워지고 계약 1은 그대로
+      expect(screen.getByLabelText('계약 2 고용보험 (월)')).toHaveValue('28470');
+      expect(screen.getByLabelText('계약 2 산재보험 (월)')).toHaveValue('9960');
+      expect(screen.getByLabelText('계약 1 고용보험 (월)')).toHaveValue('');
+
+      // 이미 입력한 값은 덮어쓴다 (계약 1은 월 370만 원)
+      fireEvent.change(screen.getByLabelText('계약 1 고용보험 (월)'), { target: { value: '7000' } });
+      fireEvent.click(screen.getByRole('button', { name: '계약 1 보험료 자동 계산' }));
+      expect(screen.getByLabelText('계약 1 고용보험 (월)')).toHaveValue('23410');
+      expect(screen.getByLabelText('계약 1 산재보험 (월)')).toHaveValue('8190');
+
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+      const body = requestCalls('PUT', '/tax-reserve')[0].body as UpdateTaxReserveRequest;
+      expect(body.contracts[0]).toMatchObject({ employmentInsurance: '23410', industrialAccidentInsurance: '8190' });
+      expect(body.contracts[1]).toMatchObject({ employmentInsurance: '28470', industrialAccidentInsurance: '9960' });
+    });
+
+    it('월 계약금이 비었거나 0이면 자동 계산 버튼이 비활성이다', async () => {
+      setup();
+      fireEvent.click(await screen.findByRole('checkbox', { name: LABEL }));
+      const button = screen.getByRole('button', { name: '계약 1 보험료 자동 계산' });
+      expect(button).toBeEnabled();
+      fireEvent.change(screen.getByLabelText(/계약 1 월 계약금/), { target: { value: '' } });
+      expect(button).toBeDisabled();
+      fireEvent.change(screen.getByLabelText(/계약 1 월 계약금/), { target: { value: '0' } });
+      expect(button).toBeDisabled();
+      fireEvent.change(screen.getByLabelText(/계약 1 월 계약금/), { target: { value: '1000000' } });
+      expect(button).toBeEnabled();
     });
 
     it('체크를 끄면 칸만 숨기고 laborInsurance: false로 저장하며 입력한 값은 그대로 보낸다', async () => {

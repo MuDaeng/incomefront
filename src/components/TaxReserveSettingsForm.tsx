@@ -150,7 +150,8 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
               label="특수고용(노무제공자) 고용·산재보험료를 계약업체가 떼고 입금"
             />
             <Typography variant="body2" color="text.secondary" sx={{ ml: 4 }}>
-              지급명세서의 본인 부담 월 보험료를 계약마다 입력하세요. 장부 모드에서는 필요경비에 들어갑니다.
+              지급명세서의 본인 부담 월 보험료를 계약마다 입력하세요. 장부 모드에서는 필요경비에 들어갑니다. 자동 계산은
+              소프트웨어기술자 기준(고용노동부고시 제2026-46호)이며, 명세서와 다르면 직접 고치세요.
             </Typography>
           </Grid>
           <Grid size={{ xs: 12 }}>
