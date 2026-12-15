@@ -23,7 +23,7 @@ import {
   toTaxReserveForm,
   validateTaxReserveForm,
 } from '../../src/lib/taxReserve';
-import { taxReserveResult, taxReserveSetting } from '../fixtures';
+import { taxReserveContract, taxReserveResult, taxReserveSetting } from '../fixtures';
 
 describe('sanitizeWon', () => {
   it('숫자가 아닌 글자를 지우고 15자리까지만 남긴다', () => {
@@ -114,7 +114,7 @@ describe('폼 변환', () => {
   it('그 연도 설정이 없어도 받은 계약으로 채우고, 나머지는 기본값 폼이다', () => {
     const form = toTaxReserveForm(
       null,
-      [{ start: '2027-01', end: null, monthlyAmount: '3700000' }],
+      [taxReserveContract({ start: '2027-01', end: null, monthlyAmount: '3700000' })],
       [{ name: 'A', kind: 'LIVING', monthlyAmount: '1', sortOrder: 0 }],
       2027,
       'DEVELOPER',
@@ -128,8 +128,8 @@ describe('폼 변환', () => {
     const form = toTaxReserveForm(
       taxReserveSetting({ previousYearRevenue: '30000000', startupReductionStartYear: 2025 }),
       [
-        { start: '2026-07', end: null, monthlyAmount: '4500000' },
-        { start: '2026-01', end: '2026-06', monthlyAmount: '3700000' },
+        taxReserveContract({ start: '2026-07', end: null, monthlyAmount: '4500000' }),
+        taxReserveContract({ start: '2026-01', end: '2026-06', monthlyAmount: '3700000' }),
       ],
       [
         { name: 'B', kind: 'LIVING', monthlyAmount: '2', sortOrder: 1 },
@@ -176,6 +176,109 @@ describe('폼 변환', () => {
       startupReductionStartYear: null,
       expenses: [{ name: '월세', kind: 'LIVING', monthlyAmount: '800000' }],
     });
+  });
+});
+
+describe('고용·산재보험 옵션', () => {
+  const insured = taxReserveContract({
+    start: '2026-01',
+    end: null,
+    monthlyAmount: '3700000',
+    employmentInsurance: '7000',
+    industrialAccidentInsurance: '0',
+  });
+
+  it('저장된 보험료를 폼으로 (0은 빈칸) 옵션 값과 함께 가져온다', () => {
+    const form = toTaxReserveForm(taxReserveSetting({ laborInsurance: true }), [insured], [], 2026);
+    expect(form.laborInsurance).toBe(true);
+    expect(form.contracts[0]).toMatchObject({ employmentInsurance: '7000', industrialAccidentInsurance: '' });
+    expect(emptyTaxReserveForm(2026).laborInsurance).toBe(false);
+  });
+
+  it('PUT 본문에 옵션과 계약별 보험료를 담는다 (빈칸은 0, 옵션이 꺼져 있어도 값은 보낸다)', () => {
+    const form = {
+      ...emptyTaxReserveForm(2026, 'DEVELOPER'),
+      laborInsurance: false,
+      contracts: [
+        newContractRow({
+          start: dayjs('2026-01-01'),
+          monthlyAmount: '3700000',
+          employmentInsurance: '0007000',
+          industrialAccidentInsurance: '',
+        }),
+      ],
+    };
+    const result = buildTaxReserveRequest(form, 2026);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.body.laborInsurance).toBe(false);
+    expect(result.body.contracts[0]).toMatchObject({ employmentInsurance: '7000', industrialAccidentInsurance: '0' });
+  });
+
+  it('옵션이 켜져 있을 때만 보험료가 0 이상 정수인지 검사한다', () => {
+    const form = (laborInsurance: boolean) => ({
+      ...emptyTaxReserveForm(2026, 'DEVELOPER'),
+      laborInsurance,
+      contracts: [
+        newContractRow({
+          start: dayjs('2026-01-01'),
+          monthlyAmount: '3700000',
+          employmentInsurance: '1.5',
+          industrialAccidentInsurance: '-3',
+        }),
+      ],
+    });
+    const on = validateTaxReserveForm(form(true), 2026);
+    expect(Object.values(on.contracts)[0]).toEqual({
+      employmentInsurance: '0 이상 정수로 입력하세요.',
+      industrialAccidentInsurance: '0 이상 정수로 입력하세요.',
+    });
+    expect(validateTaxReserveForm(form(false), 2026).contracts).toEqual({});
+    const blank = { ...form(true), contracts: [newContractRow({ start: dayjs('2026-01-01'), monthlyAmount: '1' })] };
+    expect(validateTaxReserveForm(blank, 2026).contracts).toEqual({}); // 빈칸은 0
+  });
+
+  it('서버 오류 경로를 보험료 칸에 맞춘다', () => {
+    const rows = [newContractRow(), newContractRow()];
+    const errors = serverContractErrors(
+      {
+        body: {
+          message: [
+            { path: ['contracts', 1, 'employmentInsurance'], message: 'E' },
+            { path: ['contracts', 0, 'industrialAccidentInsurance'], message: 'I' },
+          ],
+        },
+      },
+      rows,
+    );
+    expect(errors.contracts[rows[1].key]).toEqual({ employmentInsurance: 'E' });
+    expect(errors.contracts[rows[0].key]).toEqual({ industrialAccidentInsurance: 'I' });
+  });
+
+  it('월 입금액 라벨에 보험료 공제를 밝히고, 보험료가 0이면 그대로다', () => {
+    const [first] = taxReserveResult().periods;
+    expect(cashFlowRows(first, taxReserveResult())[0].label).toBe('월 입금액');
+    expect(cashFlowRows({ ...first, monthlyLaborInsurance: '10000' }, taxReserveResult())[0].label).toBe(
+      '월 입금액 (보험료 10,000원 공제)',
+    );
+  });
+
+  it('계산 근거: 구간별 월 보험료 줄은 0보다 클 때만, 연 보험료 줄은 장부일 때 필요경비 아래에만', () => {
+    const base = taxReserveResult();
+    expect(evidenceRows(base).map((r) => r.key)).not.toContain('laborInsurance');
+    expect(evidenceRows(base).filter((r) => r.key.startsWith('monthlyLaborInsurance'))).toEqual([]);
+
+    const periods = [{ ...base.periods[0], monthlyLaborInsurance: '10000' }, base.periods[1]];
+    const rate = evidenceRows({ ...base, laborInsuranceYear: '60000', periods });
+    expect(rate.map((r) => r.key)).not.toContain('laborInsurance'); // 경비율이면 세금에 영향 없음
+    expect(rate.filter((r) => r.key.startsWith('monthlyLaborInsurance')).map((r) => [r.label, r.value])).toEqual([
+      ['고용·산재보험료 (월) 2026-01 ~ 2026-06 (6개월)', '10,000원'],
+    ]);
+
+    const book = evidenceRows({ ...base, expenseMethod: 'BOOK', expenseMethodReason: 'BOOK', laborInsuranceYear: '60000', periods });
+    const keys = book.map((r) => r.key);
+    expect(keys.indexOf('laborInsurance')).toBe(keys.indexOf('expenses') + 1);
+    expect(book[keys.indexOf('laborInsurance')]).toMatchObject({ label: '고용·산재보험료 (연)', value: '60,000원', level: 1 });
   });
 });
 

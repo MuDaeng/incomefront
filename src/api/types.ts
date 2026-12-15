@@ -802,6 +802,8 @@ export interface TaxReserveSetting {
   electronicFiling: boolean;
   /** 무기장가산세 제외 (소규모사업자 등 가산세가 없다고 판단할 때) */
   excludeNoBookkeepingPenalty: boolean;
+  /** 특수고용(노무제공자) 고용·산재보험료를 계약업체가 떼고 입금 (계약별 월 보험료는 contracts) */
+  laborInsurance: boolean;
 }
 
 /** 계약 한 건: 이 기간 동안 매달 같은 계약금(공급가액). 한 해에 금액이 다른 계약이 여러 개일 수 있다 */
@@ -811,6 +813,10 @@ export interface TaxReserveContract {
   /** 'YYYY-MM', 종료 미정이면 null */
   end: string | null;
   monthlyAmount: string;
+  /** 본인 부담 고용보험료(월). 옵션이 꺼져 있어도 저장한 값이 그대로 온다 */
+  employmentInsurance: string;
+  /** 본인 부담 산재보험료(월). 옵션이 꺼져 있어도 저장한 값이 그대로 온다 */
+  industrialAccidentInsurance: string;
 }
 
 export interface TaxReserveExpenseItem {
@@ -833,9 +839,12 @@ export interface TaxReservePeriod {
   end: string;
   months: number;
   monthlyAmount: string;
+  /** 월 입금액 (월 계약금에서 계약업체가 뗀 고용·산재보험료를 뺀 값) */
   monthlyDeposit: string;
   monthlyReserve: string;
   monthlyVat: string;
+  /** 그 구간의 고용+산재 월 보험료. 옵션이 꺼져 있으면 '0' */
+  monthlyLaborInsurance: string;
   /** 월 남는 돈(투자 가능액), 음수 가능 */
   monthlyRemaining: string;
 }
@@ -856,6 +865,8 @@ export interface TaxReserveResult {
   simpleThreshold: string;
   bookkeepingThreshold: string;
   necessaryExpenses: string;
+  /** 고용·산재보험료 연 합계 = Σ(구간 월 보험료 × 개월 수). 옵션이 꺼져 있으면 '0'. 장부(BOOK)면 necessaryExpenses에 포함되고, 경비율이면 세금에 영향이 없다 */
+  laborInsuranceYear: string;
   incomeAmount: string;
   pensionYear: string;
   healthYear: string;
@@ -963,6 +974,7 @@ export interface UpdateTaxReserveRequest {
   otherTaxCredits: string;
   hometownDonation: string;
   excludeNoBookkeepingPenalty: boolean;
+  laborInsurance: boolean;
   previousYearTax: string | null;
   expenses: TaxReserveExpenseRequest[];
 }

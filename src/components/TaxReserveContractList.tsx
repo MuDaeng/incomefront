@@ -57,7 +57,8 @@ function MonthField({
 
 /**
  * year의 계약 목록 편집: 기간(시작 월~종료 월, 비우면 그해 12월까지)마다 월 계약금이 다를 수 있다.
- * 최소 1행, 최대 20행. 서버로는 배열 순서대로 보낸다
+ * 최소 1행, 최대 20행. 서버로는 배열 순서대로 보낸다.
+ * laborInsurance가 켜져 있으면 행마다 본인 부담 고용·산재보험료(월) 칸이 더 보인다
  */
 export function TaxReserveContractList({
   year,
@@ -65,12 +66,14 @@ export function TaxReserveContractList({
   onChange,
   errors,
   disabled,
+  laborInsurance,
 }: {
   year: number;
   rows: ContractRow[];
   onChange: (rows: ContractRow[]) => void;
   errors: Pick<TaxReserveFormErrors, 'contracts' | 'contractList'>;
   disabled?: boolean;
+  laborInsurance: boolean;
 }) {
   const update = (key: number, patch: Partial<Omit<ContractRow, 'key'>>) =>
     onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -133,6 +136,32 @@ export function TaxReserveContractList({
                 </span>
               </Tooltip>
             </Grid>
+            {laborInsurance && (
+              <>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                  <WonField
+                    label={`계약 ${n} 고용보험 (월)`}
+                    value={row.employmentInsurance}
+                    onValueChange={(employmentInsurance) => update(row.key, { employmentInsurance })}
+                    disabled={disabled}
+                    error={!!rowErrors?.employmentInsurance}
+                    helperText={rowErrors?.employmentInsurance}
+                    showFormatted
+                  />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                  <WonField
+                    label={`계약 ${n} 산재보험 (월)`}
+                    value={row.industrialAccidentInsurance}
+                    onValueChange={(industrialAccidentInsurance) => update(row.key, { industrialAccidentInsurance })}
+                    disabled={disabled}
+                    error={!!rowErrors?.industrialAccidentInsurance}
+                    helperText={rowErrors?.industrialAccidentInsurance}
+                    showFormatted
+                  />
+                </Grid>
+              </>
+            )}
           </Grid>
         );
       })}

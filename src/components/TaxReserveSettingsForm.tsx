@@ -139,12 +139,28 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
             </ToggleButtonGroup>
           </Grid>
           <Grid size={{ xs: 12 }}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={form.laborInsurance}
+                  onChange={(e) => set('laborInsurance', e.target.checked)}
+                  disabled={pending}
+                />
+              }
+              label="특수고용(노무제공자) 고용·산재보험료를 계약업체가 떼고 입금"
+            />
+            <Typography variant="body2" color="text.secondary" sx={{ ml: 4 }}>
+              지급명세서의 본인 부담 월 보험료를 계약마다 입력하세요. 장부 모드에서는 필요경비에 들어갑니다.
+            </Typography>
+          </Grid>
+          <Grid size={{ xs: 12 }}>
             <TaxReserveContractList
               year={year}
               rows={form.contracts}
               onChange={(rows) => set('contracts', rows)}
               errors={contractErrors}
               disabled={pending}
+              laborInsurance={form.laborInsurance}
             />
           </Grid>
         </Grid>

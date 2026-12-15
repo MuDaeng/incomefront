@@ -17,6 +17,7 @@ import type {
   MonthlyExpenseKind,
   PeriodReturnResponse,
   PurchaseHistoryResponse,
+  TaxReserveContract,
   TaxReserveResponse,
   TaxReserveResult,
   TaxReserveSetting,
@@ -385,6 +386,7 @@ export const taxReserveSetting = (overrides: Partial<TaxReserveSetting> = {}): T
   doubleEntryBookkeeping: false,
   electronicFiling: true,
   excludeNoBookkeepingPenalty: false,
+  laborInsurance: false,
   ...overrides,
 });
 
@@ -402,6 +404,7 @@ export const taxReserveResult = (overrides: Partial<TaxReserveResult> = {}): Tax
   simpleThreshold: '36000000',
   bookkeepingThreshold: '150000000',
   necessaryExpenses: '41001000',
+  laborInsuranceYear: '0',
   incomeAmount: '42999000',
   pensionYear: '2160000',
   healthYear: '3000000',
@@ -454,6 +457,7 @@ export const taxReserveResult = (overrides: Partial<TaxReserveResult> = {}): Tax
       monthlyDeposit: '3577900',
       monthlyReserve: '111000',
       monthlyVat: '0',
+      monthlyLaborInsurance: '0',
       monthlyRemaining: '2232900',
     },
     {
@@ -464,16 +468,22 @@ export const taxReserveResult = (overrides: Partial<TaxReserveResult> = {}): Tax
       monthlyDeposit: '4351500',
       monthlyReserve: '135000',
       monthlyVat: '0',
+      monthlyLaborInsurance: '0',
       monthlyRemaining: '2982500',
     },
   ],
   ...overrides,
 });
 
+/** 계약 한 건. 고용·산재보험료는 기본 0 */
+export const taxReserveContract = (
+  contract: Pick<TaxReserveContract, 'start' | 'end' | 'monthlyAmount'> & Partial<TaxReserveContract>,
+): TaxReserveContract => ({ employmentInsurance: '0', industrialAccidentInsurance: '0', ...contract });
+
 /** 그 연도 계약 두 건 (1~6월 370만, 7월~ 450만). 계약은 연도별로 저장되므로 연도 안의 월이다 */
 export const taxReserveContracts = (year = new Date().getFullYear()): TaxReserveResponse['contracts'] => [
-  { start: `${year}-01`, end: `${year}-06`, monthlyAmount: '3700000' },
-  { start: `${year}-07`, end: null, monthlyAmount: '4500000' },
+  taxReserveContract({ start: `${year}-01`, end: `${year}-06`, monthlyAmount: '3700000' }),
+  taxReserveContract({ start: `${year}-07`, end: null, monthlyAmount: '4500000' }),
 ];
 
 export const taxReserveResponse = (overrides: Partial<TaxReserveResponse> = {}): TaxReserveResponse => ({

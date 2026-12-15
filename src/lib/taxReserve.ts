@@ -106,6 +106,10 @@ export interface ContractRow {
   /** 비우면 그해 12월까지 */
   end: Dayjs | null;
   monthlyAmount: string;
+  /** 본인 부담 고용보험료(월). 빈칸 = 0. 옵션(laborInsurance)이 꺼져도 값은 들고 있다가 저장한다 */
+  employmentInsurance: string;
+  /** 본인 부담 산재보험료(월). 빈칸 = 0 */
+  industrialAccidentInsurance: string;
 }
 
 export interface TaxReserveForm {
@@ -129,6 +133,8 @@ export interface TaxReserveForm {
   hometownDonation: string;
   electronicFiling: boolean;
   excludeNoBookkeepingPenalty: boolean;
+  /** 특수고용(노무제공자) 고용·산재보험료를 계약업체가 떼고 입금 */
+  laborInsurance: boolean;
   previousYearTax: string;
   expenses: ExpenseRow[];
 }
@@ -159,6 +165,8 @@ export const newContractRow = (overrides: Partial<Omit<ContractRow, 'key'>> = {}
   start: null,
   end: null,
   monthlyAmount: '',
+  employmentInsurance: '',
+  industrialAccidentInsurance: '',
   ...overrides,
 });
 
@@ -183,6 +191,7 @@ export const emptyTaxReserveForm = (year: number, occupation = ''): TaxReserveFo
   hometownDonation: '',
   electronicFiling: true,
   excludeNoBookkeepingPenalty: false,
+  laborInsurance: false,
   previousYearTax: '',
   expenses: [],
 });
@@ -195,7 +204,13 @@ const parseMonth = (value: string): Dayjs => dayjs(`${value}-01`);
 const toContractRows = (contracts: readonly TaxReserveContract[]): ContractRow[] =>
   contracts.length > 0
     ? contracts.map((c) =>
-        newContractRow({ start: parseMonth(c.start), end: c.end ? parseMonth(c.end) : null, monthlyAmount: c.monthlyAmount }),
+        newContractRow({
+          start: parseMonth(c.start),
+          end: c.end ? parseMonth(c.end) : null,
+          monthlyAmount: c.monthlyAmount,
+          employmentInsurance: zeroToBlank(c.employmentInsurance),
+          industrialAccidentInsurance: zeroToBlank(c.industrialAccidentInsurance),
+        }),
       )
     : [newContractRow()];
 
@@ -229,6 +244,7 @@ export function toTaxReserveForm(
     hometownDonation: zeroToBlank(setting.hometownDonation),
     electronicFiling: setting.electronicFiling,
     excludeNoBookkeepingPenalty: setting.excludeNoBookkeepingPenalty,
+    laborInsurance: setting.laborInsurance,
     previousYearTax: setting.previousYearTax ?? '',
     expenses: [...expenses]
       .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -253,6 +269,8 @@ export interface ContractRowErrors {
   start?: string;
   end?: string;
   monthlyAmount?: string;
+  employmentInsurance?: string;
+  industrialAccidentInsurance?: string;
 }
 
 const hasErrors = (errors: TaxReserveFormErrors): boolean =>
@@ -278,6 +296,9 @@ const overlaps = (a: ContractRow, b: ContractRow): boolean =>
 
 const CONTRACT_END_ORDER = '계약 종료 월은 시작 월과 같거나 이후여야 합니다.';
 const CONTRACT_OVERLAP = '다른 계약과 기간이 겹칩니다.';
+/** 월 보험료는 비우면 0, 값이 있으면 0 이상 정수 (백엔드 wonAmount와 같다) */
+const INSURANCE_NOT_WON = '0 이상 정수로 입력하세요.';
+const isWon = (value: string): boolean => value === '' || /^\d{1,15}$/.test(value);
 /** 계약의 시작·종료 월은 저장하는 연도 안이어야 한다 (백엔드와 같은 문구) */
 const contractOutOfYear = (year: number): string => `${year}년 안의 월이어야 합니다.`;
 
@@ -288,7 +309,12 @@ export const contractMonthBounds = (year: number): { minDate: Dayjs; maxDate: Da
 };
 
 /** 계약 목록 검사. 겹침은 백엔드처럼 배열에서 뒤쪽 계약의 시작 월에 표시한다 */
-function validateContracts(contracts: readonly ContractRow[], year: number, errors: TaxReserveFormErrors) {
+function validateContracts(
+  contracts: readonly ContractRow[],
+  year: number,
+  laborInsurance: boolean,
+  errors: TaxReserveFormErrors,
+) {
   if (contracts.length < 1) errors.contractList = '계약을 1개 이상 입력하세요.';
   else if (contracts.length > CONTRACT_MAX) errors.contractList = `계약은 ${CONTRACT_MAX}개까지 등록할 수 있습니다.`;
   contracts.forEach((c, i) => {
@@ -301,6 +327,11 @@ function validateContracts(contracts: readonly ContractRow[], year: number, erro
       else if (validMonth(c.start) && c.end.isBefore(c.start, 'month')) rowErrors.end = CONTRACT_END_ORDER;
     }
     if (c.monthlyAmount === '') rowErrors.monthlyAmount = '월 계약금을 입력하세요.';
+    // 옵션이 꺼져 있으면 칸이 숨겨져 있으므로 보험료는 검사하지 않는다
+    if (laborInsurance) {
+      if (!isWon(c.employmentInsurance)) rowErrors.employmentInsurance = INSURANCE_NOT_WON;
+      if (!isWon(c.industrialAccidentInsurance)) rowErrors.industrialAccidentInsurance = INSURANCE_NOT_WON;
+    }
     if (
       !rowErrors.start &&
       !rowErrors.end &&
@@ -316,7 +347,7 @@ export function validateTaxReserveForm(form: TaxReserveForm, year: number): TaxR
   const errors: TaxReserveFormErrors = { fields: {}, expenses: {}, contracts: {} };
   const { fields } = errors;
 
-  validateContracts(form.contracts, year, errors);
+  validateContracts(form.contracts, year, form.laborInsurance, errors);
   if (!form.occupation) fields.occupation = '직종을 선택하세요.';
   if (!isYear(form.businessStartYear)) fields.businessStartYear = '개업 연도를 4자리로 입력하세요.';
   if (!/^\d{1,2}$/.test(form.dependents) || Number(form.dependents) < 1)
@@ -357,6 +388,8 @@ export function buildTaxReserveRequest(
         start: (c.start as Dayjs).format('YYYY-MM'),
         end: c.end ? c.end.format('YYYY-MM') : null,
         monthlyAmount: normalizeWon(c.monthlyAmount),
+        employmentInsurance: normalizeWon(c.employmentInsurance),
+        industrialAccidentInsurance: normalizeWon(c.industrialAccidentInsurance),
       })),
       occupation: form.occupation,
       businessStartYear: Number(form.businessStartYear),
@@ -375,6 +408,7 @@ export function buildTaxReserveRequest(
       otherTaxCredits: normalizeWon(form.otherTaxCredits),
       hometownDonation: normalizeWon(form.hometownDonation),
       excludeNoBookkeepingPenalty: form.excludeNoBookkeepingPenalty,
+      laborInsurance: form.laborInsurance,
       previousYearTax: optionalWon(form.previousYearTax),
       expenses: form.expenses.map((e) => ({
         name: e.name.trim(),
@@ -407,9 +441,18 @@ function serverIssues(error: unknown): ServerIssue[] {
   return issues;
 }
 
+const CONTRACT_ERROR_FIELDS: readonly (keyof ContractRowErrors)[] = [
+  'start',
+  'end',
+  'monthlyAmount',
+  'employmentInsurance',
+  'industrialAccidentInsurance',
+];
+
 /**
  * 서버가 거절한 계약 목록 오류를 화면 칸에 맞춘다.
- * ['contracts', i, 'start' | 'end' | 'monthlyAmount']는 배열의 i번째 계약, ['contracts']는 목록 전체
+ * ['contracts', i, 'start' | 'end' | 'monthlyAmount' | 'employmentInsurance' | 'industrialAccidentInsurance']는 배열의 i번째 계약,
+ * ['contracts']는 목록 전체
  */
 export function serverContractErrors(
   error: unknown,
@@ -420,7 +463,7 @@ export function serverContractErrors(
     if (path[0] !== 'contracts') continue;
     const row = typeof path[1] === 'number' ? contracts[path[1]] : undefined;
     const field = path[2];
-    if (row && (field === 'start' || field === 'end' || field === 'monthlyAmount'))
+    if (row && typeof field === 'string' && CONTRACT_ERROR_FIELDS.includes(field as keyof ContractRowErrors))
       result.contracts[row.key] = { ...result.contracts[row.key], [field]: message };
     else result.contractList = message;
   }
@@ -460,10 +503,15 @@ export interface CashFlowRow {
   sign: '+' | '-';
 }
 
-/** 구간별 월 현금흐름: 월 입금액 − 종소세 적립 − 부가세 적립(세금계산서일 때만) − 월 지출 합계 = 월 남는 돈 */
+/** 구간별 월 현금흐름: 월 입금액 − 종소세 적립 − 부가세 적립(세금계산서일 때만) − 월 지출 합계 = 월 남는 돈. 월 입금액은 보험료를 뗀 뒤 금액이라 0보다 크면 라벨에 밝힌다 */
 export function cashFlowRows(period: TaxReservePeriod, result: TaxReserveResult): CashFlowRow[] {
   return [
-    { key: 'deposit', label: '월 입금액', amount: period.monthlyDeposit, sign: '+' },
+    {
+      key: 'deposit',
+      label: isPositive(period.monthlyLaborInsurance)
+        ? `월 입금액 (보험료 ${formatKrw(period.monthlyLaborInsurance)} 공제)`
+        : '월 입금액',
+      amount: period.monthlyDeposit, sign: '+' },
     { key: 'reserve', label: '월 종소세 적립', amount: period.monthlyReserve, sign: '-' },
     ...(isPositive(period.monthlyVat)
       ? [{ key: 'vat', label: '월 부가세 적립', amount: period.monthlyVat, sign: '-' as const }]
@@ -529,7 +577,9 @@ export function evidenceRows(r: TaxReserveResult, excludeNoBookkeepingPenalty = 
 
   const expenseNote =
     r.expenseMethod === 'BOOK'
-      ? '장부 경비 + 건강보험료'
+      ? isPositive(r.laborInsuranceYear)
+        ? '장부 경비 + 건강보험료 + 고용·산재보험료'
+        : '장부 경비 + 건강보험료'
       : r.expenseMethod === 'SIMPLE'
         ? `단순경비율 ${formatRatio(r.simpleRate)}${r.excessRate !== null ? ` (초과분 ${formatRatio(r.excessRate)})` : ''}`
         : `기준경비율 ${formatRatio(r.standardRate)}${r.multiplier !== null ? ` · 배율 ${Number(r.multiplier)}배` : ''}`;
@@ -537,6 +587,10 @@ export function evidenceRows(r: TaxReserveResult, excludeNoBookkeepingPenalty = 
   const rows: EvidenceRow[] = [
     { key: 'revenue', label: `수입 (${r.months}개월)`, value: krw(r.revenue), note: revenueBreakdown(r.periods), level: 0 },
     { key: 'expenses', label: '필요경비', value: minus(r.necessaryExpenses), note: expenseNote, level: 0 },
+    // 경비율(단순·기준)이면 보험료가 세금에 영향이 없으므로 장부일 때만 필요경비 아래에 보인다
+    ...(r.expenseMethod === 'BOOK' && isPositive(r.laborInsuranceYear)
+      ? [{ key: 'laborInsurance', label: '고용·산재보험료 (연)', value: krw(r.laborInsuranceYear), note: '필요경비에 포함', level: 1 as const }]
+      : []),
     { key: 'income', label: '소득금액', value: krw(r.incomeAmount), level: 0, emphasis: true },
     { key: 'basic', label: '기본공제', value: minus(r.basicDeduction), level: 1 },
     { key: 'pension', label: '국민연금 소득공제', value: minus(r.pensionDeduction), note: `연 납입액 ${krw(r.pensionYear)}`, level: 1 },
@@ -617,6 +671,13 @@ export function evidenceRows(r: TaxReserveResult, excludeNoBookkeepingPenalty = 
       label: `월 적립액 ${periodLabel(p)}`,
       value: krw(p.monthlyReserve),
       note: `월 계약금 ${krw(p.monthlyAmount)}`,
+      level: 1 as const,
+    })),
+    ...r.periods.filter((p) => isPositive(p.monthlyLaborInsurance)).map((p) => ({
+      key: `monthlyLaborInsurance-${p.start}`,
+      label: `고용·산재보험료 (월) ${periodLabel(p)}`,
+      value: krw(p.monthlyLaborInsurance),
+      note: '계약업체가 떼고 입금 (월 입금액에서 뺌)',
       level: 1 as const,
     })),
   ];

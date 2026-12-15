@@ -1,12 +1,19 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { TaxReservePage } from '../../src/pages/TaxReservePage';
-import { expenseSummaryResponse, taxReserveResponse, taxReserveResult, taxReserveSetting } from '../fixtures';
-import type { TaxReserveResponse } from '../../src/api/types';
+import {
+  expenseSummaryResponse,
+  taxReserveContract,
+  taxReserveResponse,
+  taxReserveResult,
+  taxReserveSetting,
+} from '../fixtures';
+import type { TaxReserveResponse, TaxReserveResult, UpdateTaxReserveRequest } from '../../src/api/types';
 import { apiError, mockApi, renderPage, requestCalls, selectOption } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
 
 const THIS_YEAR = new Date().getFullYear();
+const NO_INSURANCE = { employmentInsurance: '0', industrialAccidentInsurance: '0' };
 
 const setup = (
   response = taxReserveResponse(),
@@ -86,8 +93,8 @@ describe('TaxReservePage 설정 폼', () => {
       year: THIS_YEAR,
       businessType: 'FREELANCER',
       contracts: [
-        { start: `${THIS_YEAR}-01`, end: `${THIS_YEAR}-06`, monthlyAmount: '4000000' },
-        { start: `${THIS_YEAR}-07`, end: null, monthlyAmount: '4500000' },
+        { ...NO_INSURANCE, start: `${THIS_YEAR}-01`, end: `${THIS_YEAR}-06`, monthlyAmount: '4000000' },
+        { ...NO_INSURANCE, start: `${THIS_YEAR}-07`, end: null, monthlyAmount: '4500000' },
       ],
       occupation: 'DEVELOPER',
       businessStartYear: 2024,
@@ -106,6 +113,7 @@ describe('TaxReservePage 설정 폼', () => {
       otherTaxCredits: '0',
       hometownDonation: '0',
       excludeNoBookkeepingPenalty: false,
+      laborInsurance: false,
       previousYearTax: null,
       expenses: [
         { name: '국민연금', kind: 'NATIONAL_PENSION', monthlyAmount: '180000' },
@@ -257,7 +265,7 @@ describe('TaxReservePage 설정 폼', () => {
   });
 
   it('계약을 추가·삭제하고, 하나만 남으면 삭제할 수 없다', async () => {
-    setup(taxReserveResponse({ contracts: [{ start: `${THIS_YEAR}-01`, end: null, monthlyAmount: '3700000' }] }));
+    setup(taxReserveResponse({ contracts: [taxReserveContract({ start: `${THIS_YEAR}-01`, end: null, monthlyAmount: '3700000' })] }));
     await screen.findByLabelText(/계약 1 월 계약금/);
     expect(screen.getByRole('button', { name: '계약 1 삭제' })).toBeDisabled();
 
@@ -381,6 +389,79 @@ describe('TaxReservePage 설정 폼', () => {
     expect(screen.queryByRole('checkbox', { name: /무기장가산세 제외/ })).toBeNull();
   });
 
+  describe('특수고용 고용·산재보험 옵션', () => {
+    const LABEL = '특수고용(노무제공자) 고용·산재보험료를 계약업체가 떼고 입금';
+    const insured = (year = THIS_YEAR) => [
+      taxReserveContract({
+        start: `${year}-01`,
+        end: null,
+        monthlyAmount: '3700000',
+        employmentInsurance: '7000',
+        industrialAccidentInsurance: '3000',
+      }),
+    ];
+
+    it('체크하면 계약마다 고용보험·산재보험 칸이 보이고, 값이 저장 body에 들어간다', async () => {
+      setup();
+      const option = await screen.findByRole('checkbox', { name: LABEL });
+      expect(option).not.toBeChecked();
+      expect(
+        screen.getByText('지급명세서의 본인 부담 월 보험료를 계약마다 입력하세요. 장부 모드에서는 필요경비에 들어갑니다.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText('계약 1 고용보험 (월)')).toBeNull();
+
+      fireEvent.click(option);
+      expect(screen.getByLabelText('계약 2 산재보험 (월)')).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('계약 1 고용보험 (월)'), { target: { value: '7,000' } });
+      fireEvent.change(screen.getByLabelText('계약 1 산재보험 (월)'), { target: { value: '3000' } });
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+      await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+      const body = requestCalls('PUT', '/tax-reserve')[0].body as UpdateTaxReserveRequest;
+      expect(body.laborInsurance).toBe(true);
+      expect(body.contracts[0]).toMatchObject({ employmentInsurance: '7000', industrialAccidentInsurance: '3000' });
+      expect(body.contracts[1]).toMatchObject({ employmentInsurance: '0', industrialAccidentInsurance: '0' });
+    });
+
+    it('체크를 끄면 칸만 숨기고 laborInsurance: false로 저장하며 입력한 값은 그대로 보낸다', async () => {
+      setup(taxReserveResponse({ setting: taxReserveSetting({ laborInsurance: true }), contracts: insured() }));
+      const option = await screen.findByRole('checkbox', { name: LABEL });
+      expect(option).toBeChecked();
+      expect(screen.getByLabelText('계약 1 고용보험 (월)')).toHaveValue('7000');
+      expect(screen.getByLabelText('계약 1 산재보험 (월)')).toHaveValue('3000');
+
+      fireEvent.click(option);
+      expect(screen.queryByLabelText('계약 1 고용보험 (월)')).toBeNull();
+      expect(screen.queryByLabelText('계약 1 산재보험 (월)')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+      await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+      const body = requestCalls('PUT', '/tax-reserve')[0].body as UpdateTaxReserveRequest;
+      expect(body.laborInsurance).toBe(false);
+      expect(body.contracts[0]).toMatchObject({ employmentInsurance: '7000', industrialAccidentInsurance: '3000' });
+    });
+
+    it('옵션이 꺼진 채 저장된 보험료도 다시 켜면 채워져 있다', async () => {
+      setup(taxReserveResponse({ contracts: insured() }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: LABEL }));
+      expect(screen.getByLabelText('계약 1 고용보험 (월)')).toHaveValue('7000');
+    });
+
+    it('서버가 보험료를 400으로 거절하면 그 칸 아래에 문구를 보여 준다', async () => {
+      const issue = { path: ['contracts', 0, 'employmentInsurance'], message: '서버: 보험료 오류' };
+      setup(taxReserveResponse({ setting: taxReserveSetting({ laborInsurance: true }), contracts: insured() }), {
+        'PUT /tax-reserve': Object.assign(apiError(400, '서버: 보험료 오류'), {
+          body: { statusCode: 400, message: [issue] },
+        }),
+      });
+      await screen.findByLabelText('계약 1 고용보험 (월)');
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(screen.getAllByText('서버: 보험료 오류')).toHaveLength(2));
+      const cell = screen.getByLabelText('계약 1 고용보험 (월)').closest('.MuiFormControl-root') as HTMLElement;
+      expect(within(cell).getByText('서버: 보험료 오류')).toBeInTheDocument();
+    });
+  });
+
   it('청년창업감면 요건 안내를 접이식으로 보여 준다', async () => {
     setup();
     await screen.findByText('청년창업감면 요건 안내');
@@ -411,6 +492,47 @@ describe('TaxReservePage 결과', () => {
     expect(within(kinds).getByText('국민연금')).toBeInTheDocument();
     expect(within(kinds).getByText('생활비')).toBeInTheDocument();
     expect(within(kinds).queryByText('공과금')).toBeNull();
+  });
+
+  describe('고용·산재보험료', () => {
+    const [first, second] = taxReserveResult().periods;
+    const withInsurance = (overrides: Partial<TaxReserveResult> = {}) =>
+      taxReserveResponse({
+        setting: taxReserveSetting({ laborInsurance: true }),
+        result: taxReserveResult({
+          laborInsuranceYear: '60000',
+          periods: [{ ...first, monthlyDeposit: '3567900', monthlyLaborInsurance: '10000' }, second],
+          ...overrides,
+        }),
+      });
+
+    it('월 입금액 옆에 공제한 보험료를 밝히고, 계산 근거에 구간별 월 보험료 줄을 보여 준다', async () => {
+      setup(withInsurance());
+      expect(await screen.findByText('월 입금액 (보험료 10,000원 공제)')).toBeInTheDocument();
+      expect(screen.getByText('3,567,900원')).toBeInTheDocument();
+      // 보험료가 0인 구간은 그대로
+      expect(screen.getAllByText('월 입금액')).toHaveLength(1);
+      const row = within(evidence()).getByText('고용·산재보험료 (월) 2026-01 ~ 2026-06 (6개월)').closest('tr') as HTMLElement;
+      expect(within(row).getByText('10,000원')).toBeInTheDocument();
+      expect(within(evidence()).queryByText('고용·산재보험료 (월) 2026-07 ~ 2026-12 (6개월)')).toBeNull();
+      // 경비율이면 연 보험료 줄은 없다
+      expect(within(evidence()).queryByText('고용·산재보험료 (연)')).toBeNull();
+    });
+
+    it('장부면 필요경비 아래에 연 보험료 줄이 나온다', async () => {
+      setup(withInsurance({ expenseMethod: 'BOOK', expenseMethodReason: 'BOOK' }));
+      await screen.findByText('월 입금액 (보험료 10,000원 공제)');
+      const row = within(evidence()).getByText('고용·산재보험료 (연)').closest('tr') as HTMLElement;
+      expect(within(row).getByText('60,000원')).toBeInTheDocument();
+      expect(row.previousElementSibling).toBe(within(evidence()).getByText('필요경비').closest('tr'));
+    });
+
+    it('옵션이 꺼져 있거나 값이 0이면 보험료 표시가 없다', async () => {
+      setup();
+      await screen.findByText('지출 종류별 합계');
+      expect(screen.queryByText(/보험료 .* 공제/)).toBeNull();
+      expect(within(evidence()).queryByText(/고용·산재보험료/)).toBeNull();
+    });
   });
 
   it('세금계산서 사업자는 월 부가세 적립 줄이 나온다', async () => {
@@ -586,7 +708,7 @@ describe('TaxReservePage 연도', () => {
 
   it('연도를 바꾸면 그 연도 계약만 보이고, 입력하던 이전 연도 계약은 남지 않는다', async () => {
     setupYears({
-      [PREV]: { contracts: [{ start: `${PREV}-03`, end: `${PREV}-11`, monthlyAmount: '2500000' }] },
+      [PREV]: { contracts: [taxReserveContract({ start: `${PREV}-03`, end: `${PREV}-11`, monthlyAmount: '2500000' })] },
     });
     expect(await screen.findByLabelText(/계약 2 월 계약금/)).toHaveValue('4500000');
     fireEvent.change(screen.getByLabelText(/계약 1 월 계약금/), { target: { value: '9999999' } });
