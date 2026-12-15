@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { ConfirmDeleteDialog } from '../../src/components/ConfirmDeleteDialog';
 import { renderPage } from '../testUtils';
 
@@ -8,6 +9,8 @@ function setup({
   target = { name: '삼성전자' } as { name: string } | null,
   mutation = {} as Partial<Mutation>,
   succeed = true,
+  withDetails = true,
+  description = '삭제 안내' as ReactNode | ((t: { name: string }) => ReactNode),
 } = {}) {
   const reset = vi.fn();
   const onClose = vi.fn();
@@ -19,8 +22,8 @@ function setup({
     <ConfirmDeleteDialog
       target={target}
       title="테스트 삭제"
-      description="삭제 안내"
-      details={(t) => <p>상세 {t.name}</p>}
+      description={description}
+      details={withDetails ? (t) => <p>상세 {t.name}</p> : undefined}
       notice={() => <p>추가 안내</p>}
       mutation={{ isPending: false, error: null, reset, ...mutation }}
       run={run}
@@ -44,6 +47,18 @@ describe('ConfirmDeleteDialog', () => {
     expect(screen.getByText('삭제 안내')).toBeInTheDocument();
     expect(screen.getByText('상세 삼성전자')).toBeInTheDocument();
     expect(screen.getByText('추가 안내')).toBeInTheDocument();
+  });
+
+  it('details가 없으면 상세 박스를 그리지 않는다', () => {
+    setup({ withDetails: false });
+    expect(screen.getByText('삭제 안내')).toBeInTheDocument();
+    expect(screen.queryByText(/^상세/)).not.toBeInTheDocument();
+    expect(screen.getByText('추가 안내')).toBeInTheDocument();
+  });
+
+  it('description을 함수로 받으면 target으로 안내 문구를 만든다', () => {
+    setup({ description: (t) => `${t.name} 삭제 안내` });
+    expect(screen.getByText('삼성전자 삭제 안내')).toBeInTheDocument();
   });
 
   it('삭제에 성공하면 알림을 띄우고 reset한 뒤 닫고 onDeleted를 부른다', () => {

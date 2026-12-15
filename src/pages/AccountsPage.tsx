@@ -7,7 +7,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogContentText,
   DialogTitle,
   IconButton,
   MenuItem,
@@ -30,6 +29,7 @@ import {
 } from '../api/queries';
 import type { Account } from '../api/types';
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
+import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { useNotify } from '../components/Notifier';
 import { AccountChip, SecurityCompanySelect } from '../components/SecurityCompanySelect';
 import { ACCOUNT_TYPES, accountLabel, type AccountType } from '../lib/account';
@@ -244,50 +244,19 @@ function DeleteAccountDialog({
   accounts: readonly Account[] | undefined;
   onClose: () => void;
 }) {
-  const notify = useNotify();
   const remove = useDeleteAccount();
-  const close = () => {
-    if (remove.isPending) return;
-    remove.reset();
-    onClose();
-  };
-
-  const submit = () => {
-    if (!account) return;
-    const label = accountLabel(account, accounts);
-    remove.mutate(account.id, {
-      onSuccess: () => {
-        notify(`${label} 계좌를 삭제했습니다.`);
-        remove.reset();
-        onClose();
-      },
-    });
-  };
 
   return (
-    <Dialog open={!!account} onClose={close} fullWidth maxWidth="xs">
-      <DialogTitle>계좌를 삭제할까요?</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2}>
-          <DialogContentText>
-            {account && accountLabel(account, accounts)} 계좌를 삭제합니다. 매수 내역(매도분 포함)이 남아 있으면
-            삭제할 수 없으니, 종목 상세의 계좌 이동이나 삭제로 먼저 정리하세요.
-          </DialogContentText>
-          {remove.error && (
-            <Alert severity="error" sx={{ whiteSpace: 'pre-line' }}>
-              {remove.error.message}
-            </Alert>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={close} color="inherit" disabled={remove.isPending}>
-          취소
-        </Button>
-        <Button variant="contained" color="error" onClick={submit} loading={remove.isPending}>
-          삭제
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <ConfirmDeleteDialog
+      target={account}
+      title="계좌를 삭제할까요?"
+      description={(target) =>
+        `${accountLabel(target, accounts)} 계좌를 삭제합니다. 매수 내역(매도분 포함)이 남아 있으면 삭제할 수 없으니, 종목 상세의 계좌 이동이나 삭제로 먼저 정리하세요.`
+      }
+      mutation={remove}
+      run={(target, options) => remove.mutate(target.id, options)}
+      successMessage={(target) => `${accountLabel(target, accounts)} 계좌를 삭제했습니다.`}
+      onClose={onClose}
+    />
   );
 }
