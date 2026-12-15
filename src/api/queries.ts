@@ -472,6 +472,15 @@ export const useExpenseSummary = (year: number) =>
     queryFn: ({ signal }) => request<ExpenseSummaryResponse>('/expense-transactions/summary', { query: { year }, signal }),
   });
 
+/** DELETE /expense-transactions/:id (204). 저장한 거래 한 건을 지운다 (없거나 남의 거래면 404, id가 잘못되면 400) */
+export const useDeleteExpenseTransaction = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => request<void>(`/expense-transactions/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: EXPENSE_KEY }),
+  });
+};
+
 /** PATCH /expense-transactions/:id. 저장한 거래의 종류만 바꾼다 (없거나 남의 거래면 404) */
 export const useUpdateExpenseTransactionKind = () => {
   const queryClient = useQueryClient();

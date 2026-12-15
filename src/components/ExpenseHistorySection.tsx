@@ -1,9 +1,11 @@
+import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import {
   Box,
   Button,
   Card,
   CardContent,
   CardHeader,
+  IconButton,
   MenuItem,
   Stack,
   Table,
@@ -14,13 +16,14 @@ import {
   TablePagination,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import { BarChart } from '@mui/x-charts/BarChart';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useExpenseSummary, useExpenseTransactions, useUpdateExpenseTransactionKind } from '../api/queries';
-import type { ExpenseSummaryResponse } from '../api/types';
+import type { ExpenseSummaryResponse, ExpenseTransaction } from '../api/types';
 import { EXPENSE_KIND_COLORS } from '../lib/chart';
 import { expenseCategoryLabel } from '../lib/expenseImport';
 import {
@@ -35,6 +38,7 @@ import {
 import { numericSx } from '../lib/numericSx';
 import { EXPENSE_KINDS, taxYearOptions } from '../lib/taxReserve';
 import { EmptyState, ErrorAlert, Loading } from './common';
+import { DeleteExpenseTransactionDialog } from './DeleteExpenseTransactionDialog';
 import { ExpenseKindSelect } from './ExpenseKindSelect';
 import { useNotify } from './Notifier';
 
@@ -42,7 +46,7 @@ const ROWS_PER_PAGE = 50;
 
 /**
  * 저장된 지출 내역: 연도를 고르면 월별·종류별 합계(막대 차트와 표)를 보이고, 월을 고르면 그달 거래 목록을 보인다.
- * 거래 목록에서 종류를 바꾸면 저장해 월 합계와 세금 적립 채우기에도 반영된다
+ * 거래 목록에서 종류를 바꾸거나 거래를 삭제하면 저장해 월 합계와 세금 적립 채우기에도 반영된다
  */
 export function ExpenseHistorySection() {
   const currentYear = dayjs().year();
@@ -216,12 +220,16 @@ function MonthTable({
   );
 }
 
-/** 고른 달의 거래 목록. 종류를 바꾸면 PATCH로 저장한다 (달을 바꾸면 key로 새로 그려 첫 페이지부터) */
+/** 고른 달의 거래 목록. 종류를 바꾸면 PATCH로 저장하고, 삭제 아이콘은 확인 대화상자를 거쳐 지운다 (달을 바꾸면 key로 새로 그려 첫 페이지부터) */
 function MonthTransactions({ year, month }: { year: number; month: string }) {
   const notify = useNotify();
   const { data, error, refetch, isLoading } = useExpenseTransactions(year, Number(month.slice(5)));
   const update = useUpdateExpenseTransactionKind();
   const [page, setPage] = useState(0);
+  const [deleting, setDeleting] = useState<ExpenseTransaction | null>(null);
+  // 마지막 쪽의 거래를 모두 지우면 남은 마지막 쪽으로 돌아온다
+  const lastPage = Math.max(0, Math.ceil((data?.length ?? 0) / ROWS_PER_PAGE) - 1);
+  const currentPage = Math.min(page, lastPage);
 
   return (
     <Box sx={{ mt: 2, borderTop: 1, borderColor: 'divider' }}>
@@ -248,10 +256,11 @@ function MonthTransactions({ year, month }: { year: number; month: string }) {
                   <TableCell>결제수단</TableCell>
                   <TableCell align="right">금액</TableCell>
                   <TableCell>종류</TableCell>
+                  <TableCell align="right">삭제</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {data.slice(page * ROWS_PER_PAGE, (page + 1) * ROWS_PER_PAGE).map((t) => {
+                {data.slice(currentPage * ROWS_PER_PAGE, (currentPage + 1) * ROWS_PER_PAGE).map((t) => {
                   const saving = update.isPending && update.variables?.id === t.id;
                   return (
                     <TableRow key={t.id} hover>
@@ -275,6 +284,17 @@ function MonthTransactions({ year, month }: { year: number; month: string }) {
                           disabled={saving}
                         />
                       </TableCell>
+                      <TableCell align="right">
+                        <Tooltip title="거래 삭제">
+                          <IconButton
+                            size="small"
+                            aria-label={`${formatOccurredAt(t.occurredAt)} ${t.content || t.category} 거래 삭제`}
+                            onClick={() => setDeleting(t)}
+                          >
+                            <DeleteOutline fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </TableCell>
                     </TableRow>
                   );
                 })}
@@ -284,7 +304,7 @@ function MonthTransactions({ year, month }: { year: number; month: string }) {
           <TablePagination
             component="div"
             count={data.length}
-            page={page}
+            page={currentPage}
             onPageChange={(_, next) => setPage(next)}
             rowsPerPage={ROWS_PER_PAGE}
             rowsPerPageOptions={[ROWS_PER_PAGE]}
@@ -292,6 +312,7 @@ function MonthTransactions({ year, month }: { year: number; month: string }) {
           />
         </>
       )}
+      <DeleteExpenseTransactionDialog transaction={deleting} onClose={() => setDeleting(null)} />
     </Box>
   );
 }

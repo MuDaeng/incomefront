@@ -128,6 +128,52 @@ describe('ExpensesPage 파일 올리기', () => {
     expect(screen.getByText('미리보기')).toBeInTheDocument();
   });
 
+  it('저축·투자 거래는 미리보기에서 처음부터 제외되고, 안내를 보이며, 등록 본문에서 빠진다', async () => {
+    setup({ 'POST /expense-transactions/import': { deletedCount: 0, insertedCount: 1 } });
+    await upload([
+      FILE_ROWS[0],
+      { date: '2026-03-10', amount: -1000000, category: '금융', subcategory: '증권/투자', content: '6064152899286', paymentMethod: '은행B' },
+    ]);
+    expect(screen.getByText(/저축·투자 거래 1건은 기본으로 제외했습니다/)).toBeInTheDocument();
+    expect(screen.getByLabelText('2행 제외')).not.toBeChecked();
+    expect(screen.getByLabelText('3행 제외')).toBeChecked();
+    // 지출 건수·합계는 제외를 반영하고, 기간은 파일의 모든 지출 거래 기준이다
+    expect(screen.getByText('지출 거래').nextSibling).toHaveTextContent('1건 (1건 제외 선택)');
+    expect(screen.getByText('기타 합계').nextSibling).toHaveTextContent('0원');
+    expect(screen.getByText('생활비 합계').nextSibling).toHaveTextContent('12,000원');
+    expect(screen.getByRole('combobox', { name: '3행 종류' })).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(screen.getByLabelText(/2026-03-05~2026-03-10 기간의 기존 지출 거래를 덮어씁니다/));
+    fireEvent.click(screen.getByRole('button', { name: /지출 1건 등록/ }));
+    await screen.findByText(/등록한 거래 1건/);
+    const body = requestCalls('POST', '/expense-transactions/import')[0].body as { from: string; to: string; transactions: { content: string }[] };
+    expect(body.from).toBe('2026-03-05');
+    expect(body.to).toBe('2026-03-10');
+    expect(body.transactions.map((t) => t.content)).toEqual(['가짜식당']);
+  });
+
+  it('제외 체크를 풀면 저축·투자 거래도 기타 종류로 등록할 수 있다', async () => {
+    setup();
+    await upload([
+      { date: '2026-03-10', amount: -1000000, category: '금융', subcategory: '증권/투자', content: '6064152899286', paymentMethod: '은행B' },
+    ]);
+    expect(screen.getByRole('button', { name: /지출 0건 등록/ })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText('2행 제외'));
+    expect(screen.getByText('기타 합계').nextSibling).toHaveTextContent('1,000,000원');
+    fireEvent.click(screen.getByLabelText(/기간의 기존 지출 거래를 덮어씁니다/));
+    fireEvent.click(screen.getByRole('button', { name: /지출 1건 등록/ }));
+    await waitFor(() => expect(requestCalls('POST', '/expense-transactions/import')).toHaveLength(1));
+    expect(requestCalls('POST', '/expense-transactions/import')[0].body).toMatchObject({
+      transactions: [{ content: '6064152899286', amount: '1000000', kind: 'OTHER' }],
+    });
+  });
+
+  it('저축·투자 거래가 없으면 안내를 보이지 않는다', async () => {
+    setup();
+    await upload(FILE_ROWS);
+    expect(screen.queryByText(/기본으로 제외했습니다/)).toBeNull();
+  });
+
   it('모두 제외하면 등록할 수 없다', async () => {
     setup();
     await upload([FILE_ROWS[0]]);
@@ -196,6 +242,57 @@ describe('ExpensesPage 저장된 내역', () => {
     await waitFor(() => expect(requestCalls('GET', '/expense-transactions')).toHaveLength(2));
     expect(requestCalls('GET', '/expense-transactions/summary').length).toBeGreaterThan(1);
     expect(screen.getByRole('combobox', { name: `${THIS_YEAR}.03.05 19:08 가짜월세 종류` })).toHaveTextContent('기타');
+  });
+
+  it('삭제 아이콘을 누르고 확인하면 DELETE를 보내고 목록·합계를 다시 조회한다', async () => {
+    let deleted = false;
+    setup({
+      'GET /expense-transactions': () => (deleted ? [] : [expenseTransaction({ content: '6064152899286', amount: '1000000' })]),
+      'DELETE /expense-transactions/1': () => {
+        deleted = true;
+        return undefined;
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: `${THIS_YEAR}년 3월` }));
+    const list = await screen.findByRole('table', { name: `${THIS_YEAR}년 3월 거래` });
+    fireEvent.click(within(list).getByRole('button', { name: `${THIS_YEAR}.03.05 19:08 6064152899286 거래 삭제` }));
+
+    const dialog = await screen.findByRole('dialog', { name: '지출 거래 삭제' });
+    expect(within(dialog).getByText(`${THIS_YEAR}.03.05 19:08`)).toBeInTheDocument();
+    expect(within(dialog).getByText('6064152899286')).toBeInTheDocument();
+    expect(within(dialog).getByText('1,000,000원')).toBeInTheDocument();
+    expect(within(dialog).getByText('같은 기간 파일을 다시 등록하면 이 거래도 다시 들어옵니다.')).toBeInTheDocument();
+    expect(requestCalls('DELETE', '/expense-transactions/1')).toHaveLength(0);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
+    await waitFor(() => expect(requestCalls('DELETE', '/expense-transactions/1')).toHaveLength(1));
+    expect(await screen.findByText(/6064152899286 거래를 삭제했습니다/)).toBeInTheDocument();
+    await waitFor(() => expect(requestCalls('GET', '/expense-transactions')).toHaveLength(2));
+    expect(requestCalls('GET', '/expense-transactions/summary').length).toBeGreaterThan(1);
+    expect(await screen.findByText('이 달에 저장된 거래가 없어요')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('삭제 확인에서 취소하면 DELETE를 보내지 않는다', async () => {
+    setup({ 'GET /expense-transactions': [expenseTransaction()] });
+    fireEvent.click(await screen.findByRole('button', { name: `${THIS_YEAR}년 3월` }));
+    fireEvent.click(await screen.findByRole('button', { name: `${THIS_YEAR}.03.05 19:08 가짜월세 거래 삭제` }));
+    const dialog = await screen.findByRole('dialog', { name: '지출 거래 삭제' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(requestCalls('DELETE', '/expense-transactions/1')).toHaveLength(0);
+  });
+
+  it('삭제가 실패하면 대화상자에 오류를 보이고 닫지 않는다', async () => {
+    setup({
+      'GET /expense-transactions': [expenseTransaction()],
+      'DELETE /expense-transactions/1': apiError(404, '지출 거래를 찾을 수 없습니다.'),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: `${THIS_YEAR}년 3월` }));
+    fireEvent.click(await screen.findByRole('button', { name: `${THIS_YEAR}.03.05 19:08 가짜월세 거래 삭제` }));
+    const dialog = await screen.findByRole('dialog', { name: '지출 거래 삭제' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
+    expect(await within(dialog).findByText('지출 거래를 찾을 수 없습니다.')).toBeInTheDocument();
   });
 
   it('종류 변경이 실패하면 오류를 알린다', async () => {

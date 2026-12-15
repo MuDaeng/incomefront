@@ -3,6 +3,7 @@ import {
   buildExpenseImportRequest,
   classifyExpense,
   expenseCategoryLabel,
+  isSavingsTransfer,
   MAX_IMPORT_TRANSACTIONS,
   parseBanksaladSheet,
   readBanksaladFile,
@@ -60,6 +61,33 @@ const header = BANKSALAD_HEADER;
 const dateCell = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const timeCell = (time: string) => new Date(Date.UTC(1899, 11, 30) + excelTime(time) * 86_400_000);
 const sheet = (...rows: SheetData): SheetData => [header, ...rows];
+
+describe('isSavingsTransfer', () => {
+  const is = (category: string, subcategory: string | null) => isSavingsTransfer({ category, subcategory });
+
+  it('대분류가 금융이고 소분류에 증권·투자·저축·예금·적금이 있으면 저축·투자 이동', () => {
+    expect(is('금융', '증권/투자')).toBe(true);
+    expect(is('금융', '저축')).toBe(true);
+    expect(is('금융', '예금')).toBe(true);
+    expect(is('금융', '적금')).toBe(true);
+    expect(is('금융', '청약저축')).toBe(true);
+  });
+
+  it('금융이어도 보험·세금 같은 다른 소분류나 소분류가 없으면 아니다', () => {
+    expect(is('금융', '보험')).toBe(false);
+    expect(is('금융', '세금/과태료')).toBe(false);
+    expect(is('금융', null)).toBe(false);
+  });
+
+  it('대분류가 금융이 아니면 소분류에 단어가 있어도 아니다', () => {
+    expect(is('식비', '투자')).toBe(false);
+    expect(is('미분류', '예금')).toBe(false);
+  });
+
+  it('종류는 기타로 분류된다 (계좌번호만 있는 내용)', () => {
+    expect(classifyExpense({ category: '금융', subcategory: '증권/투자', content: '6064152899286' })).toBe('OTHER');
+  });
+});
 
 describe('parseBanksaladSheet', () => {
   it('지출만 남기고 부호를 뒤집는다 (지출 양수, 환불 음수), 이체·수입·금액 0은 뺀다', () => {

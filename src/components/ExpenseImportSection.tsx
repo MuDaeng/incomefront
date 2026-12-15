@@ -23,6 +23,7 @@ import type { ImportExpenseTransactionsResponse, MonthlyExpenseKind } from '../a
 import {
   buildExpenseImportRequest,
   expenseCategoryLabel,
+  isSavingsTransfer,
   MAX_IMPORT_TRANSACTIONS,
   readBanksaladFile,
   sumByKind,
@@ -60,6 +61,7 @@ export function ExpenseImportSection() {
   const included = useMemo(() => rows.filter((r) => !excluded.has(r.row)), [rows, excluded]);
   const totals = useMemo(() => sumByKind(included), [included]);
   const tooMany = included.length > MAX_IMPORT_TRANSACTIONS;
+  const savingsCount = useMemo(() => rows.filter(isSavingsTransfer).length, [rows]);
 
   const readFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -80,7 +82,8 @@ export function ExpenseImportSection() {
     setError(null);
     setParsed(read.data);
     setRows(read.data.rows);
-    setExcluded(new Set());
+    // 예금·투자로 옮긴 돈은 지출이 아니라서 처음부터 제외로 둔다 (체크를 풀면 등록할 수 있다)
+    setExcluded(new Set(read.data.rows.filter(isSavingsTransfer).map((r) => r.row)));
     setConfirmed(false);
     setPage(0);
   };
@@ -186,6 +189,12 @@ export function ExpenseImportSection() {
                   ))}
                 </Grid>
               </Grid>
+              {savingsCount > 0 && (
+                <Alert severity="info" sx={{ mt: 2 }}>
+                  저축·투자 거래 {savingsCount}건은 기본으로 제외했습니다. 예금·적금·증권 계좌로 옮긴 돈이라 지출이 아니기 때문입니다. 등록하려면
+                  제외 체크를 풀어 주세요.
+                </Alert>
+              )}
             </CardContent>
           </Card>
 

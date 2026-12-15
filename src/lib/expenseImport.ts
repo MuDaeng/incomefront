@@ -74,6 +74,16 @@ export type ParseExpenseFileResult = { ok: true; data: ParsedExpenseFile } | { o
 /** 세무서에 낸 세금 납부를 가르는 내용 단어 (예: "관악(145)부가세", "관악(145)종합세") */
 const TAX_PAYMENT_KEYWORDS = ['부가세', '종합세', '세무서'];
 
+/** 대분류가 금융일 때 소분류에 이 단어가 있으면 저축·투자로 돈을 옮긴 것이다 (예: "증권/투자") */
+const SAVINGS_SUBCATEGORY_KEYWORDS = ['증권', '투자', '저축', '예금', '적금'];
+
+/**
+ * 예금·적금·증권 계좌로 옮긴 돈인지. 뱅크샐러드가 지출로 적지만 쓴 돈이 아니라 내 자산으로 이동한 것이라,
+ * 미리보기에서 처음부터 제외 체크를 켜 둔다 (월 지출·세금 적립 채우기에 섞이지 않게). 사용자가 체크를 풀면 등록할 수 있다
+ */
+export const isSavingsTransfer = ({ category, subcategory }: { category: string; subcategory: string | null }): boolean =>
+  category === '금융' && SAVINGS_SUBCATEGORY_KEYWORDS.some((word) => (subcategory ?? '').includes(word));
+
 /**
  * 종류 자동 분류. 위에서부터 첫 규칙이 적용된다.
  * 세무서에 낸 부가세·종합소득세는 뱅크샐러드가 관리비로 분류하기도 하는데,
@@ -103,6 +113,7 @@ export function classifyExpense({
   ) {
     return 'FIXED';
   }
+  // 저축·투자 이동(isSavingsTransfer)도 여기서 기타가 된다
   if (category === '금융') return 'OTHER';
   return 'LIVING';
 }
