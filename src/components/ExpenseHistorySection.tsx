@@ -261,9 +261,12 @@ function MonthTransactions({ year, month }: { year: number; month: string }) {
               </TableHead>
               <TableBody>
                 {data.slice(currentPage * ROWS_PER_PAGE, (currentPage + 1) * ROWS_PER_PAGE).map((t) => {
-                  const saving = update.isPending && update.variables?.id === t.id;
+                  const saving =
+                    update.isPending &&
+                    update.variables?.occurredAt === t.occurredAt &&
+                    update.variables.sequence === t.sequence;
                   return (
-                    <TableRow key={t.id} hover>
+                    <TableRow key={`${t.occurredAt}#${t.sequence}`} hover>
                       <TableCell sx={numericSx}>{formatOccurredAt(t.occurredAt)}</TableCell>
                       <TableCell>{t.content || '-'}</TableCell>
                       <TableCell>{expenseCategoryLabel(t)}</TableCell>
@@ -276,7 +279,7 @@ function MonthTransactions({ year, month }: { year: number; month: string }) {
                           value={saving && update.variables ? update.variables.kind : t.kind}
                           onChange={(kind) =>
                             update.mutate(
-                              { id: t.id, kind },
+                              { occurredAt: t.occurredAt, sequence: t.sequence, kind },
                               { onError: (e) => notify(`종류를 바꾸지 못했습니다.\n${e.message}`, 'error') },
                             )
                           }

@@ -979,11 +979,12 @@ export interface UpdateTaxReserveRequest {
   expenses: TaxReserveExpenseRequest[];
 }
 
-/** 뱅크샐러드 지출 거래 한 건. 금액은 원 단위 정수 문자열 (지출 양수, 환불 음수) */
+/** 뱅크샐러드 지출 거래 한 건. 금액은 원 단위 정수 문자열 (지출 양수, 환불 음수). 고유 키는 occurredAt + sequence */
 export interface ExpenseTransaction {
-  id: number;
-  /** KST 벽시계 시각 'YYYY-MM-DDTHH:mm:ss' (시간대 표기 없음) */
+  /** KST 벽시계 시각 'YYYY-MM-DDTHH:mm:ss' (시간대 표기 없음). 변경·삭제 요청에는 받은 값을 그대로 보낸다 */
   occurredAt: string;
+  /** 같은 occurredAt 안에서 1부터 매긴 순번. sequence만으로는 중복되니 occurredAt과 함께 키로 쓴다 */
+  sequence: number;
   category: string;
   subcategory: string | null;
   content: string;
@@ -992,7 +993,10 @@ export interface ExpenseTransaction {
   kind: MonthlyExpenseKind;
 }
 
-/** POST /expense-transactions/import 의 거래 한 건 (id 없음). amount는 0이 아닌 정수 문자열(음수 허용) */
+/** PATCH·DELETE /expense-transactions 가 거래 한 건을 가리키는 키 */
+export type ExpenseTransactionKey = Pick<ExpenseTransaction, 'occurredAt' | 'sequence'>;
+
+/** POST /expense-transactions/import 의 거래 한 건 (sequence 없음, 서버가 매긴다). amount는 0이 아닌 정수 문자열(음수 허용) */
 export interface ImportExpenseTransaction {
   /** 'YYYY-MM-DDTHH:mm:ss' (KST), 날짜가 from~to 안 */
   occurredAt: string;

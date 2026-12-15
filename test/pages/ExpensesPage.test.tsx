@@ -351,11 +351,15 @@ describe('ExpensesPage 저장된 내역', () => {
     expect(await screen.findByText(`${THIS_YEAR - 1}년에 저장된 지출 거래가 없어요`)).toBeInTheDocument();
   });
 
-  it('월을 고르면 그달 거래를 조회하고, 종류를 바꾸면 저장한 뒤 다시 조회한다', async () => {
+  it('월을 고르면 그달 거래를 조회하고, 같은 일시 거래의 종류를 바꾸면 그 거래의 키로 저장한 뒤 다시 조회한다', async () => {
     let kind: 'FIXED' | 'OTHER' = 'FIXED';
     setup({
-      'GET /expense-transactions': () => [expenseTransaction({ kind })],
-      'PATCH /expense-transactions/1': (o: { body?: unknown }) => {
+      // 일시가 같은 두 거래: 월세는 sequence 1, 관리비는 sequence 2
+      'GET /expense-transactions': () => [
+        expenseTransaction({ sequence: 2, content: '가짜관리비', amount: '50000', kind: 'FIXED' }),
+        expenseTransaction({ kind }),
+      ],
+      'PATCH /expense-transactions': (o: { body?: unknown }) => {
         kind = (o.body as { kind: 'OTHER' }).kind;
         return expenseTransaction({ kind });
       },
@@ -363,24 +367,55 @@ describe('ExpensesPage 저장된 내역', () => {
     fireEvent.click(await screen.findByRole('button', { name: `${THIS_YEAR}년 3월` }));
     const list = await screen.findByRole('table', { name: `${THIS_YEAR}년 3월 거래` });
     expect(requestCalls('GET', '/expense-transactions')[0].query).toEqual({ year: THIS_YEAR, month: 3 });
-    expect(within(list).getByText(`${THIS_YEAR}.03.05 19:08`)).toBeInTheDocument();
+    expect(within(list).getAllByText(`${THIS_YEAR}.03.05 19:08`)).toHaveLength(2);
     expect(within(list).getByText('가짜월세')).toBeInTheDocument();
     expect(within(list).getByText('700,000원')).toBeInTheDocument();
 
     selectOption(`${THIS_YEAR}.03.05 19:08 가짜월세 종류`, '기타');
-    await waitFor(() => expect(requestCalls('PATCH', '/expense-transactions/1')).toHaveLength(1));
-    expect(requestCalls('PATCH', '/expense-transactions/1')[0].body).toEqual({ kind: 'OTHER' });
+    await waitFor(() => expect(requestCalls('PATCH', '/expense-transactions')).toHaveLength(1));
+    expect(requestCalls('PATCH', '/expense-transactions')[0].body).toEqual({
+      occurredAt: `${THIS_YEAR}-03-05T19:08:06`,
+      sequence: 1,
+      kind: 'OTHER',
+    });
     // 변경 뒤 목록과 합계를 다시 조회한다
     await waitFor(() => expect(requestCalls('GET', '/expense-transactions')).toHaveLength(2));
     expect(requestCalls('GET', '/expense-transactions/summary').length).toBeGreaterThan(1);
     expect(screen.getByRole('combobox', { name: `${THIS_YEAR}.03.05 19:08 가짜월세 종류` })).toHaveTextContent('기타');
+    expect(screen.getByRole('combobox', { name: `${THIS_YEAR}.03.05 19:08 가짜관리비 종류` })).toHaveTextContent('고정비');
+  });
+
+  it('종류를 저장하는 동안에는 일시가 같은 다른 거래가 아니라 그 거래의 선택만 비활성이다', async () => {
+    let finish: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    setup({
+      'GET /expense-transactions': [
+        expenseTransaction({ sequence: 2, content: '가짜관리비', amount: '50000' }),
+        expenseTransaction(),
+      ],
+      'PATCH /expense-transactions': () => pending.then(() => expenseTransaction({ kind: 'OTHER' })),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: `${THIS_YEAR}년 3월` }));
+    await screen.findByRole('table', { name: `${THIS_YEAR}년 3월 거래` });
+    selectOption(`${THIS_YEAR}.03.05 19:08 가짜월세 종류`, '기타');
+
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: `${THIS_YEAR}.03.05 19:08 가짜월세 종류` })).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(screen.getByRole('combobox', { name: `${THIS_YEAR}.03.05 19:08 가짜관리비 종류` })).not.toHaveAttribute('aria-disabled', 'true');
+    finish();
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: `${THIS_YEAR}.03.05 19:08 가짜월세 종류` })).not.toHaveAttribute('aria-disabled', 'true'),
+    );
   });
 
   it('삭제 아이콘을 누르고 확인하면 DELETE를 보내고 목록·합계를 다시 조회한다', async () => {
     let deleted = false;
     setup({
       'GET /expense-transactions': () => (deleted ? [] : [expenseTransaction({ content: '6064152899286', amount: '1000000' })]),
-      'DELETE /expense-transactions/1': () => {
+      'DELETE /expense-transactions': () => {
         deleted = true;
         return undefined;
       },
@@ -394,10 +429,14 @@ describe('ExpensesPage 저장된 내역', () => {
     expect(within(dialog).getByText('6064152899286')).toBeInTheDocument();
     expect(within(dialog).getByText('1,000,000원')).toBeInTheDocument();
     expect(within(dialog).getByText('같은 기간 파일을 다시 등록하면 이 거래도 다시 들어옵니다.')).toBeInTheDocument();
-    expect(requestCalls('DELETE', '/expense-transactions/1')).toHaveLength(0);
+    expect(requestCalls('DELETE', '/expense-transactions')).toHaveLength(0);
 
     fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-    await waitFor(() => expect(requestCalls('DELETE', '/expense-transactions/1')).toHaveLength(1));
+    await waitFor(() => expect(requestCalls('DELETE', '/expense-transactions')).toHaveLength(1));
+    expect(requestCalls('DELETE', '/expense-transactions')[0].query).toEqual({
+      occurredAt: `${THIS_YEAR}-03-05T19:08:06`,
+      sequence: 1,
+    });
     expect(await screen.findByText(/6064152899286 거래를 삭제했습니다/)).toBeInTheDocument();
     await waitFor(() => expect(requestCalls('GET', '/expense-transactions')).toHaveLength(2));
     expect(requestCalls('GET', '/expense-transactions/summary').length).toBeGreaterThan(1);
@@ -412,13 +451,13 @@ describe('ExpensesPage 저장된 내역', () => {
     const dialog = await screen.findByRole('dialog', { name: '지출 거래 삭제' });
     fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(requestCalls('DELETE', '/expense-transactions/1')).toHaveLength(0);
+    expect(requestCalls('DELETE', '/expense-transactions')).toHaveLength(0);
   });
 
   it('삭제가 실패하면 대화상자에 오류를 보이고 닫지 않는다', async () => {
     setup({
       'GET /expense-transactions': [expenseTransaction()],
-      'DELETE /expense-transactions/1': apiError(404, '지출 거래를 찾을 수 없습니다.'),
+      'DELETE /expense-transactions': apiError(404, '지출 거래를 찾을 수 없습니다.'),
     });
     fireEvent.click(await screen.findByRole('button', { name: `${THIS_YEAR}년 3월` }));
     fireEvent.click(await screen.findByRole('button', { name: `${THIS_YEAR}.03.05 19:08 가짜월세 거래 삭제` }));
@@ -430,7 +469,7 @@ describe('ExpensesPage 저장된 내역', () => {
   it('종류 변경이 실패하면 오류를 알린다', async () => {
     setup({
       'GET /expense-transactions': [expenseTransaction()],
-      'PATCH /expense-transactions/1': apiError(404, '거래를 찾을 수 없습니다.'),
+      'PATCH /expense-transactions': apiError(404, '거래를 찾을 수 없습니다.'),
     });
     fireEvent.click(await screen.findByRole('button', { name: `${THIS_YEAR}년 3월` }));
     await screen.findByRole('table', { name: `${THIS_YEAR}년 3월 거래` });

@@ -537,8 +537,8 @@ export const expenseSummaryResponse = (overrides: Partial<ExpenseSummaryResponse
 });
 
 export const expenseTransaction = (overrides: Partial<ExpenseTransaction> = {}): ExpenseTransaction => ({
-  id: 1,
   occurredAt: `${new Date().getFullYear()}-03-05T19:08:06`,
+  sequence: 1,
   category: '주거/통신',
   subcategory: '월세',
   content: '가짜월세',

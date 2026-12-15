@@ -26,6 +26,7 @@ import type {
   DividendMetricsResponse,
   ExpenseSummaryResponse,
   ExpenseTransaction,
+  ExpenseTransactionKey,
   ImportExpenseTransactionsRequest,
   ImportExpenseTransactionsResponse,
   MonthlyExpenseKind,
@@ -472,21 +473,22 @@ export const useExpenseSummary = (year: number) =>
     queryFn: ({ signal }) => request<ExpenseSummaryResponse>('/expense-transactions/summary', { query: { year }, signal }),
   });
 
-/** DELETE /expense-transactions/:id (204). 저장한 거래 한 건을 지운다 (없거나 남의 거래면 404, id가 잘못되면 400) */
+/** DELETE /expense-transactions?occurredAt=&sequence= (204). 저장한 거래 한 건을 지운다 (없거나 남의 거래면 404) */
 export const useDeleteExpenseTransaction = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => request<void>(`/expense-transactions/${id}`, { method: 'DELETE' }),
+    mutationFn: ({ occurredAt, sequence }: ExpenseTransactionKey) =>
+      request<void>('/expense-transactions', { method: 'DELETE', query: { occurredAt, sequence } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: EXPENSE_KEY }),
   });
 };
 
-/** PATCH /expense-transactions/:id. 저장한 거래의 종류만 바꾼다 (없거나 남의 거래면 404) */
+/** PATCH /expense-transactions. occurredAt+sequence로 정한 저장 거래의 종류만 바꾼다 (없거나 남의 거래면 404) */
 export const useUpdateExpenseTransactionKind = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, kind }: { id: number; kind: MonthlyExpenseKind }) =>
-      request<ExpenseTransaction>(`/expense-transactions/${id}`, { method: 'PATCH', body: { kind } }),
+    mutationFn: (body: ExpenseTransactionKey & { kind: MonthlyExpenseKind }) =>
+      request<ExpenseTransaction>('/expense-transactions', { method: 'PATCH', body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: EXPENSE_KEY }),
   });
 };

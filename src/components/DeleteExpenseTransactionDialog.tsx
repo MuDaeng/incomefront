@@ -29,7 +29,7 @@ export function DeleteExpenseTransactionDialog({
       )}
       notice={() => <Alert severity="info">같은 기간 파일을 다시 등록하면 이 거래도 다시 들어옵니다.</Alert>}
       mutation={remove}
-      run={(t, options) => remove.mutate(t.id, options)}
+      run={(t, options) => remove.mutate(t, options)}
       successMessage={(t) => `${formatOccurredAt(t.occurredAt)} ${t.content || t.category} 거래를 삭제했습니다.`}
       onClose={onClose}
     />
