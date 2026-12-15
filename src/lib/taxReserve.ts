@@ -53,8 +53,8 @@ export const EXPENSE_METHOD_REASON_LABEL: Record<TaxExpenseMethodReason, string>
   BOOK: '장부',
 };
 
-/** 금액 입력의 한도: 백엔드 wonAmount(/^\d{1,15}$/) */
-const WON_MAX_DIGITS = 15;
+/** 금액 입력의 한도: 백엔드 wonAmount(/^\d{1,14}$/, DECIMAL(20, 6)의 정수 자릿수) */
+const WON_MAX_DIGITS = 14;
 const NAME_MAX = 50;
 /** 월 지출 항목 최대 개수 (백엔드 expenses 배열 한도) */
 export const EXPENSE_MAX = 100;
@@ -344,7 +344,7 @@ const CONTRACT_END_ORDER = '계약 종료 월은 시작 월과 같거나 이후�
 const CONTRACT_OVERLAP = '다른 계약과 기간이 겹칩니다.';
 /** 월 보험료는 비우면 0, 값이 있으면 0 이상 정수 (백엔드 wonAmount와 같다) */
 const INSURANCE_NOT_WON = '0 이상 정수로 입력하세요.';
-const isWon = (value: string): boolean => value === '' || /^\d{1,15}$/.test(value);
+const isWon = (value: string): boolean => value === '' || /^\d{1,14}$/.test(value);
 /** 계약의 시작·종료 월은 저장하는 연도 안이어야 한다 (백엔드와 같은 문구) */
 const contractOutOfYear = (year: number): string => `${year}년 안의 월이어야 합니다.`;
 

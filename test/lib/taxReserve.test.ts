@@ -28,10 +28,10 @@ import {
 import { taxReserveContract, taxReserveResult, taxReserveSetting } from '../fixtures';
 
 describe('sanitizeWon', () => {
-  it('숫자가 아닌 글자를 지우고 15자리까지만 남긴다', () => {
+  it('숫자가 아닌 글자를 지우고 14자리까지만 남긴다', () => {
     expect(sanitizeWon('1,234,567원')).toBe('1234567');
     expect(sanitizeWon('-12.5')).toBe('125');
-    expect(sanitizeWon('1234567890123456789')).toBe('123456789012345');
+    expect(sanitizeWon('1234567890123456789')).toBe('12345678901234');
     expect(sanitizeWon('')).toBe('');
   });
 });
@@ -530,11 +530,11 @@ describe('laborInsuranceOf', () => {
     expect(laborInsuranceOf('-100')).toEqual(zero);
   });
 
-  it('15자리 최대 금액도 정확하다 (부동소수 오차 없음)', () => {
-    // 999,999,999,999,999 x 0.791 = 790,999,999,999,999.2 → 790,999,999,999,999 → 고용 6,327,999,999,999.99 · 산재 2,214,799,999,999.99
-    expect(laborInsuranceOf('999999999999999')).toEqual({
-      employmentInsurance: '6327999999990',
-      industrialAccidentInsurance: '2214799999990',
+  it('14자리 최대 금액도 정확하다 (부동소수 오차 없음)', () => {
+    // 99,999,999,999,999 x 0.791 = 79,099,999,999,999.2 → 79,099,999,999,999 → 고용 632,799,999,999.99 · 산재 221,479,999,999.99
+    expect(laborInsuranceOf('99999999999999')).toEqual({
+      employmentInsurance: '632799999990',
+      industrialAccidentInsurance: '221479999990',
     });
   });
 });
