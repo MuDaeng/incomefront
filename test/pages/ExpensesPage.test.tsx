@@ -135,13 +135,14 @@ describe('ExpensesPage 파일 올리기', () => {
       { date: '2026-03-10', amount: -1000000, category: '금융', subcategory: '증권/투자', content: '6064152899286', paymentMethod: '은행B' },
     ]);
     expect(screen.getByText(/저축·투자 거래 1건은 기본으로 제외했습니다/)).toBeInTheDocument();
-    expect(screen.getByLabelText('2행 제외')).not.toBeChecked();
-    expect(screen.getByLabelText('3행 제외')).toBeChecked();
+    const table = screen.getByRole('table', { name: '미리보기 거래' });
+    expect(within(table).getByLabelText('2행 제외')).not.toBeChecked();
+    expect(within(table).getByLabelText('3행 제외')).toBeChecked();
     // 지출 건수·합계는 제외를 반영하고, 기간은 파일의 모든 지출 거래 기준이다
     expect(screen.getByText('지출 거래').nextSibling).toHaveTextContent('1건 (1건 제외 선택)');
     expect(screen.getByText('기타 합계').nextSibling).toHaveTextContent('0원');
     expect(screen.getByText('생활비 합계').nextSibling).toHaveTextContent('12,000원');
-    expect(screen.getByRole('combobox', { name: '3행 종류' })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(table).getByRole('combobox', { name: '3행 종류' })).toHaveAttribute('aria-disabled', 'true');
 
     fireEvent.click(screen.getByLabelText(/2026-03-05~2026-03-10 기간의 기존 지출 거래를 덮어씁니다/));
     fireEvent.click(screen.getByRole('button', { name: /지출 1건 등록/ }));
@@ -158,7 +159,7 @@ describe('ExpensesPage 파일 올리기', () => {
       { date: '2026-03-10', amount: -1000000, category: '금융', subcategory: '증권/투자', content: '6064152899286', paymentMethod: '은행B' },
     ]);
     expect(screen.getByRole('button', { name: /지출 0건 등록/ })).toBeDisabled();
-    fireEvent.click(screen.getByLabelText('2행 제외'));
+    fireEvent.click(within(screen.getByRole('table', { name: '미리보기 거래' })).getByLabelText('2행 제외'));
     expect(screen.getByText('기타 합계').nextSibling).toHaveTextContent('1,000,000원');
     fireEvent.click(screen.getByLabelText(/기간의 기존 지출 거래를 덮어씁니다/));
     fireEvent.click(screen.getByRole('button', { name: /지출 1건 등록/ }));
@@ -180,6 +181,137 @@ describe('ExpensesPage 파일 올리기', () => {
     fireEvent.click(screen.getByLabelText('2행 제외'));
     fireEvent.click(screen.getByLabelText(/기간의 기존 지출 거래를 덮어씁니다/));
     expect(screen.getByRole('button', { name: /지출 0건 등록/ })).toBeDisabled();
+  });
+});
+
+/** 한 표 안의 종류 선택 (기타 카드와 월 표에 같은 행이 있으면 표를 정해서 고른다) */
+const selectIn = (table: HTMLElement, label: string, option: string) => {
+  fireEvent.mouseDown(within(table).getByRole('combobox', { name: label }));
+  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: option }));
+};
+
+/** 2월 2건(행 2·5)·3월 2건(행 3·4), 기타는 2월 금융 수수료(행 5)와 3월 세금(행 4) */
+const MONTH_ROWS: BanksaladRow[] = [
+  { date: '2026-02-10', amount: -5000, content: '2월식당' },
+  { date: '2026-03-05', amount: -12000, content: '3월식당' },
+  { date: '2026-03-06', amount: -30000, category: '금융', subcategory: '세금/과태료', content: '가짜세금' },
+  { date: '2026-02-20', amount: -80000, category: '금융', subcategory: '은행', content: '가짜수수료' },
+];
+
+describe('ExpensesPage 월 탭', () => {
+  it('월 탭에 월·건수·등록 대상 합계를 보이고, 가장 이른 달의 거래만 표에 보인다', async () => {
+    setup();
+    await upload(MONTH_ROWS);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      '2026년 2월 · 2건 · 85,000원',
+      '2026년 3월 · 2건 · 42,000원',
+    ]);
+    expect(screen.getByRole('tab', { name: /2026년 2월/ })).toHaveAttribute('aria-selected', 'true');
+    const table = screen.getByRole('table', { name: '미리보기 거래' });
+    expect(within(table).getByText('2월식당')).toBeInTheDocument();
+    expect(within(table).queryByText('3월식당')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: /2026년 3월/ }));
+    expect(within(table).getByText('3월식당')).toBeInTheDocument();
+    expect(within(table).queryByText('2월식당')).toBeNull();
+  });
+
+  it('탭 합계는 제외한 거래를 뺀다', async () => {
+    setup();
+    await upload(MONTH_ROWS);
+    fireEvent.click(within(screen.getByRole('table', { name: '미리보기 거래' })).getByLabelText('5행 제외'));
+    expect(screen.getByRole('tab', { name: /2026년 2월/ })).toHaveTextContent('2026년 2월 · 2건 · 5,000원');
+    expect(screen.getByRole('tab', { name: /2026년 3월/ })).toHaveTextContent('2026년 3월 · 2건 · 42,000원');
+  });
+
+  it('달을 바꾸면 첫 쪽으로 돌아가고, 한 달 안에서는 100건씩 나눈다', async () => {
+    setup();
+    const rows: BanksaladRow[] = Array.from({ length: 101 }, (_, i) => ({ date: '2026-02-10', amount: -1000, content: `2월${i}` }));
+    await upload([...rows, { date: '2026-03-05', amount: -2000, content: '3월식당' }]);
+    expect(screen.getByText('1–100 / 101건')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /다음 페이지/ }));
+    expect(screen.getByText('101–101 / 101건')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /2026년 3월/ }));
+    expect(screen.getByText('1–1 / 1건')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /2026년 2월/ }));
+    expect(screen.getByText('1–100 / 101건')).toBeInTheDocument();
+  });
+});
+
+describe('ExpensesPage 기타 확인 카드', () => {
+  it('처음 기타였던 거래만 날짜순으로 보이고 건수를 제목에 적는다', async () => {
+    setup();
+    await upload(MONTH_ROWS);
+    expect(screen.getByText('기타로 분류된 거래 2건 — 지출이 맞는지 먼저 확인하세요')).toBeInTheDocument();
+    expect(screen.getByText(/세금 납부, 금융, 예금·투자 이동처럼 지출이 아닐 수 있는 거래입니다/)).toBeInTheDocument();
+    const card = screen.getByRole('table', { name: '기타 거래 확인' });
+    const bodyRows = within(card).getAllByRole('row').slice(1);
+    expect(bodyRows).toHaveLength(2);
+    expect(bodyRows[0]).toHaveTextContent('가짜수수료');
+    expect(bodyRows[1]).toHaveTextContent('가짜세금');
+    expect(within(card).queryByText('2월식당')).toBeNull();
+    expect(within(card).queryByText('3월식당')).toBeNull();
+  });
+
+  it('기타 거래가 없으면 카드를 보이지 않는다', async () => {
+    setup();
+    await upload(FILE_ROWS);
+    expect(screen.queryByRole('table', { name: '기타 거래 확인' })).toBeNull();
+    expect(screen.queryByText(/기타로 분류된 거래/)).toBeNull();
+  });
+
+  it('카드에서 제외를 체크하면 월 표에도 반영되고, 월 표에서 풀면 카드도 풀린다', async () => {
+    setup();
+    await upload(MONTH_ROWS);
+    fireEvent.click(screen.getByRole('tab', { name: /2026년 3월/ }));
+    const card = screen.getByRole('table', { name: '기타 거래 확인' });
+    const month = screen.getByRole('table', { name: '미리보기 거래' });
+    expect(within(month).getByLabelText('4행 제외')).not.toBeChecked();
+
+    fireEvent.click(within(card).getByLabelText('4행 제외'));
+    expect(within(month).getByLabelText('4행 제외')).toBeChecked();
+    expect(screen.getByText('지출 거래').nextSibling).toHaveTextContent('3건 (1건 제외 선택)');
+    expect(screen.getByRole('tab', { name: /2026년 3월/ })).toHaveTextContent('2026년 3월 · 2건 · 12,000원');
+
+    fireEvent.click(within(month).getByLabelText('4행 제외'));
+    expect(within(card).getByLabelText('4행 제외')).not.toBeChecked();
+  });
+
+  it('카드에서 종류를 바꾸면 월 표에 반영되고 그 거래는 카드에 남는다', async () => {
+    setup();
+    await upload(MONTH_ROWS);
+    fireEvent.click(screen.getByRole('tab', { name: /2026년 3월/ }));
+    const card = screen.getByRole('table', { name: '기타 거래 확인' });
+    const month = screen.getByRole('table', { name: '미리보기 거래' });
+
+    selectIn(card, '4행 종류', '생활비');
+    expect(within(month).getByRole('combobox', { name: '4행 종류' })).toHaveTextContent('생활비');
+    expect(within(card).getByRole('combobox', { name: '4행 종류' })).toHaveTextContent('생활비');
+    expect(screen.getByText('기타로 분류된 거래 2건 — 지출이 맞는지 먼저 확인하세요')).toBeInTheDocument();
+    expect(within(card).getByText('가짜세금')).toBeInTheDocument();
+    expect(screen.getByText('기타 합계').nextSibling).toHaveTextContent('80,000원');
+  });
+
+  it('카드에서 제외한 거래는 등록 본문에서 빠진다', async () => {
+    setup({ 'POST /expense-transactions/import': { deletedCount: 0, insertedCount: 3 } });
+    await upload(MONTH_ROWS);
+    fireEvent.click(within(screen.getByRole('table', { name: '기타 거래 확인' })).getByLabelText('4행 제외'));
+    fireEvent.click(screen.getByLabelText(/2026-02-10~2026-03-06 기간의 기존 지출 거래를 덮어씁니다/));
+    fireEvent.click(screen.getByRole('button', { name: /지출 3건 등록/ }));
+    await screen.findByText(/등록한 거래 3건/);
+    const body = requestCalls('POST', '/expense-transactions/import')[0].body as { transactions: { content: string }[] };
+    expect(body.transactions.map((t) => t.content).sort()).toEqual(['2월식당', '3월식당', '가짜수수료']);
+  });
+
+  it('저축·투자 거래는 카드에 제외된 상태로 보인다', async () => {
+    setup();
+    await upload([
+      FILE_ROWS[0],
+      { date: '2026-03-10', amount: -1000000, category: '금융', subcategory: '증권/투자', content: '6064152899286', paymentMethod: '은행B' },
+    ]);
+    const card = screen.getByRole('table', { name: '기타 거래 확인' });
+    expect(within(card).getByText('6064152899286')).toBeInTheDocument();
+    expect(within(card).getByLabelText('3행 제외')).toBeChecked();
   });
 });
 

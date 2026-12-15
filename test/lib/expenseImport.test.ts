@@ -3,10 +3,12 @@ import {
   buildExpenseImportRequest,
   classifyExpense,
   expenseCategoryLabel,
+  groupRowsByMonth,
   isSavingsTransfer,
   MAX_IMPORT_TRANSACTIONS,
   parseBanksaladSheet,
   readBanksaladFile,
+  sortByOccurredAt,
   sumByKind,
   type ExpenseImportRow,
 } from '../../src/lib/expenseImport';
@@ -291,6 +293,31 @@ describe('sumByKind·buildExpenseImportRequest', () => {
 
   it('등록 한도는 서버와 같은 3,000건', () => {
     expect(MAX_IMPORT_TRANSACTIONS).toBe(3000);
+  });
+});
+
+describe('groupRowsByMonth·sortByOccurredAt', () => {
+  const at = (row: number, occurredAt: string) => ({ row, occurredAt });
+
+  it('월(YYYY-MM)별로 묶고 월은 오름차순, 월 안의 순서는 입력 순서를 지킨다', () => {
+    const groups = groupRowsByMonth([
+      at(2, '2026-03-05T10:00:00'),
+      at(3, '2026-01-31T23:59:59'),
+      at(4, '2026-03-01T00:00:00'),
+      at(5, '2025-12-25T08:00:00'),
+    ]);
+    expect(groups.map((g) => g.month)).toEqual(['2025-12', '2026-01', '2026-03']);
+    expect(groups[2].rows.map((r) => r.row)).toEqual([2, 4]);
+  });
+
+  it('거래가 없으면 빈 목록', () => {
+    expect(groupRowsByMonth([])).toEqual([]);
+  });
+
+  it('시각 오름차순으로 정렬하고 같은 시각은 행 번호순이며, 원본은 바꾸지 않는다', () => {
+    const rows = [at(5, '2026-03-05T10:00:00'), at(2, '2026-03-05T10:00:00'), at(3, '2026-02-28T23:00:00')];
+    expect(sortByOccurredAt(rows).map((r) => r.row)).toEqual([3, 2, 5]);
+    expect(rows.map((r) => r.row)).toEqual([5, 2, 3]);
   });
 });
 

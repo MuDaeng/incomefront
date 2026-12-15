@@ -263,6 +263,24 @@ export function sumByKind(rows: readonly Pick<ExpenseImportRow, 'kind' | 'amount
   return totals;
 }
 
+/** 거래를 발생 월('YYYY-MM')별로 묶는다. 월은 오름차순이고, 한 달 안의 순서는 입력 순서를 지킨다 */
+export function groupRowsByMonth<T extends Pick<ExpenseImportRow, 'occurredAt'>>(
+  rows: readonly T[],
+): { month: string; rows: T[] }[] {
+  const byMonth = new Map<string, T[]>();
+  for (const row of rows) {
+    const month = row.occurredAt.slice(0, 7);
+    const group = byMonth.get(month);
+    if (group) group.push(row);
+    else byMonth.set(month, [row]);
+  }
+  return [...byMonth.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([month, group]) => ({ month, rows: group }));
+}
+
+/** 거래를 시각 오름차순으로 돌려준다 (같은 시각이면 파일 행 번호순) */
+export const sortByOccurredAt = <T extends Pick<ExpenseImportRow, 'occurredAt' | 'row'>>(rows: readonly T[]): T[] =>
+  [...rows].sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : a.row - b.row));
+
 /** POST /expense-transactions/import 본문. 기간(from~to)의 기존 거래를 지우고 rows로 다시 넣는다 */
 export function buildExpenseImportRequest(
   rows: readonly ExpenseImportRow[],

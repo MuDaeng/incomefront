@@ -7,13 +7,9 @@ import {
   Checkbox,
   FormControlLabel,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
+  Tab,
+  Tabs,
   TablePagination,
-  TableRow,
   Typography,
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -22,19 +18,19 @@ import { useImportExpenseTransactions } from '../api/queries';
 import type { ImportExpenseTransactionsResponse, MonthlyExpenseKind } from '../api/types';
 import {
   buildExpenseImportRequest,
-  expenseCategoryLabel,
+  groupRowsByMonth,
   isSavingsTransfer,
   MAX_IMPORT_TRANSACTIONS,
   readBanksaladFile,
+  sortByOccurredAt,
   sumByKind,
   type ExpenseImportRow,
   type ParsedExpenseFile,
 } from '../lib/expenseImport';
-import { formatDate, formatDisplayedRows, formatKrw, formatOccurredAt } from '../lib/format';
-import { numericSx } from '../lib/numericSx';
+import { formatDate, formatDisplayedRows, formatKrw, formatMonth } from '../lib/format';
 import { EXPENSE_KINDS } from '../lib/taxReserve';
 import { KeyValue } from './common';
-import { ExpenseKindSelect } from './ExpenseKindSelect';
+import { ExpensePreviewTable } from './ExpensePreviewTable';
 import { useNotify } from './Notifier';
 
 const ROWS_PER_PAGE = 100;
@@ -54,7 +50,11 @@ export function ExpenseImportSection() {
   // 화면에서 종류를 바꾸므로 파일에서 읽은 행을 따로 들고 있는다
   const [rows, setRows] = useState<ExpenseImportRow[]>([]);
   const [excluded, setExcluded] = useState<ReadonlySet<number>>(new Set());
+  // 파일을 읽을 때 자동 분류가 기타였던 거래의 행 번호. 종류를 바꿔도 "기타 확인" 카드에서 빠지지 않게 한 번만 저장한다
+  const [otherRowNumbers, setOtherRowNumbers] = useState<ReadonlySet<number>>(new Set());
   const [confirmed, setConfirmed] = useState(false);
+  // 고른 달 (null이면 가장 이른 달)
+  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<ImportExpenseTransactionsResponse | null>(null);
 
@@ -62,6 +62,17 @@ export function ExpenseImportSection() {
   const totals = useMemo(() => sumByKind(included), [included]);
   const tooMany = included.length > MAX_IMPORT_TRANSACTIONS;
   const savingsCount = useMemo(() => rows.filter(isSavingsTransfer).length, [rows]);
+  const months = useMemo(
+    () =>
+      groupRowsByMonth(rows).map((group) => ({
+        ...group,
+        // 탭에 보이는 등록 대상 합계: 제외한 거래는 뺀다
+        total: group.rows.reduce((sum, r) => (excluded.has(r.row) ? sum : sum + r.amount), 0),
+      })),
+    [rows, excluded],
+  );
+  const currentMonth = months.find((m) => m.month === selectedMonth) ?? months[0];
+  const otherRows = useMemo(() => sortByOccurredAt(rows.filter((r) => otherRowNumbers.has(r.row))), [rows, otherRowNumbers]);
 
   const readFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -84,7 +95,9 @@ export function ExpenseImportSection() {
     setRows(read.data.rows);
     // 예금·투자로 옮긴 돈은 지출이 아니라서 처음부터 제외로 둔다 (체크를 풀면 등록할 수 있다)
     setExcluded(new Set(read.data.rows.filter(isSavingsTransfer).map((r) => r.row)));
+    setOtherRowNumbers(new Set(read.data.rows.filter((r) => r.kind === 'OTHER').map((r) => r.row)));
     setConfirmed(false);
+    setSelectedMonth(null);
     setPage(0);
   };
 
@@ -113,7 +126,8 @@ export function ExpenseImportSection() {
   };
 
   const period = parsed ? `${parsed.from}~${parsed.to}` : '';
-  const pageRows = rows.slice(page * ROWS_PER_PAGE, (page + 1) * ROWS_PER_PAGE);
+  const monthRows = currentMonth?.rows ?? [];
+  const pageRows = monthRows.slice(page * ROWS_PER_PAGE, (page + 1) * ROWS_PER_PAGE);
 
   return (
     <Stack spacing={2}>
@@ -198,59 +212,59 @@ export function ExpenseImportSection() {
             </CardContent>
           </Card>
 
+          {otherRows.length > 0 && (
+            <Card>
+              <CardContent>
+                <Stack spacing={1}>
+                  <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 700 }}>
+                    기타로 분류된 거래 {otherRows.length}건 — 지출이 맞는지 먼저 확인하세요
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    세금 납부, 금융, 예금·투자 이동처럼 지출이 아닐 수 있는 거래입니다. 제외에 체크하면 등록하지 않습니다.
+                  </Typography>
+                </Stack>
+              </CardContent>
+              <ExpensePreviewTable
+                rows={otherRows}
+                excluded={excluded}
+                onToggleExcluded={toggleExcluded}
+                onChangeKind={changeKind}
+                label="기타 거래 확인"
+                maxHeight={360}
+              />
+            </Card>
+          )}
+
           <Card>
+            <Tabs
+              value={currentMonth.month}
+              onChange={(_, month: string) => {
+                setSelectedMonth(month);
+                setPage(0);
+              }}
+              variant="scrollable"
+              scrollButtons="auto"
+              aria-label="월 선택"
+              sx={{ borderBottom: 1, borderColor: 'divider' }}
+            >
+              {months.map((m) => (
+                <Tab key={m.month} value={m.month} label={`${formatMonth(m.month)} · ${m.rows.length}건 · ${formatKrw(m.total)}`} />
+              ))}
+            </Tabs>
             <Typography variant="body2" color="text.secondary" sx={{ px: 2, pt: 2 }}>
               종류는 내용·분류로 자동 정했습니다. 맞지 않으면 바꾸고, 등록하지 않을 거래는 제외에 체크하세요.
             </Typography>
-            <TableContainer sx={{ maxHeight: 520 }}>
-              <Table size="small" stickyHeader aria-label="미리보기 거래">
-                <TableHead>
-                  <TableRow>
-                    <TableCell padding="checkbox">제외</TableCell>
-                    <TableCell>날짜·시간</TableCell>
-                    <TableCell>내용</TableCell>
-                    <TableCell>분류</TableCell>
-                    <TableCell>결제수단</TableCell>
-                    <TableCell align="right">금액</TableCell>
-                    <TableCell>종류</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {pageRows.map((r) => {
-                    const isExcluded = excluded.has(r.row);
-                    return (
-                      <TableRow key={r.row} hover sx={{ opacity: isExcluded ? 0.45 : 1 }}>
-                        <TableCell padding="checkbox">
-                          <Checkbox
-                            checked={isExcluded}
-                            onChange={(e) => toggleExcluded(r.row, e.target.checked)}
-                            slotProps={{ input: { 'aria-label': `${r.row}행 제외` } }}
-                          />
-                        </TableCell>
-                        <TableCell sx={numericSx}>{formatOccurredAt(r.occurredAt)}</TableCell>
-                        <TableCell>{r.content || '-'}</TableCell>
-                        <TableCell>{expenseCategoryLabel(r)}</TableCell>
-                        <TableCell>{r.paymentMethod || '-'}</TableCell>
-                        <TableCell align="right" sx={numericSx}>
-                          {formatKrw(r.amount)}
-                        </TableCell>
-                        <TableCell>
-                          <ExpenseKindSelect
-                            value={r.kind}
-                            onChange={(kind) => changeKind(r.row, kind)}
-                            label={`${r.row}행 종류`}
-                            disabled={isExcluded}
-                          />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <ExpensePreviewTable
+              rows={pageRows}
+              excluded={excluded}
+              onToggleExcluded={toggleExcluded}
+              onChangeKind={changeKind}
+              label="미리보기 거래"
+              maxHeight={520}
+            />
             <TablePagination
               component="div"
-              count={rows.length}
+              count={monthRows.length}
               page={page}
               onPageChange={(_, next) => setPage(next)}
               rowsPerPage={ROWS_PER_PAGE}
