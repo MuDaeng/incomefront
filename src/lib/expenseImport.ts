@@ -277,9 +277,9 @@ export function groupRowsByMonth<T extends Pick<ExpenseImportRow, 'occurredAt'>>
   return [...byMonth.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([month, group]) => ({ month, rows: group }));
 }
 
-/** 거래를 시각 오름차순으로 돌려준다 (같은 시각이면 파일 행 번호순) */
+/** 거래를 최신순(시각 내림차순)으로 돌려준다. 뱅크샐러드 파일 순서·월별 표와 같고, 같은 시각이면 파일 행 번호순 */
 export const sortByOccurredAt = <T extends Pick<ExpenseImportRow, 'occurredAt' | 'row'>>(rows: readonly T[]): T[] =>
-  [...rows].sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : a.row - b.row));
+  [...rows].sort((a, b) => (a.occurredAt > b.occurredAt ? -1 : a.occurredAt < b.occurredAt ? 1 : a.row - b.row));
 
 /** POST /expense-transactions/import 본문. 기간(from~to)의 기존 거래를 지우고 rows로 다시 넣는다 */
 export function buildExpenseImportRequest(

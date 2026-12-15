@@ -314,9 +314,9 @@ describe('groupRowsByMonth·sortByOccurredAt', () => {
     expect(groupRowsByMonth([])).toEqual([]);
   });
 
-  it('시각 오름차순으로 정렬하고 같은 시각은 행 번호순이며, 원본은 바꾸지 않는다', () => {
+  it('최신순(시각 내림차순)으로 정렬하고 같은 시각은 행 번호순이며, 원본은 바꾸지 않는다', () => {
     const rows = [at(5, '2026-03-05T10:00:00'), at(2, '2026-03-05T10:00:00'), at(3, '2026-02-28T23:00:00')];
-    expect(sortByOccurredAt(rows).map((r) => r.row)).toEqual([3, 2, 5]);
+    expect(sortByOccurredAt(rows).map((r) => r.row)).toEqual([2, 5, 3]);
     expect(rows.map((r) => r.row)).toEqual([5, 2, 3]);
   });
 });

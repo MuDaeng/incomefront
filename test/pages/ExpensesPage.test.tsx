@@ -239,7 +239,7 @@ describe('ExpensesPage 월 탭', () => {
 });
 
 describe('ExpensesPage 기타 확인 카드', () => {
-  it('처음 기타였던 거래만 날짜순으로 보이고 건수를 제목에 적는다', async () => {
+  it('처음 기타였던 거래만 최신순으로 보이고 건수를 제목에 적는다', async () => {
     setup();
     await upload(MONTH_ROWS);
     expect(screen.getByText('기타로 분류된 거래 2건 — 지출이 맞는지 먼저 확인하세요')).toBeInTheDocument();
@@ -247,8 +247,8 @@ describe('ExpensesPage 기타 확인 카드', () => {
     const card = screen.getByRole('table', { name: '기타 거래 확인' });
     const bodyRows = within(card).getAllByRole('row').slice(1);
     expect(bodyRows).toHaveLength(2);
-    expect(bodyRows[0]).toHaveTextContent('가짜수수료');
-    expect(bodyRows[1]).toHaveTextContent('가짜세금');
+    expect(bodyRows[0]).toHaveTextContent('가짜세금');
+    expect(bodyRows[1]).toHaveTextContent('가짜수수료');
     expect(within(card).queryByText('2월식당')).toBeNull();
     expect(within(card).queryByText('3월식당')).toBeNull();
   });
