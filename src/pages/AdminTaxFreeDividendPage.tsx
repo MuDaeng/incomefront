@@ -2,14 +2,8 @@ import Add from '@mui/icons-material/Add';
 import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import Refresh from '@mui/icons-material/Refresh';
 import {
-  Alert,
   Button,
   Card,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
   IconButton,
   Stack,
   Table,
@@ -25,7 +19,7 @@ import { useState } from 'react';
 import { useDeleteTaxFreeDividend, useTaxFreeDividends } from '../api/queries';
 import type { TaxFreeDividendItem } from '../api/types';
 import { EmptyState, ErrorAlert, KeyValue, Loading, PageHeader } from '../components/common';
-import { useNotify } from '../components/Notifier';
+import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { RegisterTaxFreeDividendDialog } from '../components/RegisterTaxFreeDividendDialog';
 import { formatDate, formatDateTime } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
@@ -118,61 +112,24 @@ export function AdminTaxFreeDividendPage() {
 }
 
 function DeleteTaxFreeDividendDialog({ item, onClose }: { item: TaxFreeDividendItem | null; onClose: () => void }) {
-  const notify = useNotify();
   const remove = useDeleteTaxFreeDividend();
 
-  const close = () => {
-    if (remove.isPending) return;
-    remove.reset();
-    onClose();
-  };
-
-  const submit = () => {
-    if (!item) return;
-    remove.mutate(
-      { securityId: item.securityId, from: item.from },
-      {
-        onSuccess: () => {
-          notify(`${item.name ?? '종목'}의 비과세 지정을 삭제했습니다.`);
-          remove.reset();
-          onClose();
-        },
-      },
-    );
-  };
-
   return (
-    <Dialog open={!!item} onClose={close} fullWidth maxWidth="xs">
-      {item && (
+    <ConfirmDeleteDialog
+      target={item}
+      title="비과세 지정 삭제"
+      description="삭제하면 배당 기준일이 이 기간인 배당에 다시 세금을 계산합니다."
+      details={(t) => (
         <>
-          <DialogTitle>비과세 지정 삭제</DialogTitle>
-          <DialogContent>
-            <Stack spacing={2}>
-              <DialogContentText>
-                삭제하면 배당 기준일이 이 기간인 배당에 다시 세금을 계산합니다.
-              </DialogContentText>
-              <Stack sx={{ p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
-                <KeyValue label="종목" value={item.name ?? '-'} />
-                <KeyValue label="기간" value={taxFreeRangeLabel(item.from, item.to)} />
-                {item.memo && <KeyValue label="메모" value={item.memo} />}
-              </Stack>
-              {remove.error && (
-                <Alert severity="error" sx={{ whiteSpace: 'pre-line' }}>
-                  {remove.error.message}
-                </Alert>
-              )}
-            </Stack>
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
-            <Button onClick={close} color="inherit" disabled={remove.isPending}>
-              취소
-            </Button>
-            <Button variant="contained" color="error" onClick={submit} loading={remove.isPending}>
-              삭제
-            </Button>
-          </DialogActions>
+          <KeyValue label="종목" value={t.name ?? '-'} />
+          <KeyValue label="기간" value={taxFreeRangeLabel(t.from, t.to)} />
+          {t.memo && <KeyValue label="메모" value={t.memo} />}
         </>
       )}
-    </Dialog>
+      mutation={remove}
+      run={(t, options) => remove.mutate({ securityId: t.securityId, from: t.from }, options)}
+      successMessage={(t) => `${t.name ?? '종목'}의 비과세 지정을 삭제했습니다.`}
+      onClose={onClose}
+    />
   );
 }
