@@ -492,6 +492,23 @@ describe('결과 표시', () => {
     expect(byKey(true).penalty.note).toBe('제외함');
   });
 
+  it('계산 근거: 고향사랑기부금 비고에 지방소득세 감소분까지 합친 절세액을 보인다', () => {
+    const noteOf = (overrides: Parameters<typeof taxReserveResult>[0]) =>
+      evidenceRows(taxReserveResult(overrides)).find((r) => r.key === 'hometownCredit')?.note;
+    const applied = (credit: string) => ({
+      hometownDonationCredit: credit,
+      totalTaxCredits: '180909',
+      appliedTaxCredits: '180909',
+    });
+    // 10만 원 기부: 소득세 90,909 + 지방소득세 9,091 = 전액
+    expect(noteOf(applied('90909'))).toBe('지방소득세 감소분 9,091원 포함 시 100,000원');
+    // 2026년 15만 원 기부: 10만 + 5만 × 44%
+    expect(noteOf(applied('110909'))).toBe('지방소득세 감소분 11,091원 포함 시 122,000원');
+    expect(noteOf(applied('0'))).toBeUndefined();
+    // 세액공제가 세액을 넘어 일부만 쓰이면 절세액을 단정하지 않는다
+    expect(noteOf({ ...applied('90909'), appliedTaxCredits: '50000' })).toBeUndefined();
+  });
+
   it('계산 근거: 0원 공제는 부호 없이, 0이 아니면 - 부호', () => {
     const rows = evidenceRows(taxReserveResult({ otherDeductions: '0', standardCredit: '70000' }));
     const byKey = Object.fromEntries(rows.map((r) => [r.key, r]));
