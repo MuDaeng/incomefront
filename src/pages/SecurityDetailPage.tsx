@@ -106,10 +106,13 @@ export function SecurityDetailPage() {
     };
   }, [data]);
 
-  // 평균 매수가 카드의 현재가: 최근 한 달 시세의 마지막 종가 (날짜는 일 단위로 고정해 캐시 키를 유지)
+  // 카드와 매수 내역의 현재가: 저장된 마지막 종가 (통합잔고와 같은 기준). 응답을 줄이려고 최근 한 달만 먼저 받고,
+  // 그 안에 시세가 없을 때만 전체를 받는다 (날짜는 일 단위로 고정해 캐시 키를 유지)
   const recentFrom = dayjs().subtract(1, 'month').format('YYYY-MM-DD');
   const { data: recentPrices } = useDailyPrices(securityId, recentFrom);
-  const lastPrice = recentPrices?.prices[recentPrices.prices.length - 1];
+  const noRecentPrice = recentPrices?.prices.length === 0;
+  const { data: allPrices } = useDailyPrices(noRecentPrice ? securityId : undefined);
+  const lastPrice = (noRecentPrice ? allPrices : recentPrices)?.prices.at(-1);
   const currentPrice = lastPrice ? toNumber(lastPrice.closingPrice) : null;
 
   if (isLoading) return <Loading />;

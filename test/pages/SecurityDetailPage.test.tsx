@@ -109,6 +109,27 @@ describe('SecurityDetailPage', () => {
     expect(cellsOf('2026.02.03').slice(5, 7)).toEqual(['+$31.50', '+5.25%']);
   });
 
+  it('최근 한 달 시세가 없으면 그 전의 마지막 종가로 계산한다', async () => {
+    const history = purchases();
+    const bar = { openingPrice: '77000', closingPrice: '77000', highestPrice: '77000', lowestPrice: '77000' };
+    mockApi({
+      'GET /balance/purchases': history,
+      'GET /accounts': accountList(),
+      'GET /daily-securities': ({ query }: { query?: Record<string, unknown> }) => ({
+        security: history.security,
+        from: null,
+        to: null,
+        prices: query?.from ? [] : [{ date: '2026-01-02', ...bar, closingPrice: '1' }, { date: '2026-01-05', ...bar }],
+      }),
+      'GET /dividends': { security: history.security, months: [] },
+      'GET /balance/dividend-metrics': dividendMetrics(),
+    });
+    renderPage(<SecurityDetailPage />, { route: '/securities/KR7005930003', path: '/securities/:securityId' });
+
+    expect(await screen.findByText('수익은 2026.01.05 종가 77,000원 기준')).toBeInTheDocument();
+    expect(cellsOf('2026.02.03').slice(5, 7)).toEqual(['+21,000원', '+10.00%']);
+  });
+
   it('최신 종가가 없으면 수익 칸은 -이고 기준 문구를 숨긴다', async () => {
     renderWithPrice(purchases(), null);
     await screen.findByText('토스 3');
