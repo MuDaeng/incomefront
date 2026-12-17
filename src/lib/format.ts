@@ -84,6 +84,10 @@ export const formatSignedUsd = (value: Value): string => {
   return Number.isNaN(n) ? EMPTY : `${signOf(n)}${formatUsd(n)}`;
 };
 
+/** 종목 통화 기준 부호 붙은 금액 */
+export const formatSignedMoney = (value: Value, currency: Currency): string =>
+  currency === 'KRW' ? formatSignedKrw(value) : formatSignedUsd(value);
+
 /** 큰 원화 금액 축약 (차트 축용): 1.2억, 3,400만 */
 export const formatKrwCompact = (value: Value): string => {
   const n = toNumber(value);

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { SecurityDetailPage } from '../../src/pages/SecurityDetailPage';
 import { accountList, accounts, currentMonthBalance, dividendMetrics, purchases } from '../fixtures';
 import { apiError, mockApi, renderPage, requestCalls } from '../testUtils';
@@ -66,6 +66,54 @@ describe('SecurityDetailPage', () => {
       securityId: 'KR7005930003',
       accountId: 1,
     });
+  });
+
+  const renderWithPrice = (history: ReturnType<typeof purchases>, closingPrice: string | null) => {
+    const prices = closingPrice
+      ? [{ date: '2026-12-16', openingPrice: closingPrice, closingPrice, highestPrice: closingPrice, lowestPrice: closingPrice }]
+      : [];
+    mockApi({
+      'GET /balance/purchases': history,
+      'GET /accounts': accountList(),
+      'GET /daily-securities': { security: history.security, from: null, to: null, prices },
+      'GET /dividends': { security: history.security, months: [] },
+      'GET /balance/dividend-metrics': dividendMetrics(),
+    });
+    renderPage(<SecurityDetailPage />, { route: '/securities/KR7005930003', path: '/securities/:securityId' });
+  };
+  /** 매수 내역 표에서 그 매수일 줄의 칸 글자 */
+  const cellsOf = (date: string) =>
+    within(screen.getByText(date).closest('tr') as HTMLElement)
+      .getAllByRole('cell')
+      .map((c) => c.textContent);
+
+  it('매수 내역 행마다 최신 종가 대비 수익금과 수익률을 보여주고, 판 매수분은 -로 둔다', async () => {
+    const history = purchases();
+    history.items[0].price = '80000';
+    history.items.push({ ...history.items[0], purchaseDate: '2026-01-05', saleDate: '2026-05-01' });
+    renderWithPrice(history, '77000');
+
+    expect(await screen.findByText('수익은 2026.12.16 종가 77,000원 기준')).toBeInTheDocument();
+    // 3주 × (77,000 − 80,000), 2주 × (77,000 − 70,000)
+    expect(cellsOf('2026.02.03').slice(5, 7)).toEqual(['-9,000원', '-3.75%']);
+    expect(cellsOf('2026.03.04').slice(5, 7)).toEqual(['+14,000원', '+10.00%']);
+    expect(cellsOf('2026.01.05').slice(5, 7)).toEqual(['-', '-']);
+  });
+
+  it('USD 종목의 매수분 수익금은 달러로 보여준다', async () => {
+    const history = purchases({ security: { id: 'US0378331005', symbol: 'AAPL', name: '애플', currency: 'USD' } });
+    history.items[0].price = '200';
+    renderWithPrice(history, '210.5');
+
+    await screen.findByText('수익은 2026.12.16 종가 $210.50 기준');
+    expect(cellsOf('2026.02.03').slice(5, 7)).toEqual(['+$31.50', '+5.25%']);
+  });
+
+  it('최신 종가가 없으면 수익 칸은 -이고 기준 문구를 숨긴다', async () => {
+    renderWithPrice(purchases(), null);
+    await screen.findByText('토스 3');
+    expect(cellsOf('2026.02.03').slice(5, 7)).toEqual(['-', '-']);
+    expect(screen.queryByText(/^수익은/)).toBeNull();
   });
 
   it('회당 평균으로 계산한 배당 성장률은 그 기준을 함께 보여준다', async () => {

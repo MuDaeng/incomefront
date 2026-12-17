@@ -72,8 +72,11 @@ import {
   formatPrice,
   formatQuantity,
   formatRate,
+  formatSignedMoney,
   toNumber,
 } from '../lib/format';
+import { numericSx } from '../lib/numericSx';
+import { purchaseProfit } from '../lib/purchaseProfit';
 
 export function SecurityDetailPage() {
   const { securityId = '' } = useParams();
@@ -225,6 +228,10 @@ export function SecurityDetailPage() {
         <CardHeader
           title="매수 내역"
           slotProps={{ title: { variant: 'h6' } }}
+          subheader={
+            lastPrice &&
+            `수익은 ${formatDate(lastPrice.date)} 종가 ${formatPrice(lastPrice.closingPrice, security.currency)} 기준`
+          }
           action={
             <AccountSelect
               allowAll
@@ -249,6 +256,7 @@ export function SecurityDetailPage() {
           <PurchaseTable
             security={security}
             items={data.items}
+            currentPrice={currentPrice}
             onSell={setSelling}
             onDelete={setDeleting}
             onEditRate={setEditingRate}
@@ -294,6 +302,7 @@ export function SecurityDetailPage() {
 function PurchaseTable({
   security,
   items,
+  currentPrice,
   onSell,
   onDelete,
   onEditRate,
@@ -302,6 +311,8 @@ function PurchaseTable({
 }: {
   security: SecurityInfo;
   items: PurchaseHistoryItem[];
+  /** 최신 종가 (종목 통화). 아직 모르면 null */
+  currentPrice: number | null;
   onSell: (item: PurchaseHistoryItem) => void;
   onDelete: (item: PurchaseHistoryItem) => void;
   onEditRate: (item: PurchaseHistoryItem) => void;
@@ -319,6 +330,8 @@ function PurchaseTable({
             <TableCell align="right">수량</TableCell>
             <TableCell align="right">매수가</TableCell>
             <TableCell align="right">매수금액</TableCell>
+            <TableCell align="right">수익금</TableCell>
+            <TableCell align="right">수익률</TableCell>
             {isUsd && <TableCell align="right">구매 환율</TableCell>}
             <TableCell>상태</TableCell>
             <TableCell align="right" />
@@ -352,6 +365,7 @@ function PurchaseTable({
               <TableCell align="right">
                 {formatMoney(toNumber(item.amount) * toNumber(item.price), security.currency)}
               </TableCell>
+              <PurchaseProfitCells item={item} currentPrice={currentPrice} currency={security.currency} />
               {isUsd && (
                 <TableCell align="right">
                   {item.exchangeRate ? (
@@ -409,6 +423,33 @@ function PurchaseTable({
         </TableBody>
       </Table>
     </TableContainer>
+  );
+}
+
+/** 매수 내역 표의 수익금·수익률 칸. 판 매수분이나 현재가를 모를 때는 '-' */
+function PurchaseProfitCells({
+  item,
+  currentPrice,
+  currency,
+}: {
+  item: PurchaseHistoryItem;
+  currentPrice: number | null;
+  currency: SecurityInfo['currency'];
+}) {
+  const result = purchaseProfit(item, currentPrice);
+  return (
+    <>
+      <TableCell align="right" sx={numericSx}>
+        {result ? (
+          <ProfitText value={result.profit}>{formatSignedMoney(result.profit, currency)}</ProfitText>
+        ) : (
+          '-'
+        )}
+      </TableCell>
+      <TableCell align="right" sx={numericSx}>
+        {result ? <ProfitText value={result.rate} /> : '-'}
+      </TableCell>
+    </>
   );
 }
 
