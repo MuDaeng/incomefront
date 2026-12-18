@@ -7,6 +7,7 @@ export const ADMIN_TABS = [
   { path: 'price-searches', label: '시세 조회 이력' },
   { path: 'client-tokens', label: '토큰 갱신 이력' },
   { path: 'tax-free-dividends', label: '감액배당(비과세)' },
+  { path: 'request-logs', label: '요청 기록' },
 ] as const;
 
 /** '/admin/price-searches/…' → 'price-searches'. 탭에 없는 경로면 false (선택 없음) */

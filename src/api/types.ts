@@ -147,6 +147,28 @@ export interface ClientTokenItem {
   updatedAt: string;
 }
 
+/** 요청 기록 상태 묶음: '2'는 2xx, '3'은 3xx, '4'는 4xx, '5'는 5xx */
+export type RequestLogStatusGroup = '2' | '3' | '4' | '5';
+
+/**
+ * GET /admin/request-logs 항목 (id 내림차순 = 최신순). 다음 쪽은 마지막 id를 beforeId로 보낸다.
+ * `/auth`로 시작하는 url은 쿼리가 제거돼 있다. nginx에서 끝난 요청(301·502 등)과 OPTIONS는 기록되지 않는다
+ */
+export interface RequestLogItem {
+  id: number;
+  /** ISO 시각 */
+  requestedAt: string;
+  ip: string | null;
+  /** 로그인하지 않은 요청이면 null */
+  userId: number | null;
+  method: string;
+  url: string;
+  /** HTTP 상태코드 */
+  status: number;
+  durationMs: number;
+  userAgent: string | null;
+}
+
 /* ---------- 계좌 ---------- */
 /** GET /accounts 항목. id는 사용자별 순번 */
 export interface Account {

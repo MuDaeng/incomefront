@@ -16,7 +16,7 @@ Frontend for the **income** dividend-portfolio API (NestJS backend: https://gith
 - `docs/screens/tax-reserve.md` — 세금 적립: 설정 폼·월 지출 항목, 결과(월 남는 돈, 계산 근거, 금융소득)
 - `docs/screens/expenses.md` — 지출 내역: 뱅크샐러드 엑셀 업로드·미리보기, 저장된 내역(월별 차트·표, 종류 변경)
 - `docs/screens/broker-import.md` — 일괄등록(토스·한국투자·키움)
-- `docs/screens/admin.md` — 관리자 메뉴와 탭 페이지(배치·시세 조회·토큰·감액배당)
+- `docs/screens/admin.md` — 관리자 메뉴와 탭 페이지(배치·시세 조회·토큰·감액배당·요청 기록)
 - `docs/deployment.md` — 빌드·Vercel 설정, 환경변수 우선순위, CSP·보안 헤더
 
 ## Working rules

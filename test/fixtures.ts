@@ -17,6 +17,7 @@ import type {
   MonthlyExpenseKind,
   PeriodReturnResponse,
   PurchaseHistoryResponse,
+  RequestLogItem,
   TaxReserveContract,
   TaxReserveResponse,
   TaxReserveResult,
@@ -545,5 +546,19 @@ export const expenseTransaction = (overrides: Partial<ExpenseTransaction> = {}):
   amount: '700000',
   paymentMethod: '가짜은행',
   kind: 'FIXED',
+  ...overrides,
+});
+
+/** 가짜 요청 기록 한 건 (id를 다르게 주면 여러 건) */
+export const requestLogItem = (overrides: Partial<RequestLogItem> = {}): RequestLogItem => ({
+  id: 100,
+  requestedAt: '2026-12-18T01:02:03.000Z',
+  ip: '203.0.113.7',
+  userId: 7,
+  method: 'GET',
+  url: '/balance/integrated',
+  status: 200,
+  durationMs: 42,
+  userAgent: 'Mozilla/5.0 (가짜 브라우저)',
   ...overrides,
 });

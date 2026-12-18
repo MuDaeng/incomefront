@@ -1,9 +1,11 @@
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { REQUEST_LOG_PAGE_SIZE, type RequestLogQuery } from '../lib/requestLogs';
 import type { SecurityCompany } from '../lib/securityCompany';
 import { request } from './client';
 import type {
@@ -34,6 +36,7 @@ import type {
   IntegratedBalanceResponse,
   PeriodReturnResponse,
   PriceSearchItem,
+  RequestLogItem,
   PurchaseHistoryResponse,
   RegisterBalanceRequest,
   SecurityMonthlyDividendResponse,
@@ -88,6 +91,8 @@ export const queryKeys = {
   priceSearches: ['admin', 'security-searches', 'price'] as const,
   /** 관리자 외부 API 토큰 갱신 시각 (잔고와 무관) */
   clientTokens: ['admin', 'client-tokens'] as const,
+  /** 관리자 요청 기록 (필터별 무한 목록, 잔고와 무관) */
+  requestLogs: (filters: RequestLogQuery) => ['admin', 'request-logs', filters] as const,
   /** 관리자 감액배당(비과세) 지정 목록 */
   taxFreeDividends: ['admin', 'tax-free-dividends'] as const,
   /** 세금 적립 설정·결과 (잔고와 무관, 배당 합계는 서버가 매번 계산) */
@@ -391,6 +396,24 @@ export const useClientTokens = () =>
   useQuery({
     queryKey: queryKeys.clientTokens,
     queryFn: ({ signal }) => request<ClientTokenItem[]>('/admin/client-tokens', { signal }),
+  });
+
+/**
+ * GET /admin/request-logs (관리자 전용, 아니면 401/403). id 내림차순(최신순).
+ * 다음 쪽은 마지막 항목 id를 beforeId로 보내고, 받은 건수가 한 쪽 크기보다 적으면 끝이다
+ */
+export const useRequestLogs = (filters: RequestLogQuery) =>
+  useInfiniteQuery({
+    queryKey: queryKeys.requestLogs(filters),
+    initialPageParam: undefined as number | undefined,
+    queryFn: ({ pageParam, signal }) =>
+      request<RequestLogItem[]>('/admin/request-logs', {
+        query: { ...filters, beforeId: pageParam, limit: REQUEST_LOG_PAGE_SIZE },
+        signal,
+      }),
+    getNextPageParam: (lastPage) =>
+      lastPage.length < REQUEST_LOG_PAGE_SIZE ? undefined : lastPage[lastPage.length - 1].id,
+    placeholderData: keepPreviousData,
   });
 
 /** GET /admin/tax-free-dividends (관리자 전용). 감액배당(비과세) 지정 기간 전체 */

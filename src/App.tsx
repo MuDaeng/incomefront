@@ -32,6 +32,7 @@ import { AdminBatchPage } from './pages/AdminBatchPage';
 import { AdminClientTokenPage } from './pages/AdminClientTokenPage';
 import { AdminLayout } from './pages/AdminLayout';
 import { AdminPriceSearchPage } from './pages/AdminPriceSearchPage';
+import { AdminRequestLogPage } from './pages/AdminRequestLogPage';
 import { AdminTaxFreeDividendPage } from './pages/AdminTaxFreeDividendPage';
 import { SecurityDetailPage } from './pages/SecurityDetailPage';
 import { TaxReservePage } from './pages/TaxReservePage';
@@ -106,6 +107,7 @@ export default function App() {
                           <Route path="price-searches" element={<AdminPriceSearchPage />} />
                           <Route path="client-tokens" element={<AdminClientTokenPage />} />
                           <Route path="tax-free-dividends" element={<AdminTaxFreeDividendPage />} />
+                          <Route path="request-logs" element={<AdminRequestLogPage />} />
                         </Route>
                         <Route path="*" element={<NotFound />} />
                       </Route>
