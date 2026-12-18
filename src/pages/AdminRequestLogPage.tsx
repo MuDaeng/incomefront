@@ -23,7 +23,7 @@ import { useState, type FormEvent } from 'react';
 import { useRequestLogs } from '../api/queries';
 import type { RequestLogItem } from '../api/types';
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
-import { formatDateTimeDash } from '../lib/format';
+import { formatDateTime } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import {
   EMPTY_REQUEST_LOG_FILTERS,
@@ -236,7 +236,7 @@ function RequestLogRow({
 }) {
   return (
     <TableRow hover>
-      <TableCell sx={numericSx}>{formatDateTimeDash(item.requestedAt)}</TableCell>
+      <TableCell sx={numericSx}>{formatDateTime(item.requestedAt)}</TableCell>
       <TableCell sx={numericSx}>
         <FilterCell value={item.ip} onClick={(v) => onFilter('ip', v)} />
       </TableCell>

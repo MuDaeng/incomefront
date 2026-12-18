@@ -1,6 +1,5 @@
 import {
   formatDateTime,
-  formatDateTimeDash,
   formatDisplayedRows,
   formatDuration,
   formatKrw,
@@ -94,23 +93,11 @@ describe('formatDuration', () => {
 describe('formatDateTime', () => {
   it('formats an ISO time in local time', () => {
     const d = new Date(2026, 2, 5, 16, 0, 12);
-    expect(formatDateTime(d.toISOString())).toBe('2026.03.05 16:00:12');
+    expect(formatDateTime(d.toISOString())).toBe('2026-03-05 16:00:12');
   });
 
   it('shows a dash for missing or invalid values', () => {
     expect(formatDateTime(null)).toBe(formatDateTime('not-a-date'));
-  });
-});
-
-describe('formatDateTimeDash', () => {
-  it('formats an ISO time in local time with dashes', () => {
-    const d = new Date(2026, 2, 5, 16, 0, 12);
-    expect(formatDateTimeDash(d.toISOString())).toBe('2026-03-05 16:00:12');
-  });
-
-  it('shows a dash for missing or invalid values', () => {
-    expect(formatDateTimeDash(null)).toBe(formatDateTime(null));
-    expect(formatDateTimeDash('not-a-date')).toBe(formatDateTime(null));
   });
 });
 

@@ -50,7 +50,7 @@
 - `GET /admin/request-logs`로 백엔드 API 호출 기록(누가·어느 IP로·언제·무엇을·결과 상태코드)을 id 내림차순(최신순)으로 본다. 쿼리: `from`·`to`(`YYYY-MM-DD`, KST, 양 끝 포함, from > to면 400), `ip`(정확히 일치, 1~45자), `userId`(양의 정수), `statusGroup`(`2`|`3`|`4`|`5`), `path`(url 앞부분 일치, 1~2048자), `beforeId`(커서), `limit`(1~200, 화면은 50 고정). 서버 쪽 동작은 `../../../income/docs/api/admin.md`.
 - `useInfiniteQuery`로 쪽을 이어 붙인다. 다음 쪽은 마지막 항목 id를 `beforeId`로 보내고, 받은 건수가 50보다 적으면 끝이다 ("더 보기" 버튼이 사라지고 "마지막 기록입니다."). 필터가 바뀌면 처음부터 다시 받는다. 쿼리 키는 `['admin','request-logs', 필터]`.
 - 필터 카드: 시작일·종료일(`DatePicker`), IP, 사용자 ID, 상태(전체·2xx·3xx·4xx·5xx), 경로. 입력은 "조회"(또는 Enter)를 눌러야 적용되고, "초기화"는 모두 비우고 조건 없이 조회한다. 사용자 ID가 양의 정수가 아니거나 IP·경로가 길이 제한을 넘으면 안내하고 조회를 막는다 (`requestLogFilterError`, `src/lib/requestLogs.ts`). 시작일 > 종료일은 서버가 400으로 알려 주고 오류 알림으로 보인다 (날짜 선택기는 서로의 범위를 막는다).
-- 표 열: 시각(`formatDateTimeDash`, `2026-12-19 00:53:22`, 브라우저 로컬 시각), IP, 사용자 ID, 메서드, URL, 상태(칩), 처리 시간(ms), User-Agent(한 줄 말줄임, 전체는 툴팁). 값이 없으면(비로그인 요청의 사용자 ID, IP·User-Agent null) `-`.
+- 표 열: 시각(`formatDateTime`, `2026-12-19 00:53:22`, 브라우저 로컬 시각), IP, 사용자 ID, 메서드, URL, 상태(칩), 처리 시간(ms), User-Agent(한 줄 말줄임, 전체는 툴팁). 값이 없으면(비로그인 요청의 사용자 ID, IP·User-Agent null) `-`.
 - IP·사용자 ID 칸을 누르면 그 값으로 해당 필터를 채우고 (다른 입력 중인 조건은 유지) 바로 다시 조회한다.
 - 상태 칩 색(`requestStatusColor`): 2xx success, 3xx default, 4xx warning, 5xx error. 한국 시장 색(상승 빨강)과 무관한 상태 표시라 MUI 색을 쓴다.
 - 기록되지 않는 것: nginx에서 끝나는 요청(301·502 등)과 OPTIONS. `/auth`로 시작하는 url은 쿼리가 제거돼 있다.

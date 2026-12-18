@@ -121,22 +121,14 @@ export const formatDate = (date: string | null | undefined): string =>
 export const formatOccurredAt = (occurredAt: string): string =>
   `${formatDate(occurredAt.slice(0, 10))} ${occurredAt.slice(11, 16)}`;
 
-/** ISO 시각 → 로컬 시간, 날짜 구분자 sep ('.' → '2026.03.05 16:00:12') */
-const formatLocalDateTime = (value: string | null | undefined, sep: string): string => {
+/** ISO 시각 → 로컬 시간 '2026-03-05 16:00:12' (관리자 화면) */
+export const formatDateTime = (value: string | null | undefined): string => {
   if (!value) return EMPTY;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return EMPTY;
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${sep}${p(d.getMonth() + 1)}${sep}${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 };
-
-/** ISO 시각 → 로컬 시간 '2026.03.05 16:00:12' */
-export const formatDateTime = (value: string | null | undefined): string =>
-  formatLocalDateTime(value, '.');
-
-/** ISO 시각 → 로컬 시간 '2026-03-05 16:00:12' (요청 기록) */
-export const formatDateTimeDash = (value: string | null | undefined): string =>
-  formatLocalDateTime(value, '-');
 
 /** 밀리초 → '850ms' / '12.3초' / '1분 23초' / '1시간 2분' */
 export const formatDuration = (ms: number | null | undefined): string => {
