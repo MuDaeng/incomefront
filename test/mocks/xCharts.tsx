@@ -10,7 +10,7 @@ const Passthrough = ({ children }: { children?: ReactNode }) => <>{children}</>;
 
 export const BarChart = Empty;
 export const LineChart = Empty;
-// 도넛 가운데 합계처럼 children으로 넣은 텍스트는 확인할 수 있게 그대로 렌더한다 (조각은 그리지 않는다)
+// children으로 넣은 텍스트는 확인할 수 있게 그대로 렌더한다 (조각은 그리지 않는다)
 export const PieChart = Passthrough;
 export const ChartsContainer = Passthrough;
 export const ChartsAxisHighlight = Empty;

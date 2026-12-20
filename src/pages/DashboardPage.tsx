@@ -19,7 +19,6 @@ import {
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { PieChart } from '@mui/x-charts/PieChart';
-import { useDrawingArea } from '@mui/x-charts/hooks';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAccounts, useDividendMetrics, useIntegratedBalance, usePeriodReturn } from '../api/queries';
@@ -404,7 +403,7 @@ function ColorDot({ color }: { color: string }) {
   );
 }
 
-/** 합계 표시: 위에 작은 라벨, 아래에 금액 (SVG라 theme 색은 CSS 변수로 읽는다). 도넛 가운데와 빈 상태가 같이 쓴다 */
+/** 합계 표시: 위에 작은 라벨, 아래에 금액 (SVG라 theme 색은 CSS 변수로 읽는다). 원금 탭 빈 상태(파이 자리)에 쓴다 */
 function CenterText({ cx, cy, label, amount }: { cx: number | string; cy: number; label: string; amount: string }) {
   const theme = useTheme();
   const { palette } = theme.vars ?? theme;
@@ -427,42 +426,28 @@ function CenterText({ cx, cy, label, amount }: { cx: number | string; cy: number
   );
 }
 
-function DonutCenter({ label, amount }: { label: string; amount: string }) {
-  const { left, top, width, height } = useDrawingArea();
-  return <CenterText cx={left + width / 2} cy={top + height / 2} label={label} amount={amount} />;
-}
+/** 파이·빈 상태·로딩이 같은 높이를 쓴다 (탭을 바꿔도 카드가 출렁이지 않게) */
+const PIE_HEIGHT = 240;
 
-/** 도넛·빈 상태·로딩이 같은 높이를 쓴다 (탭을 바꿔도 카드가 출렁이지 않게) */
-const DONUT_HEIGHT = 240;
-
-/** 자산 구성 도넛 (얇은 링, 그리는 영역에 꽉 차게). 가운데 합계는 원금 탭에만. 툴팁은 금액 + 조각 합계 대비 % */
-function AllocationDonut({
-  data,
-  center,
-}: {
-  data: PieSlice[];
-  center?: { label: string; amount: string };
-}) {
+/** 자산 구성 파이차트 (그리는 영역에 꽉 차게). 툴팁은 금액 + 조각 합계 대비 % */
+function AllocationPie({ data }: { data: PieSlice[] }) {
   const sum = data.reduce((s, d) => s + d.value, 0);
   return (
     <PieChart
-      height={DONUT_HEIGHT}
+      height={PIE_HEIGHT}
       hideLegend
       series={[
         {
           data,
           // 반지름은 그리는 영역 기준 비율: 카드 폭이 좁아져도 잘리지 않고 같은 비례로 줄어든다
-          innerRadius: '70%',
           outerRadius: '100%',
-          paddingAngle: 1.5,
-          cornerRadius: 3,
+          paddingAngle: 1,
+          cornerRadius: 2,
           highlightScope: { highlight: 'item', fade: 'global' },
           valueFormatter: (v) => `${formatKrw(v.value)} (${((v.value / sum) * 100).toFixed(1)}%)`,
         },
       ]}
-    >
-      {center && <DonutCenter label={center.label} amount={center.amount} />}
-    </PieChart>
+    />
   );
 }
 
@@ -552,7 +537,7 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
       <CardContent sx={{ pt: 0 }}>
         {isPrincipal ? (
           returns.isLoading ? (
-            <Loading minHeight={DONUT_HEIGHT} />
+            <Loading minHeight={PIE_HEIGHT} />
           ) : returns.error ? (
             <ErrorAlert error={returns.error} onRetry={() => returns.refetch()} />
           ) : returns.data ? (
@@ -560,7 +545,7 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
           ) : null
         ) : (
           <>
-            <AllocationDonut data={data} />
+            <AllocationPie data={data} />
             <Stack spacing={1.5} sx={{ mt: 2 }}>
               {data.map((d) => (
                 <LegendRow
@@ -579,16 +564,16 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
   );
 }
 
-/** 원금 탭: 실제 원금·세후 배당금 도넛(가운데 원금 합계)과 범례(금액 + 서버 %) */
+/** 원금 탭: 실제 원금·세후 배당금 파이차트와 범례(맨 위 원금 합계, 금액 + 서버 %) */
 function PrincipalAllocationBody({ total }: { total: TotalReturnSummary }) {
   const { purchaseAmount, slices, rows } = principalAllocation(total);
   return (
     <>
       {slices.length > 0 ? (
-        <AllocationDonut data={slices} center={{ label: '원금', amount: formatKrw(purchaseAmount) }} />
+        <AllocationPie data={slices} />
       ) : (
-        // 도넛과 같은 높이로 두고, 합계는 도넛 가운데와 같은 모양으로 보인다
-        <Stack sx={{ height: DONUT_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
+        // 파이와 같은 높이로 두고, 그 자리에 원금 합계를 보인다
+        <Stack sx={{ height: PIE_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
           <svg width={200} height={48} role="img" aria-label={`원금 ${formatKrw(purchaseAmount)}`}>
             <CenterText cx={100} cy={18} label="원금" amount={formatKrw(purchaseAmount)} />
           </svg>
@@ -596,6 +581,16 @@ function PrincipalAllocationBody({ total }: { total: TotalReturnSummary }) {
         </Stack>
       )}
       <Stack spacing={1.5} sx={{ mt: 2 }}>
+        {slices.length > 0 && (
+          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 2 }}>
+            <Typography variant="body2" color="text.secondary">
+              원금
+            </Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+              {formatKrw(purchaseAmount)}
+            </Typography>
+          </Stack>
+        )}
         {rows.map((r) => (
           <LegendRow
             key={r.id}
