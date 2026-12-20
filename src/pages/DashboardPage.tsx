@@ -17,9 +17,8 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
 import { PieChart } from '@mui/x-charts/PieChart';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAccounts, useDividendMetrics, useIntegratedBalance, usePeriodReturn } from '../api/queries';
 import type { Account, BalanceItem, TotalReturnSummary } from '../api/types';
@@ -403,83 +402,117 @@ function ColorDot({ color }: { color: string }) {
   );
 }
 
-/** 합계 표시: 위에 작은 라벨, 아래에 금액 (SVG라 theme 색은 CSS 변수로 읽는다). 원금 탭 빈 상태(파이 자리)에 쓴다 */
-function CenterText({ cx, cy, label, amount }: { cx: number | string; cy: number; label: string; amount: string }) {
-  const theme = useTheme();
-  const { palette } = theme.vars ?? theme;
-  return (
-    <g style={{ fontFamily: 'inherit', textAnchor: 'middle' }}>
-      <text x={cx} y={cy - 6} fontSize={13} fill={palette.text.secondary}>
-        {label}
-      </text>
-      <text
-        x={cx}
-        y={cy + 18}
-        fontSize={17}
-        fontWeight={600}
-        fill={palette.text.primary}
-        style={{ fontVariantNumeric: 'tabular-nums' }}
-      >
-        {amount}
-      </text>
-    </g>
-  );
-}
-
 /** 파이·빈 상태·로딩이 같은 높이를 쓴다 (탭을 바꿔도 카드가 출렁이지 않게) */
 const PIE_HEIGHT = 240;
+const PIE_SERIES_ID = 'allocation';
 
-/** 자산 구성 파이차트 (그리는 영역에 꽉 차게). 툴팁은 금액 + 조각 합계 대비 % */
-function AllocationPie({ data }: { data: PieSlice[] }) {
+/**
+ * 자산 구성 파이차트 (그리는 영역에 꽉 차게). 조각 사이는 카드 배경색 테두리로 나눈다.
+ * 강조는 범례와 같이 쓰려고 밖에서 받는다(조각 id). 툴팁은 금액 + 조각 합계 대비 %
+ */
+function AllocationPie({
+  data,
+  highlightedId,
+  onHighlight,
+}: {
+  data: PieSlice[];
+  highlightedId: string | null;
+  onHighlight: (id: string | null) => void;
+}) {
   const sum = data.reduce((s, d) => s + d.value, 0);
+  const index = highlightedId === null ? -1 : data.findIndex((d) => d.id === highlightedId);
   return (
     <PieChart
       height={PIE_HEIGHT}
       hideLegend
+      highlightedItem={index >= 0 ? { seriesId: PIE_SERIES_ID, dataIndex: index } : null}
+      onHighlightChange={(item) =>
+        onHighlight(item?.dataIndex === undefined ? null : (data[item.dataIndex]?.id ?? null))
+      }
+      sx={(theme) => ({
+        '& path': { stroke: (theme.vars ?? theme).palette.background.paper, strokeWidth: 2 },
+      })}
       series={[
         {
+          id: PIE_SERIES_ID,
           data,
           // 반지름은 그리는 영역 기준 비율: 카드 폭이 좁아져도 잘리지 않고 같은 비례로 줄어든다
           outerRadius: '100%',
-          paddingAngle: 1,
-          cornerRadius: 2,
           highlightScope: { highlight: 'item', fade: 'global' },
-          valueFormatter: (v) => `${formatKrw(v.value)} (${((v.value / sum) * 100).toFixed(1)}%)`,
+          valueFormatter: (v) => `${formatKrw(v.value)} (${formatPercent((v.value / sum) * 100, 1)})`,
         },
       ]}
     />
   );
 }
 
-/** 지름 8px 조각 색 점 + 라벨 왼쪽, 비율 %와 원화 금액 오른쪽 */
+/** 범례: 라벨 | % | 금액 세 열을 한 grid로 맞춘다 (줄마다 subgrid라 숫자가 같은 열에 선다) */
+function Legend({ children }: { children: ReactNode }) {
+  return (
+    <Box
+      sx={{
+        mt: 2,
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr) auto auto',
+        columnGap: 2,
+        rowGap: 1.5,
+        alignItems: 'baseline',
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+const numberCellSx = { fontVariantNumeric: 'tabular-nums', textAlign: 'right' } as const;
+
+/** 범례 한 줄. color가 있으면 지름 8px 색 점, dimmed면 흐리게 (파이·범례 hover 강조) */
 function LegendRow({
   color,
   label,
   percent,
   amount,
+  strong,
+  dimmed,
+  onHover,
 }: {
-  color: string;
+  color?: string;
   label: string;
   percent: string | null;
   amount: string;
+  /** 합계 줄: 라벨은 secondary, 금액은 굵게 */
+  strong?: boolean;
+  dimmed?: boolean;
+  onHover?: (hovered: boolean) => void;
 }) {
   return (
-    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 2 }}>
-      <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
-        <ColorDot color={color} />
+    <Box
+      onMouseEnter={onHover && (() => onHover(true))}
+      onMouseLeave={onHover && (() => onHover(false))}
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: 'subgrid',
+        gridColumn: '1 / -1',
+        alignItems: 'baseline',
+        opacity: dimmed ? 0.4 : 1,
+        transition: 'opacity 150ms ease-out',
+      }}
+    >
+      <Typography variant="body2" noWrap color={strong ? 'text.secondary' : undefined} sx={{ minWidth: 0 }}>
+        {color && <ColorDot color={color} />}
         {label}
       </Typography>
-      <Stack direction="row" spacing={1} sx={{ flexShrink: 0, alignItems: 'baseline' }}>
-        {percent && (
-          <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-            {percent}
-          </Typography>
-        )}
-        <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-          {amount}
-        </Typography>
-      </Stack>
-    </Stack>
+      <Typography variant="body2" sx={{ ...numberCellSx, fontWeight: 600 }}>
+        {percent}
+      </Typography>
+      <Typography
+        variant="body2"
+        color={strong ? undefined : 'text.secondary'}
+        sx={{ ...numberCellSx, fontWeight: strong ? 600 : undefined }}
+      >
+        {amount}
+      </Typography>
+    </Box>
   );
 }
 
@@ -489,6 +522,7 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
   // 원금 탭을 열 때만 /balance/returns (from 없음 = 처음부터, to = 전체 프리셋과 같은 오늘)를 부른다
   const [to] = useState(() => PRESETS.sinceStart.range().to!);
   const returns = usePeriodReturn(undefined, to, accountId, isPrincipal);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const data = useMemo<PieSlice[]>(() => {
     if (by === 'currency') {
@@ -515,6 +549,7 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
   }, [items, by]);
 
   const sum = data.reduce((s, d) => s + d.value, 0);
+  const hover = (id: string) => (hovered: boolean) => setHighlightedId(hovered ? id : null);
 
   return (
     <Card sx={{ height: '100%' }}>
@@ -526,7 +561,11 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
             size="small"
             exclusive
             value={by}
-            onChange={(_, v: AllocationBy | null) => v && setBy(v)}
+            onChange={(_, v: AllocationBy | null) => {
+              if (!v) return;
+              setBy(v);
+              setHighlightedId(null);
+            }}
           >
             <ToggleButton value="security">종목</ToggleButton>
             <ToggleButton value="currency">시장</ToggleButton>
@@ -541,22 +580,28 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
           ) : returns.error ? (
             <ErrorAlert error={returns.error} onRetry={() => returns.refetch()} />
           ) : returns.data ? (
-            <PrincipalAllocationBody total={returns.data.total.total} />
+            <PrincipalAllocationBody
+              total={returns.data.total.total}
+              highlightedId={highlightedId}
+              onHighlight={setHighlightedId}
+            />
           ) : null
         ) : (
           <>
-            <AllocationPie data={data} />
-            <Stack spacing={1.5} sx={{ mt: 2 }}>
+            <AllocationPie data={data} highlightedId={highlightedId} onHighlight={setHighlightedId} />
+            <Legend>
               {data.map((d) => (
                 <LegendRow
                   key={d.id}
                   color={d.color}
                   label={d.label}
-                  percent={`${((d.value / sum) * 100).toFixed(1)}%`}
+                  percent={formatPercent((d.value / sum) * 100, 1)}
                   amount={formatKrw(d.value)}
+                  dimmed={highlightedId !== null && highlightedId !== d.id}
+                  onHover={hover(d.id)}
                 />
               ))}
-            </Stack>
+            </Legend>
           </>
         )}
       </CardContent>
@@ -565,42 +610,41 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
 }
 
 /** 원금 탭: 실제 원금·세후 배당금 파이차트와 범례(맨 위 원금 합계, 금액 + 서버 %) */
-function PrincipalAllocationBody({ total }: { total: TotalReturnSummary }) {
+function PrincipalAllocationBody({
+  total,
+  highlightedId,
+  onHighlight,
+}: {
+  total: TotalReturnSummary;
+  highlightedId: string | null;
+  onHighlight: (id: string | null) => void;
+}) {
   const { purchaseAmount, slices, rows } = principalAllocation(total);
   return (
     <>
       {slices.length > 0 ? (
-        <AllocationPie data={slices} />
+        <AllocationPie data={slices} highlightedId={highlightedId} onHighlight={onHighlight} />
       ) : (
-        // 파이와 같은 높이로 두고, 그 자리에 원금 합계를 보인다
+        // 파이와 같은 높이로 둔다 (원금 합계는 아래 범례 맨 위 줄에 있다)
         <Stack sx={{ height: PIE_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
-          <svg width={200} height={48} role="img" aria-label={`원금 ${formatKrw(purchaseAmount)}`}>
-            <CenterText cx={100} cy={18} label="원금" amount={formatKrw(purchaseAmount)} />
-          </svg>
           <Typography color="text.secondary">표시할 원금이 없어요</Typography>
         </Stack>
       )}
-      <Stack spacing={1.5} sx={{ mt: 2 }}>
-        {slices.length > 0 && (
-          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 2 }}>
-            <Typography variant="body2" color="text.secondary">
-              원금
-            </Typography>
-            <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-              {formatKrw(purchaseAmount)}
-            </Typography>
-          </Stack>
-        )}
+      <Legend>
+        <LegendRow label="원금" percent={null} amount={formatKrw(purchaseAmount)} strong />
         {rows.map((r) => (
           <LegendRow
             key={r.id}
             color={r.color}
             label={r.label}
-            percent={r.share === null ? null : formatPercent(r.share)}
+            // 서버 share를 다시 계산하지 않고 소수 1자리로만 보인다
+            percent={r.share === null ? null : formatPercent(r.share, 1)}
             amount={formatKrw(r.amount)}
+            dimmed={highlightedId !== null && highlightedId !== r.id}
+            onHover={(hovered) => onHighlight(hovered ? r.id : null)}
           />
         ))}
-      </Stack>
+      </Legend>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  formatPercent,
   formatDateTime,
   formatDisplayedRows,
   formatDuration,
@@ -110,5 +111,13 @@ describe('formatOccurredAt', () => {
 describe('formatDisplayedRows', () => {
   it('표 페이지 범위와 전체 건수를 보인다', () => {
     expect(formatDisplayedRows({ from: 1, to: 100, count: 2039 })).toBe('1–100 / 2039건');
+  });
+});
+
+describe('formatPercent', () => {
+  it('기본은 소수 2자리, digits를 주면 그 자리수로 보인다', () => {
+    expect(formatPercent('88')).toBe('88.00%');
+    expect(formatPercent('88', 1)).toBe('88.0%');
+    expect(formatPercent(42.105, 1)).toBe('42.1%');
   });
 });

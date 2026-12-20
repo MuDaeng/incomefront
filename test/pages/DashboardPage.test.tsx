@@ -105,10 +105,10 @@ describe('DashboardPage', () => {
       expect(await screen.findByText('100,000원')).toBeInTheDocument();
       expect(screen.getByText('실제 원금')).toBeInTheDocument();
       expect(screen.getByText('88,000원')).toBeInTheDocument();
-      expect(screen.getByText('88.00%')).toBeInTheDocument();
+      expect(screen.getByText('88.0%')).toBeInTheDocument();
       expect(screen.getByText('배당금(세후)')).toBeInTheDocument();
       expect(screen.getByText('12,000원')).toBeInTheDocument();
-      expect(screen.getByText('12.00%')).toBeInTheDocument();
+      expect(screen.getByText('12.0%')).toBeInTheDocument();
       const query = requestCalls('GET', '/balance/returns').at(-1)?.query;
       expect(query?.accountId).toBe(2);
       expect(query?.to).toMatch(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
@@ -135,9 +135,9 @@ describe('DashboardPage', () => {
       );
       await openPrincipal();
       expect(await screen.findByText('-20,000원')).toBeInTheDocument();
-      expect(screen.getByText('-20.00%')).toBeInTheDocument();
+      expect(screen.getByText('-20.0%')).toBeInTheDocument();
       expect(screen.getByText('120,000원')).toBeInTheDocument();
-      expect(screen.getByText('120.00%')).toBeInTheDocument();
+      expect(screen.getByText('120.0%')).toBeInTheDocument();
     });
 
     it('그릴 조각이 없고 share가 null이면 금액만 보여주고 파이 자리에 원금 합계와 빈 상태 문구를 적는다', async () => {
@@ -161,9 +161,8 @@ describe('DashboardPage', () => {
       );
       await openPrincipal();
       expect(await screen.findByText('표시할 원금이 없어요')).toBeInTheDocument();
-      // 그릴 조각이 없어도 원금 합계는 파이 자리에 라벨 + 금액으로 보인다
-      expect(screen.getByRole('img', { name: '원금 50,000원' })).toBeInTheDocument();
-      expect(screen.getByText('50,000원').previousElementSibling).toHaveTextContent('원금');
+      // 그릴 조각이 없어도 원금 합계는 범례 맨 위 줄에 보인다
+      expect(screen.getByText('50,000원').parentElement).toHaveTextContent(/^원금50,000원$/);
       // share가 null이라 % 없이 금액만
       expect(screen.getByText('실제 원금').parentElement).toHaveTextContent(/^실제 원금0원$/);
       expect(screen.getByText('배당금(세후)').parentElement).toHaveTextContent(/^배당금\(세후\)0원$/);

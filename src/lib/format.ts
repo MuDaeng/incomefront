@@ -68,9 +68,9 @@ export const formatRate = (value: Value): string => {
 };
 
 /** 부호 없는 비율(%): 배당률·YOC 등. 3.25% */
-export const formatPercent = (value: Value): string => {
+export const formatPercent = (value: Value, digits = 2): string => {
   const n = toNumber(value);
-  return Number.isNaN(n) ? EMPTY : `${n.toFixed(2)}%`;
+  return Number.isNaN(n) ? EMPTY : `${n.toFixed(digits)}%`;
 };
 
 /** 부호 붙은 원화: +12,345원 */
