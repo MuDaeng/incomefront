@@ -31,6 +31,6 @@
 
 - **원금 탭**: 취득 원가 중 실제 원금과 세후 배당금이 얼마씩인지 보여 준다.
   - 이 탭이 선택된 동안에만 `GET /balance/returns`를 부른다: `from` 없음(처음부터), `to` = 오늘(`PRESETS.sinceStart.range().to`), 페이지의 `accountId`. `usePeriodReturn`의 4번째 인자 `enabled`로 막는다. 읽는 값은 `total.total`.
-  - 범례 맨 위 줄은 "원금 `purchaseAmount`"(라벨 text.secondary, 금액 굵게)이다. 그 아래 범례는 실제 원금(`cumulativePrincipalAmount`, `PRINCIPAL_COLOR`)과 배당금(세후)(`cumulativeAfterTaxDividendAmount`, `DIVIDEND_COLOR`)을 "y% x원"으로 보인다. y%는 서버 `cumulativePrincipalShare`/`cumulativeDividendShare`이고, 둘이 null이면 금액만 보인다. 다시 계산하지 않고 소수 1자리로만 보인다.
-  - 0 이하인 조각은 그리지 않는다. 실제 원금이 0 이하이면 배당금 조각만 그리고, 범례에는 서버 값(음수 포함)을 그대로 보인다. 그릴 조각이 없으면 도넛 자리(도넛과 같은 `DONUT_HEIGHT`)에 짧은 빈 상태 문구("표시할 원금이 없어요")를 보인다. 이때도 범례 맨 위 "원금 x원" 줄은 그대로 있다.
+  - 도넛 가운데는 "원금 `purchaseAmount`"이다(`DonutCenter`, `useDrawingArea`; 종목·시장 탭 가운데는 비어 있다). 범례는 실제 원금(`cumulativePrincipalAmount`, `PRINCIPAL_COLOR`)과 배당금(세후)(`cumulativeAfterTaxDividendAmount`, `DIVIDEND_COLOR`)을 "y% x원"으로 보인다. y%는 서버 `cumulativePrincipalShare`/`cumulativeDividendShare`이고, 둘이 null이면 금액만 보인다. 다시 계산하지 않고 소수 1자리로만 보인다.
+  - 0 이하인 조각은 그리지 않는다. 실제 원금이 0 이하이면 배당금 조각만 그리고, 범례에는 서버 값(음수 포함)을 그대로 보인다. 그릴 조각이 없으면 도넛 자리(도넛과 같은 `DONUT_HEIGHT`)에 도넛 가운데와 같은 모양의 "원금 x원"(`CenterText`)과 짧은 빈 상태 문구("표시할 원금이 없어요")를 보인다.
   - 계산은 `principalAllocation`(`src/lib/principalAllocation.ts`).

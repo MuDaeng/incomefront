@@ -161,8 +161,9 @@ describe('DashboardPage', () => {
       );
       await openPrincipal();
       expect(await screen.findByText('표시할 원금이 없어요')).toBeInTheDocument();
-      // 그릴 조각이 없어도 원금 합계는 범례 맨 위 줄에 보인다
-      expect(screen.getByText('50,000원').parentElement).toHaveTextContent(/^원금50,000원$/);
+      // 그릴 조각이 없어도 원금 합계는 도넛 가운데와 같은 모양(라벨 + 금액)으로 보인다
+      expect(screen.getByRole('img', { name: '원금 50,000원' })).toBeInTheDocument();
+      expect(screen.getByText('50,000원').previousElementSibling).toHaveTextContent('원금');
       // share가 null이라 % 없이 금액만
       expect(screen.getByText('실제 원금').parentElement).toHaveTextContent(/^실제 원금0원$/);
       expect(screen.getByText('배당금(세후)').parentElement).toHaveTextContent(/^배당금\(세후\)0원$/);

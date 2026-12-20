@@ -17,6 +17,8 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import { useDrawingArea } from '@mui/x-charts/hooks';
 import { PieChart } from '@mui/x-charts/PieChart';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -402,6 +404,34 @@ function ColorDot({ color }: { color: string }) {
   );
 }
 
+/** 합계 표시: 위에 작은 라벨, 아래에 금액 (SVG라 theme 색은 CSS 변수로 읽는다). 도넛 가운데와 빈 상태가 같이 쓴다 */
+function CenterText({ cx, cy, label, amount }: { cx: number | string; cy: number; label: string; amount: string }) {
+  const theme = useTheme();
+  const { palette } = theme.vars ?? theme;
+  return (
+    <g style={{ fontFamily: 'inherit', textAnchor: 'middle' }}>
+      <text x={cx} y={cy - 6} fontSize={13} fill={palette.text.secondary}>
+        {label}
+      </text>
+      <text
+        x={cx}
+        y={cy + 18}
+        fontSize={17}
+        fontWeight={600}
+        fill={palette.text.primary}
+        style={{ fontVariantNumeric: 'tabular-nums' }}
+      >
+        {amount}
+      </text>
+    </g>
+  );
+}
+
+function DonutCenter({ label, amount }: { label: string; amount: string }) {
+  const { left, top, width, height } = useDrawingArea();
+  return <CenterText cx={left + width / 2} cy={top + height / 2} label={label} amount={amount} />;
+}
+
 /** 도넛·빈 상태·로딩이 같은 높이를 쓴다 (탭을 바꿔도 카드가 출렁이지 않게) */
 const DONUT_HEIGHT = 240;
 const DONUT_SERIES_ID = 'allocation';
@@ -412,10 +442,13 @@ const DONUT_SERIES_ID = 'allocation';
  */
 function AllocationDonut({
   data,
+  center,
   highlightedId,
   onHighlight,
 }: {
   data: PieSlice[];
+  /** 가운데 합계 (원금 탭만) */
+  center?: { label: string; amount: string };
   highlightedId: string | null;
   onHighlight: (id: string | null) => void;
 }) {
@@ -442,7 +475,9 @@ function AllocationDonut({
           valueFormatter: (v) => `${formatKrw(v.value)} (${formatPercent((v.value / sum) * 100, 1)})`,
         },
       ]}
-    />
+    >
+      {center && <DonutCenter label={center.label} amount={center.amount} />}
+    </PieChart>
   );
 }
 
@@ -472,7 +507,6 @@ function LegendRow({
   label,
   percent,
   amount,
-  strong,
   dimmed,
   onHover,
 }: {
@@ -480,8 +514,6 @@ function LegendRow({
   label: string;
   percent: string | null;
   amount: string;
-  /** 합계 줄: 라벨은 secondary, 금액은 굵게 */
-  strong?: boolean;
   dimmed?: boolean;
   onHover?: (hovered: boolean) => void;
 }) {
@@ -499,18 +531,14 @@ function LegendRow({
         transition: 'opacity 150ms ease-out',
       }}
     >
-      <Typography variant="body2" noWrap color={strong ? 'text.secondary' : undefined} sx={{ minWidth: 0 }}>
+      <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
         {color && <ColorDot color={color} />}
         {label}
       </Typography>
       <Typography variant="body2" sx={{ ...numberCellSx, fontWeight: 600 }}>
         {percent}
       </Typography>
-      <Typography
-        variant="body2"
-        color={strong ? undefined : 'text.secondary'}
-        sx={{ ...numberCellSx, fontWeight: strong ? 600 : undefined }}
-      >
+      <Typography variant="body2" color="text.secondary" sx={numberCellSx}>
         {amount}
       </Typography>
     </Box>
@@ -610,7 +638,7 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
   );
 }
 
-/** 원금 탭: 실제 원금·세후 배당금 도넛과 범례(맨 위 원금 합계, 금액 + 서버 %) */
+/** 원금 탭: 실제 원금·세후 배당금 도넛(가운데 원금 합계)과 범례(금액 + 서버 %) */
 function PrincipalAllocationBody({
   total,
   highlightedId,
@@ -624,15 +652,20 @@ function PrincipalAllocationBody({
   return (
     <>
       {slices.length > 0 ? (
-        <AllocationDonut data={slices} highlightedId={highlightedId} onHighlight={onHighlight} />
+        <AllocationDonut
+          data={slices}
+          center={{ label: '원금', amount: formatKrw(purchaseAmount) }}
+          highlightedId={highlightedId} onHighlight={onHighlight} />
       ) : (
-        // 도넛과 같은 높이로 둔다 (원금 합계는 아래 범례 맨 위 줄에 있다)
+        // 도넛과 같은 높이로 두고, 합계는 도넛 가운데와 같은 모양으로 보인다
         <Stack sx={{ height: DONUT_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
+          <svg width={200} height={48} role="img" aria-label={`원금 ${formatKrw(purchaseAmount)}`}>
+            <CenterText cx={100} cy={18} label="원금" amount={formatKrw(purchaseAmount)} />
+          </svg>
           <Typography color="text.secondary">표시할 원금이 없어요</Typography>
         </Stack>
       )}
       <Legend>
-        <LegendRow label="원금" percent={null} amount={formatKrw(purchaseAmount)} strong />
         {rows.map((r) => (
           <LegendRow
             key={r.id}
