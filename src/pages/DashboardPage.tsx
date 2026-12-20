@@ -404,13 +404,10 @@ function ColorDot({ color }: { color: string }) {
   );
 }
 
-/** 도넛 가운데 합계: 위에 작은 라벨, 아래에 금액 (SVG라 theme 색은 CSS 변수로 읽는다) */
-function DonutCenter({ label, amount }: { label: string; amount: string }) {
-  const { left, top, width, height } = useDrawingArea();
+/** 합계 표시: 위에 작은 라벨, 아래에 금액 (SVG라 theme 색은 CSS 변수로 읽는다). 도넛 가운데와 빈 상태가 같이 쓴다 */
+function CenterText({ cx, cy, label, amount }: { cx: number | string; cy: number; label: string; amount: string }) {
   const theme = useTheme();
   const { palette } = theme.vars ?? theme;
-  const cx = left + width / 2;
-  const cy = top + height / 2;
   return (
     <g style={{ fontFamily: 'inherit', textAnchor: 'middle' }}>
       <text x={cx} y={cy - 6} fontSize={13} fill={palette.text.secondary}>
@@ -428,6 +425,11 @@ function DonutCenter({ label, amount }: { label: string; amount: string }) {
       </text>
     </g>
   );
+}
+
+function DonutCenter({ label, amount }: { label: string; amount: string }) {
+  const { left, top, width, height } = useDrawingArea();
+  return <CenterText cx={left + width / 2} cy={top + height / 2} label={label} amount={amount} />;
 }
 
 /** 자산 구성 도넛 (얇은 링, 가운데 합계). 툴팁은 금액 + 조각 합계 대비 % */
@@ -583,9 +585,13 @@ function PrincipalAllocationBody({ total }: { total: TotalReturnSummary }) {
       {slices.length > 0 ? (
         <AllocationDonut data={slices} centerLabel="원금" centerAmount={formatKrw(purchaseAmount)} />
       ) : (
-        <Typography color="text.secondary" sx={{ py: 10, textAlign: 'center' }}>
-          표시할 원금이 없어요
-        </Typography>
+        // 도넛(높이 220)과 비슷한 높이로 두고, 합계는 도넛 가운데와 같은 모양으로 보인다
+        <Stack sx={{ height: 220, justifyContent: 'center', alignItems: 'center' }}>
+          <svg width={200} height={48} role="img" aria-label={`원금 ${formatKrw(purchaseAmount)}`}>
+            <CenterText cx={100} cy={18} label="원금" amount={formatKrw(purchaseAmount)} />
+          </svg>
+          <Typography color="text.secondary">표시할 원금이 없어요</Typography>
+        </Stack>
       )}
       <Stack spacing={1.5} sx={{ mt: 2 }}>
         {rows.map((r) => (

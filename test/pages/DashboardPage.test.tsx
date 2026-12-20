@@ -140,7 +140,7 @@ describe('DashboardPage', () => {
       expect(screen.getByText('120.00%')).toBeInTheDocument();
     });
 
-    it('원금이 0이라 share가 null이면 금액만 보여주고 도넛 자리에 빈 상태 문구를 적는다', async () => {
+    it('그릴 조각이 없고 share가 null이면 금액만 보여주고 도넛 자리에 원금 합계와 빈 상태 문구를 적는다', async () => {
       const base = periodReturn();
       setup(
         integratedBalance(),
@@ -150,7 +150,7 @@ describe('DashboardPage', () => {
             ...base.total,
             total: {
               ...base.total.total,
-              purchaseAmount: '0',
+              purchaseAmount: '50000',
               cumulativePrincipalAmount: '0',
               cumulativeAfterTaxDividendAmount: '0',
               cumulativePrincipalShare: null,
@@ -161,6 +161,9 @@ describe('DashboardPage', () => {
       );
       await openPrincipal();
       expect(await screen.findByText('표시할 원금이 없어요')).toBeInTheDocument();
+      // 그릴 조각이 없어도 원금 합계는 도넛 가운데와 같은 모양(라벨 + 금액)으로 보인다
+      expect(screen.getByRole('img', { name: '원금 50,000원' })).toBeInTheDocument();
+      expect(screen.getByText('50,000원').previousElementSibling).toHaveTextContent('원금');
       // share가 null이라 % 없이 금액만
       expect(screen.getByText('실제 원금').parentElement).toHaveTextContent(/^실제 원금0원$/);
       expect(screen.getByText('배당금(세후)').parentElement).toHaveTextContent(/^배당금\(세후\)0원$/);
