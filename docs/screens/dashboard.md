@@ -22,13 +22,13 @@
 
 ## 자산 구성 카드
 
-종목·시장·원금 토글이 있고, 세 탭 모두 얇은 도넛(`AllocationDonut`: 링 74~100px, 조각 사이 틈 1.5도, hover하면 그 조각만 강조하고 나머지는 흐려진다) 아래에 범례(`LegendRow`, 줄 간격 12px)를 둔다. 도넛 가운데에는 작은 라벨과 합계 금액이 있다(`DonutCenter`, `useDrawingArea`). 툴팁은 "금액 (x.x%)". 범례 줄은 왼쪽에 조각 색 점 + 라벨, 오른쪽에 비율 %와 원화 금액이다.
+종목·시장·원금 토글이 있고, 세 탭 모두 얇은 도넛(`AllocationDonut`: 높이 `DONUT_HEIGHT` 240px, 반지름은 그리는 영역 기준 안쪽 70%·바깥 100%라 카드가 좁아지면 같은 비례로 줄어든다, 조각 사이 틈 1.5도, hover하면 그 조각만 강조하고 나머지는 흐려진다) 아래에 범례(`LegendRow`, 줄 간격 12px)를 둔다. 원금 탭만 도넛 가운데에 작은 라벨과 합계 금액이 있다(`DonutCenter`, `useDrawingArea`). 툴팁은 "금액 (x.x%)". 범례 줄은 왼쪽에 조각 색 점 + 라벨, 오른쪽에 비율 %와 원화 금액이다.
 
-- **종목 탭**: 평가금액 상위 6개 + 기타(회색), 조각마다 `CHART_COLORS`. 가운데는 "평가금액 x원"(표시 중인 조각 합계). 비율은 합계 대비 소수 1자리.
-- **시장 탭**: 국내 `KRW_COLOR`, 미국 `USD_COLOR`. 가운데는 종목 탭과 같다.
+- **종목 탭**: 평가금액 상위 6개 + 기타(회색), 조각마다 `CHART_COLORS`. 가운데는 비어 있다(합계는 요약 카드의 총 평가금액). 비율은 합계 대비 소수 1자리.
+- **시장 탭**: 국내 `KRW_COLOR`, 미국 `USD_COLOR`. 가운데는 비어 있다.
 
 - **원금 탭**: 취득 원가 중 실제 원금과 세후 배당금이 얼마씩인지 보여 준다.
   - 이 탭이 선택된 동안에만 `GET /balance/returns`를 부른다: `from` 없음(처음부터), `to` = 오늘(`PRESETS.sinceStart.range().to`), 페이지의 `accountId`. `usePeriodReturn`의 4번째 인자 `enabled`로 막는다. 읽는 값은 `total.total`.
   - 도넛 가운데는 "원금 `purchaseAmount`"이다. 범례는 실제 원금(`cumulativePrincipalAmount`, `PRINCIPAL_COLOR`)과 배당금(세후)(`cumulativeAfterTaxDividendAmount`, `DIVIDEND_COLOR`)을 "y% x원"으로 보인다. 별도의 "원금 x원" 줄은 없다. y%는 서버 `cumulativePrincipalShare`/`cumulativeDividendShare`이고, 둘이 null이면 금액만 보인다. 다시 계산하지 않는다.
-  - 0 이하인 조각은 그리지 않는다. 실제 원금이 0 이하이면 배당금 조각만 그리고, 범례에는 서버 값(음수 포함)을 그대로 보인다. 그릴 조각이 없으면 도넛 자리(높이는 도넛과 비슷하게 유지)에 도넛 가운데와 같은 모양의 "원금 x원"(`purchaseAmount`)과 짧은 빈 상태 문구("표시할 원금이 없어요")를 보인다 (`CenterText`).
+  - 0 이하인 조각은 그리지 않는다. 실제 원금이 0 이하이면 배당금 조각만 그리고, 범례에는 서버 값(음수 포함)을 그대로 보인다. 그릴 조각이 없으면 도넛 자리(도넛과 같은 `DONUT_HEIGHT`)에 도넛 가운데와 같은 모양의 "원금 x원"(`purchaseAmount`)과 짧은 빈 상태 문구("표시할 원금이 없어요")를 보인다 (`CenterText`).
   - 계산은 `principalAllocation`(`src/lib/principalAllocation.ts`).

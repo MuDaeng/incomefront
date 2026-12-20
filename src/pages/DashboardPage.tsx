@@ -432,26 +432,28 @@ function DonutCenter({ label, amount }: { label: string; amount: string }) {
   return <CenterText cx={left + width / 2} cy={top + height / 2} label={label} amount={amount} />;
 }
 
-/** 자산 구성 도넛 (얇은 링, 가운데 합계). 툴팁은 금액 + 조각 합계 대비 % */
+/** 도넛·빈 상태·로딩이 같은 높이를 쓴다 (탭을 바꿔도 카드가 출렁이지 않게) */
+const DONUT_HEIGHT = 240;
+
+/** 자산 구성 도넛 (얇은 링, 그리는 영역에 꽉 차게). 가운데 합계는 원금 탭에만. 툴팁은 금액 + 조각 합계 대비 % */
 function AllocationDonut({
   data,
-  centerLabel,
-  centerAmount,
+  center,
 }: {
   data: PieSlice[];
-  centerLabel: string;
-  centerAmount: string;
+  center?: { label: string; amount: string };
 }) {
   const sum = data.reduce((s, d) => s + d.value, 0);
   return (
     <PieChart
-      height={220}
+      height={DONUT_HEIGHT}
       hideLegend
       series={[
         {
           data,
-          innerRadius: 74,
-          outerRadius: 100,
+          // 반지름은 그리는 영역 기준 비율: 카드 폭이 좁아져도 잘리지 않고 같은 비례로 줄어든다
+          innerRadius: '70%',
+          outerRadius: '100%',
           paddingAngle: 1.5,
           cornerRadius: 3,
           highlightScope: { highlight: 'item', fade: 'global' },
@@ -459,7 +461,7 @@ function AllocationDonut({
         },
       ]}
     >
-      <DonutCenter label={centerLabel} amount={centerAmount} />
+      {center && <DonutCenter label={center.label} amount={center.amount} />}
     </PieChart>
   );
 }
@@ -550,7 +552,7 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
       <CardContent sx={{ pt: 0 }}>
         {isPrincipal ? (
           returns.isLoading ? (
-            <Loading minHeight={220} />
+            <Loading minHeight={DONUT_HEIGHT} />
           ) : returns.error ? (
             <ErrorAlert error={returns.error} onRetry={() => returns.refetch()} />
           ) : returns.data ? (
@@ -558,7 +560,7 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
           ) : null
         ) : (
           <>
-            <AllocationDonut data={data} centerLabel="평가금액" centerAmount={formatKrw(sum)} />
+            <AllocationDonut data={data} />
             <Stack spacing={1.5} sx={{ mt: 2 }}>
               {data.map((d) => (
                 <LegendRow
@@ -583,10 +585,10 @@ function PrincipalAllocationBody({ total }: { total: TotalReturnSummary }) {
   return (
     <>
       {slices.length > 0 ? (
-        <AllocationDonut data={slices} centerLabel="원금" centerAmount={formatKrw(purchaseAmount)} />
+        <AllocationDonut data={slices} center={{ label: '원금', amount: formatKrw(purchaseAmount) }} />
       ) : (
-        // 도넛(높이 220)과 비슷한 높이로 두고, 합계는 도넛 가운데와 같은 모양으로 보인다
-        <Stack sx={{ height: 220, justifyContent: 'center', alignItems: 'center' }}>
+        // 도넛과 같은 높이로 두고, 합계는 도넛 가운데와 같은 모양으로 보인다
+        <Stack sx={{ height: DONUT_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
           <svg width={200} height={48} role="img" aria-label={`원금 ${formatKrw(purchaseAmount)}`}>
             <CenterText cx={100} cy={18} label="원금" amount={formatKrw(purchaseAmount)} />
           </svg>

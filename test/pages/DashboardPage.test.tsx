@@ -69,12 +69,12 @@ describe('DashboardPage', () => {
         ],
       });
 
-    it('종목 탭은 상위 6개와 기타를 비율(소수 1자리)과 원화 금액으로, 가운데에는 합계를 보여준다', async () => {
+    it('종목 탭은 상위 6개와 기타를 비율(소수 1자리)과 원화 금액으로 보여주고, 가운데 합계는 없다', async () => {
       setup(balance());
       expect(await screen.findByText('42.1%')).toBeInTheDocument();
       expect(screen.getByText('기타')).toBeInTheDocument();
       expect(screen.getByText('4.2%')).toBeInTheDocument();
-      expect(screen.getByText('950,000원')).toBeInTheDocument();
+      expect(screen.queryByText('950,000원')).toBeNull();
     });
 
     it('시장 탭은 국내·미국 합계 비율을 보여준다', async () => {
