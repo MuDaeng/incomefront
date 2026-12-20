@@ -436,7 +436,7 @@ function AllocationPie({
           // 반지름은 그리는 영역 기준 비율: 카드 폭이 좁아져도 잘리지 않고 같은 비례로 줄어든다
           outerRadius: '100%',
           paddingAngle: 1.5,
-          cornerRadius: 6,
+          cornerRadius: 4,
           highlightScope: { highlight: 'item', fade: 'global' },
           valueFormatter: (v) => `${formatKrw(v.value)} (${formatPercent((v.value / sum) * 100, 1)})`,
         },
@@ -493,7 +493,8 @@ function LegendRow({
         gridTemplateColumns: 'subgrid',
         gridColumn: '1 / -1',
         alignItems: 'baseline',
-        opacity: dimmed ? 0.4 : 1,
+        // 파이 조각이 흐려질 때(x-charts 기본 0.3)와 같은 값
+        opacity: dimmed ? 0.3 : 1,
         transition: 'opacity 150ms ease-out',
       }}
     >
