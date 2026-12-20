@@ -17,6 +17,9 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import { PieChart } from '@mui/x-charts/PieChart';
+import { useDrawingArea } from '@mui/x-charts/hooks';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAccounts, useDividendMetrics, useIntegratedBalance, usePeriodReturn } from '../api/queries';
@@ -48,7 +51,7 @@ import {
   formatUsd,
   toNumber,
 } from '../lib/format';
-import { KRW_COLOR, USD_COLOR } from '../lib/chart';
+import { CHART_COLORS, KRW_COLOR, USD_COLOR } from '../lib/chart';
 import { accountLabel, securityDetailPath } from '../lib/account';
 import { useAccountParam } from '../lib/useAccountParam';
 import { monthlyAverage } from '../lib/dividendMetrics';
@@ -165,7 +168,7 @@ export function DashboardPage() {
           <StatCard
             label={
               <>
-                <MarketDot color={KRW_COLOR} />
+                <ColorDot color={KRW_COLOR} />
                 국내 주식
               </>
             }
@@ -182,7 +185,7 @@ export function DashboardPage() {
           <StatCard
             label={
               <>
-                <MarketDot color={USD_COLOR} />
+                <ColorDot color={USD_COLOR} />
                 미국 주식
               </>
             }
@@ -383,22 +386,15 @@ function Secondary({ children }: { children: React.ReactNode }) {
 
 type AllocationBy = 'security' | 'currency' | 'principal';
 
-/** 막대 한 줄. fraction은 막대 채움 폭(0~100%), barOpacity는 중립색 단계 */
-interface AllocationEntry {
+interface PieSlice {
   id: string;
   label: string;
-  /** 라벨 앞 시장 점 색 (시장 탭) */
-  dot?: string;
   value: number;
-  barColor: string;
-  barOpacity?: number;
+  color: string;
 }
 
-/** 종목 탭 막대: 1위만 primary, 나머지는 글자색을 옅게 깐 중립 단계 (라이트·다크 모두 따라간다) */
-const RANK_BAR = { first: 'primary.main', mid: 0.4, low: 0.28, etc: 0.16 } as const;
-
-/** 지름 8px 시장 점 (국내 KRW_COLOR / 미국 USD_COLOR). 요약 카드 라벨과 시장 탭 줄에만 쓴다 */
-function MarketDot({ color }: { color: string }) {
+/** 지름 8px 색 점: 요약 카드 국내·미국 라벨과 자산 구성 범례 줄에만 쓴다 */
+function ColorDot({ color }: { color: string }) {
   return (
     <Box
       component="span"
@@ -408,46 +404,93 @@ function MarketDot({ color }: { color: string }) {
   );
 }
 
-function AllocationRow({
+/** 도넛 가운데 합계: 위에 작은 라벨, 아래에 금액 (SVG라 theme 색은 CSS 변수로 읽는다) */
+function DonutCenter({ label, amount }: { label: string; amount: string }) {
+  const { left, top, width, height } = useDrawingArea();
+  const theme = useTheme();
+  const { palette } = theme.vars ?? theme;
+  const cx = left + width / 2;
+  const cy = top + height / 2;
+  return (
+    <g style={{ fontFamily: 'inherit', textAnchor: 'middle' }}>
+      <text x={cx} y={cy - 6} fontSize={13} fill={palette.text.secondary}>
+        {label}
+      </text>
+      <text
+        x={cx}
+        y={cy + 18}
+        fontSize={17}
+        fontWeight={600}
+        fill={palette.text.primary}
+        style={{ fontVariantNumeric: 'tabular-nums' }}
+      >
+        {amount}
+      </text>
+    </g>
+  );
+}
+
+/** 자산 구성 도넛 (얇은 링, 가운데 합계). 툴팁은 금액 + 조각 합계 대비 % */
+function AllocationDonut({
+  data,
+  centerLabel,
+  centerAmount,
+}: {
+  data: PieSlice[];
+  centerLabel: string;
+  centerAmount: string;
+}) {
+  const sum = data.reduce((s, d) => s + d.value, 0);
+  return (
+    <PieChart
+      height={220}
+      hideLegend
+      series={[
+        {
+          data,
+          innerRadius: 74,
+          outerRadius: 100,
+          paddingAngle: 1.5,
+          cornerRadius: 3,
+          highlightScope: { highlight: 'item', fade: 'global' },
+          valueFormatter: (v) => `${formatKrw(v.value)} (${((v.value / sum) * 100).toFixed(1)}%)`,
+        },
+      ]}
+    >
+      <DonutCenter label={centerLabel} amount={centerAmount} />
+    </PieChart>
+  );
+}
+
+/** 지름 8px 조각 색 점 + 라벨 왼쪽, 비율 %와 원화 금액 오른쪽 */
+function LegendRow({
+  color,
   label,
-  dot,
   percent,
   amount,
-  fraction,
-  barColor,
-  barOpacity = 1,
 }: {
+  color: string;
   label: string;
-  dot?: string;
   percent: string | null;
   amount: string;
-  /** 막대 채움 폭 (%) */
-  fraction: number;
-  barColor: string;
-  barOpacity?: number;
 }) {
   return (
-    <Box>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 2 }}>
-        <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
-          {dot && <MarketDot color={dot} />}
-          {label}
-        </Typography>
-        <Stack direction="row" spacing={1} sx={{ flexShrink: 0, alignItems: 'baseline' }}>
-          {percent && (
-            <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-              {percent}
-            </Typography>
-          )}
-          <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-            {amount}
+    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 2 }}>
+      <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
+        <ColorDot color={color} />
+        {label}
+      </Typography>
+      <Stack direction="row" spacing={1} sx={{ flexShrink: 0, alignItems: 'baseline' }}>
+        {percent && (
+          <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+            {percent}
           </Typography>
-        </Stack>
+        )}
+        <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+          {amount}
+        </Typography>
       </Stack>
-      <Box sx={{ mt: 0.5, height: 6, borderRadius: 0.5, bgcolor: 'action.selected', overflow: 'hidden' }}>
-        <Box sx={{ height: '100%', width: `${fraction}%`, bgcolor: barColor, opacity: barOpacity }} />
-      </Box>
-    </Box>
+    </Stack>
   );
 }
 
@@ -458,13 +501,13 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
   const [to] = useState(() => PRESETS.sinceStart.range().to!);
   const returns = usePeriodReturn(undefined, to, accountId, isPrincipal);
 
-  const data = useMemo<AllocationEntry[]>(() => {
+  const data = useMemo<PieSlice[]>(() => {
     if (by === 'currency') {
       const sum = (c: string) =>
         items.filter((i) => i.currency === c).reduce((s, i) => s + toNumber(i.krwEvaluationAmount), 0);
       return [
-        { id: 'KRW', label: '국내', dot: KRW_COLOR, value: sum('KRW'), barColor: KRW_COLOR },
-        { id: 'USD', label: '미국', dot: USD_COLOR, value: sum('USD'), barColor: USD_COLOR },
+        { id: 'KRW', label: '국내', value: sum('KRW'), color: KRW_COLOR },
+        { id: 'USD', label: '미국', value: sum('USD'), color: USD_COLOR },
       ].filter((d) => d.value > 0);
     }
     const sorted = [...items].sort(
@@ -474,12 +517,11 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
       id: i.securityId,
       label: i.name,
       value: toNumber(i.krwEvaluationAmount),
-      barColor: idx === 0 ? RANK_BAR.first : 'text.primary',
-      barOpacity: idx === 0 ? 1 : idx < 3 ? RANK_BAR.mid : RANK_BAR.low,
+      color: CHART_COLORS[idx],
     }));
     const rest = sorted.slice(6).reduce((s, i) => s + toNumber(i.krwEvaluationAmount), 0);
     return rest > 0
-      ? [...top, { id: 'etc', label: '기타', value: rest, barColor: 'text.primary', barOpacity: RANK_BAR.etc }]
+      ? [...top, { id: 'etc', label: '기타', value: rest, color: CHART_COLORS[6] }]
       : top;
   }, [items, by]);
 
@@ -513,57 +555,49 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
             <PrincipalAllocationBody total={returns.data.total.total} />
           ) : null
         ) : (
-          <Stack spacing={1.5}>
-            {data.map((d) => {
-              const ratio = (d.value / sum) * 100;
-              return (
-                <AllocationRow
+          <>
+            <AllocationDonut data={data} centerLabel="평가금액" centerAmount={formatKrw(sum)} />
+            <Stack spacing={1.5} sx={{ mt: 2 }}>
+              {data.map((d) => (
+                <LegendRow
                   key={d.id}
+                  color={d.color}
                   label={d.label}
-                  dot={d.dot}
-                  percent={`${ratio.toFixed(1)}%`}
+                  percent={`${((d.value / sum) * 100).toFixed(1)}%`}
                   amount={formatKrw(d.value)}
-                  fraction={ratio}
-                  barColor={d.barColor}
-                  barOpacity={d.barOpacity}
                 />
-              );
-            })}
-          </Stack>
+              ))}
+            </Stack>
+          </>
         )}
       </CardContent>
     </Card>
   );
 }
 
-/** 원금 탭: 원금 합계 한 줄 + 실제 원금·세후 배당금 막대(금액 + 서버 %) */
+/** 원금 탭: 실제 원금·세후 배당금 도넛(가운데 원금 합계)과 범례(금액 + 서버 %) */
 function PrincipalAllocationBody({ total }: { total: TotalReturnSummary }) {
   const { purchaseAmount, slices, rows } = principalAllocation(total);
-  const sliceSum = slices.reduce((s, d) => s + d.value, 0);
   return (
-    <Stack spacing={1.5}>
-      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-        원금 {formatKrw(purchaseAmount)}
-      </Typography>
-      {rows.map((r) => {
-        const value = toNumber(r.amount);
-        return (
-          <AllocationRow
-            key={r.id}
-            label={r.label}
-            percent={r.share === null ? null : formatPercent(r.share)}
-            amount={formatKrw(r.amount)}
-            // 0 이하인 값은 막대를 채우지 않는다
-            fraction={value > 0 ? (value / sliceSum) * 100 : 0}
-            barColor={r.color}
-          />
-        );
-      })}
-      {slices.length === 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
+    <>
+      {slices.length > 0 ? (
+        <AllocationDonut data={slices} centerLabel="원금" centerAmount={formatKrw(purchaseAmount)} />
+      ) : (
+        <Typography color="text.secondary" sx={{ py: 10, textAlign: 'center' }}>
           표시할 원금이 없어요
         </Typography>
       )}
-    </Stack>
+      <Stack spacing={1.5} sx={{ mt: 2 }}>
+        {rows.map((r) => (
+          <LegendRow
+            key={r.id}
+            color={r.color}
+            label={r.label}
+            percent={r.share === null ? null : formatPercent(r.share)}
+            amount={formatKrw(r.amount)}
+          />
+        ))}
+      </Stack>
+    </>
   );
 }

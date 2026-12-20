@@ -10,6 +10,8 @@ const Passthrough = ({ children }: { children?: ReactNode }) => <>{children}</>;
 
 export const BarChart = Empty;
 export const LineChart = Empty;
+// 도넛 가운데 합계처럼 children으로 넣은 텍스트는 확인할 수 있게 그대로 렌더한다 (조각은 그리지 않는다)
+export const PieChart = Passthrough;
 export const ChartsContainer = Passthrough;
 export const ChartsAxisHighlight = Empty;
 export const ChartsGrid = Empty;
@@ -18,6 +20,7 @@ export const ChartsTooltipContainer = Passthrough;
 export const ChartsXAxis = Empty;
 export const ChartsYAxis = Empty;
 export const useAxesTooltip = () => null;
+export const useDrawingArea = () => ({ left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 });
 const scale = Object.assign((_v: unknown) => 0, { bandwidth: () => 0, step: () => 0 });
 export const useXScale = () => scale;
 export const useYScale = () => scale;

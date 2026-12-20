@@ -6,7 +6,7 @@
 
 - 계좌 필터 `AccountSelect`(`?accountId=`, `./accounts.md`)와 요약 카드(`StatCard`; `highlight`인 총 평가금액은 일반 외곽선 카드에 값만 크고 primary 색), "예상 연배당 (세전)" 카드, 자산 구성 카드, 보유 종목 표.
 - 요약 카드 배치: 총 평가금액이 넓고 나머지 셋(국내 주식·미국 주식·예상 연배당)이 좁다. xs는 한 줄씩, sm은 2열, md 이상은 총 평가금액이 한 줄을 다 쓰고 나머지 셋이 3열, xl은 총 평가금액 6칸 + 나머지 각 2칸이다.
-- 국내 주식·미국 주식 카드 라벨 앞에는 지름 8px 점(`KRW_COLOR`/`USD_COLOR`)이 있다. 자산 구성 시장 탭의 줄 라벨 앞에도 같은 점이 있고, 다른 곳에는 쓰지 않는다 (`MarketDot`).
+- 국내 주식·미국 주식 카드 라벨 앞에는 지름 8px 점(`KRW_COLOR`/`USD_COLOR`)이 있다. 자산 구성 범례의 줄 라벨 앞에도 조각 색의 같은 점이 있고, 다른 곳에는 쓰지 않는다 (`ColorDot`).
 - "예상 연배당" 카드는 `GET /balance/dividend-metrics`(`useDividendMetrics`)의 값이다 (`./dividends.md`).
 - 종목 표의 종목명 아래에는 `GET /balance` 항목의 `symbol`이 보인다 (`securityId`는 보이지 않는다).
 
@@ -22,13 +22,13 @@
 
 ## 자산 구성 카드
 
-종목·시장·원금 토글이 있다. 도넛 차트 없이 줄마다 "라벨 / 비율 % 금액 / 얇은 가로 막대"를 순위대로 세운다 (`AllocationRow`, 줄 간격 12px, 막대 높이 6px, 트랙은 `action.selected`).
+종목·시장·원금 토글이 있고, 세 탭 모두 얇은 도넛(`AllocationDonut`: 링 74~100px, 조각 사이 틈 1.5도, hover하면 그 조각만 강조하고 나머지는 흐려진다) 아래에 범례(`LegendRow`, 줄 간격 12px)를 둔다. 도넛 가운데에는 작은 라벨과 합계 금액이 있다(`DonutCenter`, `useDrawingArea`). 툴팁은 "금액 (x.x%)". 범례 줄은 왼쪽에 조각 색 점 + 라벨, 오른쪽에 비율 %와 원화 금액이다.
 
-- **종목 탭**: 평가금액 상위 6개 + 기타. 1위 막대만 `primary.main`이고 나머지는 글자색을 옅게 깐 중립 단계(2~3위 40%, 4~6위 28%, 기타 16% 불투명도)라 라이트·다크 모두 따라간다. 비율은 합계 대비 소수 1자리.
-- **시장 탭**: 국내 `KRW_COLOR`, 미국 `USD_COLOR` 막대와 같은 색 점.
+- **종목 탭**: 평가금액 상위 6개 + 기타(회색), 조각마다 `CHART_COLORS`. 가운데는 "평가금액 x원"(표시 중인 조각 합계). 비율은 합계 대비 소수 1자리.
+- **시장 탭**: 국내 `KRW_COLOR`, 미국 `USD_COLOR`. 가운데는 종목 탭과 같다.
 
 - **원금 탭**: 취득 원가 중 실제 원금과 세후 배당금이 얼마씩인지 보여 준다.
   - 이 탭이 선택된 동안에만 `GET /balance/returns`를 부른다: `from` 없음(처음부터), `to` = 오늘(`PRESETS.sinceStart.range().to`), 페이지의 `accountId`. `usePeriodReturn`의 4번째 인자 `enabled`로 막는다. 읽는 값은 `total.total`.
-  - 줄: 맨 위 "원금 `purchaseAmount`", 그 아래 실제 원금(`cumulativePrincipalAmount`, `PRINCIPAL_COLOR`)과 배당금(세후)(`cumulativeAfterTaxDividendAmount`, `DIVIDEND_COLOR`)을 "y% x원"으로 보인다. y%는 서버 `cumulativePrincipalShare`/`cumulativeDividendShare`이고, 둘이 null이면 금액만 보인다. 다시 계산하지 않는다.
-  - 0 이하인 값은 막대를 채우지 않는다. 실제 원금이 0 이하이면 배당금 막대만 채우고(폭 100%), 줄에는 서버 값(음수 포함)을 그대로 보인다. 채울 막대가 없으면 줄 아래에 짧은 빈 상태 문구("표시할 원금이 없어요").
+  - 도넛 가운데는 "원금 `purchaseAmount`"이다. 범례는 실제 원금(`cumulativePrincipalAmount`, `PRINCIPAL_COLOR`)과 배당금(세후)(`cumulativeAfterTaxDividendAmount`, `DIVIDEND_COLOR`)을 "y% x원"으로 보인다. 별도의 "원금 x원" 줄은 없다. y%는 서버 `cumulativePrincipalShare`/`cumulativeDividendShare`이고, 둘이 null이면 금액만 보인다. 다시 계산하지 않는다.
+  - 0 이하인 조각은 그리지 않는다. 실제 원금이 0 이하이면 배당금 조각만 그리고, 범례에는 서버 값(음수 포함)을 그대로 보인다. 그릴 조각이 없으면 도넛 자리에 짧은 빈 상태 문구("표시할 원금이 없어요")만 보이고 가운데 합계는 없다.
   - 계산은 `principalAllocation`(`src/lib/principalAllocation.ts`).

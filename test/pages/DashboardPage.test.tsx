@@ -69,11 +69,12 @@ describe('DashboardPage', () => {
         ],
       });
 
-    it('종목 탭은 상위 6개와 기타를 비율(소수 1자리)과 원화 금액으로 보여준다', async () => {
+    it('종목 탭은 상위 6개와 기타를 비율(소수 1자리)과 원화 금액으로, 가운데에는 합계를 보여준다', async () => {
       setup(balance());
       expect(await screen.findByText('42.1%')).toBeInTheDocument();
       expect(screen.getByText('기타')).toBeInTheDocument();
       expect(screen.getByText('4.2%')).toBeInTheDocument();
+      expect(screen.getByText('950,000원')).toBeInTheDocument();
     });
 
     it('시장 탭은 국내·미국 합계 비율을 보여준다', async () => {
@@ -101,7 +102,7 @@ describe('DashboardPage', () => {
     it('처음부터(from 없음) 오늘까지를 계좌 필터와 함께 요청하고 원금·실제 원금·배당금을 보여준다', async () => {
       setup(integratedBalance(), '/?accountId=2');
       await openPrincipal();
-      expect(await screen.findByText('원금 100,000원')).toBeInTheDocument();
+      expect(await screen.findByText('100,000원')).toBeInTheDocument();
       expect(screen.getByText('실제 원금')).toBeInTheDocument();
       expect(screen.getByText('88,000원')).toBeInTheDocument();
       expect(screen.getByText('88.00%')).toBeInTheDocument();
@@ -139,7 +140,7 @@ describe('DashboardPage', () => {
       expect(screen.getByText('120.00%')).toBeInTheDocument();
     });
 
-    it('원금이 0이라 share가 null이면 금액만 보여주고 차트 자리에 빈 상태 문구를 적는다', async () => {
+    it('원금이 0이라 share가 null이면 금액만 보여주고 도넛 자리에 빈 상태 문구를 적는다', async () => {
       const base = periodReturn();
       setup(
         integratedBalance(),
@@ -160,8 +161,9 @@ describe('DashboardPage', () => {
       );
       await openPrincipal();
       expect(await screen.findByText('표시할 원금이 없어요')).toBeInTheDocument();
-      expect(screen.getByText('원금 0원')).toBeInTheDocument();
-      expect(screen.getAllByText('0원').length).toBeGreaterThanOrEqual(2);
+      // share가 null이라 % 없이 금액만
+      expect(screen.getByText('실제 원금').parentElement).toHaveTextContent(/^실제 원금0원$/);
+      expect(screen.getByText('배당금(세후)').parentElement).toHaveTextContent(/^배당금\(세후\)0원$/);
     });
 
     it('요청이 실패하면 오류와 다시 시도 버튼을 보여준다', async () => {
