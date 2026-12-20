@@ -89,7 +89,7 @@ export function Layout() {
             color: 'primary.contrastText',
             display: 'grid',
             placeItems: 'center',
-            fontWeight: 800,
+            fontWeight: 700,
             fontSize: 15,
           }}
         >

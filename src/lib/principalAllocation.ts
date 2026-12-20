@@ -22,14 +22,14 @@ export interface PrincipalLegendRow {
 export interface PrincipalAllocation {
   /** 원금(매입금액 합계) */
   purchaseAmount: string;
-  /** 파이차트에 그릴 조각 (0 이하는 뺀다) */
+  /** 막대를 채울 조각 (0 이하는 뺀다) */
   slices: PrincipalSlice[];
-  /** 범례 두 줄: 실제 원금, 배당금(세후) */
+  /** 두 줄: 실제 원금, 배당금(세후) */
   rows: PrincipalLegendRow[];
 }
 
 /**
- * 원금 구성 파이차트 데이터와 범례 행.
+ * 원금 구성 막대 데이터와 줄(범례) 행.
  * 실제 원금(원금 − 세후 배당 누계)이 0 이하면 배당금 한 조각만 그려 100%로 보이게 하고,
  * 범례의 금액·% 는 서버 값 그대로 적는다(음수 포함). % 는 다시 계산하지 않는다.
  */

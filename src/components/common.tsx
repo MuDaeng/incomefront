@@ -93,36 +93,32 @@ export function StatCard({
     <Card
       sx={{
         height: '100%',
-        ...(highlight && {
-          bgcolor: 'primary.main',
-          color: 'primary.contrastText',
-          borderColor: 'primary.main',
-        }),
+        // highlight 값은 카드가 넓을 때만 커진다 (좁은 카드에서 넘치지 않게 카드 폭 기준 container query)
+        ...(highlight && { containerType: 'inline-size' }),
       }}
     >
       <CardContent>
-        <Typography
-          variant="body2"
-          sx={{ opacity: highlight ? 0.85 : 1, color: highlight ? 'inherit' : 'text.secondary' }}
-        >
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
           {label}
         </Typography>
         <Typography
-          variant="h5"
-          sx={{ mt: 1, fontVariantNumeric: 'tabular-nums', wordBreak: 'keep-all' }}
+          variant={highlight ? 'h4' : 'h5'}
+          sx={{
+            mt: 1,
+            fontVariantNumeric: 'tabular-nums',
+            wordBreak: 'keep-all',
+            ...(highlight && {
+              color: 'primary.main',
+              fontSize: '1.75rem',
+              '@container (min-width: 360px)': { fontSize: '2.125rem' },
+            }),
+          }}
         >
           {value}
         </Typography>
         {sub && <Box sx={{ mt: 0.5 }}>{sub}</Box>}
         {footer && (
-          <Box
-            sx={{
-              mt: 2,
-              pt: 1.5,
-              borderTop: 1,
-              borderColor: highlight ? 'rgba(255,255,255,0.25)' : 'divider',
-            }}
-          >
+          <Box sx={{ mt: 2, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
             {footer}
           </Box>
         )}

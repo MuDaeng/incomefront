@@ -17,7 +17,6 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { PieChart } from '@mui/x-charts/PieChart';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAccounts, useDividendMetrics, useIntegratedBalance, usePeriodReturn } from '../api/queries';
@@ -49,7 +48,7 @@ import {
   formatUsd,
   toNumber,
 } from '../lib/format';
-import { CHART_COLORS, KRW_COLOR, USD_COLOR } from '../lib/chart';
+import { KRW_COLOR, USD_COLOR } from '../lib/chart';
 import { accountLabel, securityDetailPath } from '../lib/account';
 import { useAccountParam } from '../lib/useAccountParam';
 import { monthlyAverage } from '../lib/dividendMetrics';
@@ -149,7 +148,7 @@ export function DashboardPage() {
       />
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 12, xl: 6 }}>
           <StatCard
             highlight
             label="총 평가금액"
@@ -162,9 +161,14 @@ export function DashboardPage() {
             footer={<KeyValue label="총 매입금액" value={formatKrw(total.purchaseAmount)} />}
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 4, xl: 2 }}>
           <StatCard
-            label="국내 주식"
+            label={
+              <>
+                <MarketDot color={KRW_COLOR} />
+                국내 주식
+              </>
+            }
             value={formatKrw(krwTotal.evaluationAmount)}
             sub={
               <ProfitText value={krwProfit}>
@@ -174,9 +178,14 @@ export function DashboardPage() {
             footer={<KeyValue label="매입금액" value={formatKrw(krwTotal.purchaseAmount)} />}
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 4, xl: 2 }}>
           <StatCard
-            label="미국 주식"
+            label={
+              <>
+                <MarketDot color={USD_COLOR} />
+                미국 주식
+              </>
+            }
             value={formatKrw(usdTotal.krwEvaluationAmount)}
             sub={
               <ProfitText value={usdKrwProfit}>
@@ -199,7 +208,7 @@ export function DashboardPage() {
             }
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 4, xl: 2 }}>
           <StatCard
             label="예상 연배당 (세전)"
             value={dividendMetrics ? formatKrw(dividendMetrics.total.krwAnnualDividend) : '-'}
@@ -374,36 +383,72 @@ function Secondary({ children }: { children: React.ReactNode }) {
 
 type AllocationBy = 'security' | 'currency' | 'principal';
 
-interface PieSlice {
+/** 막대 한 줄. fraction은 막대 채움 폭(0~100%), barOpacity는 중립색 단계 */
+interface AllocationEntry {
   id: string;
   label: string;
+  /** 라벨 앞 시장 점 색 (시장 탭) */
+  dot?: string;
   value: number;
-  color: string;
+  barColor: string;
+  barOpacity?: number;
 }
 
-/** 자산 구성 파이차트 (도넛). 툴팁은 금액 + 조각 합계 대비 % */
-function AllocationPie({ data }: { data: PieSlice[] }) {
-  const sum = data.reduce((s, d) => s + d.value, 0);
+/** 종목 탭 막대: 1위만 primary, 나머지는 글자색을 옅게 깐 중립 단계 (라이트·다크 모두 따라간다) */
+const RANK_BAR = { first: 'primary.main', mid: 0.4, low: 0.28, etc: 0.16 } as const;
+
+/** 지름 8px 시장 점 (국내 KRW_COLOR / 미국 USD_COLOR). 요약 카드 라벨과 시장 탭 줄에만 쓴다 */
+function MarketDot({ color }: { color: string }) {
   return (
-    <PieChart
-      height={220}
-      hideLegend
-      series={[
-        {
-          data,
-          innerRadius: 60,
-          outerRadius: 100,
-          paddingAngle: 1,
-          cornerRadius: 3,
-          valueFormatter: (v) => `${formatKrw(v.value)} (${((v.value / sum) * 100).toFixed(1)}%)`,
-        },
-      ]}
+    <Box
+      component="span"
+      aria-hidden
+      sx={{ display: 'inline-block', width: 8, height: 8, mr: 1, borderRadius: '50%', bgcolor: color, verticalAlign: 'middle' }}
     />
   );
 }
 
-function LegendSwatch({ color }: { color: string }) {
-  return <Box sx={{ width: 10, height: 10, borderRadius: '3px', bgcolor: color, flexShrink: 0 }} />;
+function AllocationRow({
+  label,
+  dot,
+  percent,
+  amount,
+  fraction,
+  barColor,
+  barOpacity = 1,
+}: {
+  label: string;
+  dot?: string;
+  percent: string | null;
+  amount: string;
+  /** 막대 채움 폭 (%) */
+  fraction: number;
+  barColor: string;
+  barOpacity?: number;
+}) {
+  return (
+    <Box>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 2 }}>
+        <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
+          {dot && <MarketDot color={dot} />}
+          {label}
+        </Typography>
+        <Stack direction="row" spacing={1} sx={{ flexShrink: 0, alignItems: 'baseline' }}>
+          {percent && (
+            <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+              {percent}
+            </Typography>
+          )}
+          <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+            {amount}
+          </Typography>
+        </Stack>
+      </Stack>
+      <Box sx={{ mt: 0.5, height: 6, borderRadius: 0.5, bgcolor: 'action.selected', overflow: 'hidden' }}>
+        <Box sx={{ height: '100%', width: `${fraction}%`, bgcolor: barColor, opacity: barOpacity }} />
+      </Box>
+    </Box>
+  );
 }
 
 function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?: number }) {
@@ -413,13 +458,13 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
   const [to] = useState(() => PRESETS.sinceStart.range().to!);
   const returns = usePeriodReturn(undefined, to, accountId, isPrincipal);
 
-  const data = useMemo(() => {
+  const data = useMemo<AllocationEntry[]>(() => {
     if (by === 'currency') {
       const sum = (c: string) =>
         items.filter((i) => i.currency === c).reduce((s, i) => s + toNumber(i.krwEvaluationAmount), 0);
       return [
-        { id: 'KRW', label: '국내', value: sum('KRW'), color: KRW_COLOR },
-        { id: 'USD', label: '미국', value: sum('USD'), color: USD_COLOR },
+        { id: 'KRW', label: '국내', dot: KRW_COLOR, value: sum('KRW'), barColor: KRW_COLOR },
+        { id: 'USD', label: '미국', dot: USD_COLOR, value: sum('USD'), barColor: USD_COLOR },
       ].filter((d) => d.value > 0);
     }
     const sorted = [...items].sort(
@@ -429,11 +474,12 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
       id: i.securityId,
       label: i.name,
       value: toNumber(i.krwEvaluationAmount),
-      color: CHART_COLORS[idx],
+      barColor: idx === 0 ? RANK_BAR.first : 'text.primary',
+      barOpacity: idx === 0 ? 1 : idx < 3 ? RANK_BAR.mid : RANK_BAR.low,
     }));
     const rest = sorted.slice(6).reduce((s, i) => s + toNumber(i.krwEvaluationAmount), 0);
     return rest > 0
-      ? [...top, { id: 'etc', label: '기타', value: rest, color: CHART_COLORS[6] }]
+      ? [...top, { id: 'etc', label: '기타', value: rest, barColor: 'text.primary', barOpacity: RANK_BAR.etc }]
       : top;
   }, [items, by]);
 
@@ -467,60 +513,57 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
             <PrincipalAllocationBody total={returns.data.total.total} />
           ) : null
         ) : (
-          <>
-            <AllocationPie data={data} />
-            <Stack spacing={0.75} sx={{ mt: 2 }}>
-              {data.map((d) => (
-                <Stack key={d.id} direction="row" sx={{ justifyContent: 'space-between', gap: 2 }}>
-                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
-                    <LegendSwatch color={d.color} />
-                    <Typography variant="body2" noWrap>
-                      {d.label}
-                    </Typography>
-                  </Stack>
-                  <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
-                    {((d.value / sum) * 100).toFixed(1)}%
-                  </Typography>
-                </Stack>
-              ))}
-            </Stack>
-          </>
+          <Stack spacing={1.5}>
+            {data.map((d) => {
+              const ratio = (d.value / sum) * 100;
+              return (
+                <AllocationRow
+                  key={d.id}
+                  label={d.label}
+                  dot={d.dot}
+                  percent={`${ratio.toFixed(1)}%`}
+                  amount={formatKrw(d.value)}
+                  fraction={ratio}
+                  barColor={d.barColor}
+                  barOpacity={d.barOpacity}
+                />
+              );
+            })}
+          </Stack>
         )}
       </CardContent>
     </Card>
   );
 }
 
-/** 원금 탭: 원금 합계 한 줄 + 실제 원금·세후 배당금 파이차트와 범례(금액 + 서버 %) */
+/** 원금 탭: 원금 합계 한 줄 + 실제 원금·세후 배당금 막대(금액 + 서버 %) */
 function PrincipalAllocationBody({ total }: { total: TotalReturnSummary }) {
   const { purchaseAmount, slices, rows } = principalAllocation(total);
+  const sliceSum = slices.reduce((s, d) => s + d.value, 0);
   return (
-    <>
-      {slices.length > 0 ? (
-        <AllocationPie data={slices} />
-      ) : (
-        <Typography color="text.secondary" sx={{ py: 10, textAlign: 'center' }}>
+    <Stack spacing={1.5}>
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        원금 {formatKrw(purchaseAmount)}
+      </Typography>
+      {rows.map((r) => {
+        const value = toNumber(r.amount);
+        return (
+          <AllocationRow
+            key={r.id}
+            label={r.label}
+            percent={r.share === null ? null : formatPercent(r.share)}
+            amount={formatKrw(r.amount)}
+            // 0 이하인 값은 막대를 채우지 않는다
+            fraction={value > 0 ? (value / sliceSum) * 100 : 0}
+            barColor={r.color}
+          />
+        );
+      })}
+      {slices.length === 0 && (
+        <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
           표시할 원금이 없어요
         </Typography>
       )}
-      <Stack spacing={0.75} sx={{ mt: 2 }}>
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          원금 {formatKrw(purchaseAmount)}
-        </Typography>
-        {rows.map((r) => (
-          <Stack key={r.id} direction="row" sx={{ justifyContent: 'space-between', gap: 2 }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
-              <LegendSwatch color={r.color} />
-              <Typography variant="body2" noWrap>
-                {r.label}
-              </Typography>
-            </Stack>
-            <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
-              {r.share === null ? formatKrw(r.amount) : `${formatKrw(r.amount)} ${formatPercent(r.share)}`}
-            </Typography>
-          </Stack>
-        ))}
-      </Stack>
-    </>
+    </Stack>
   );
 }

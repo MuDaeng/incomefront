@@ -47,6 +47,45 @@ describe('DashboardPage', () => {
     expect(await screen.findByText('키움증권 · ISA로 보유한 종목이 없어요')).toBeInTheDocument();
   });
 
+  describe('자산 구성 카드의 종목·시장 탭', () => {
+    const holding = (id: string, value: string, currency: 'KRW' | 'USD' = 'KRW'): BalanceItem => ({
+      ...integratedBalance().items[0],
+      securityId: id,
+      name: id,
+      currency,
+      krwEvaluationAmount: value,
+    });
+    // 평가금액 순: A 400,000 / B(USD) 200,000 / C·D 100,000 / E 60,000 / F 50,000 / G 40,000 → 상위 6개 + 기타(G)
+    const balance = () =>
+      integratedBalance({
+        items: [
+          holding('A', '400000'),
+          holding('B', '200000', 'USD'),
+          holding('C', '100000'),
+          holding('D', '100000'),
+          holding('E', '60000'),
+          holding('F', '50000'),
+          holding('G', '40000'),
+        ],
+      });
+
+    it('종목 탭은 상위 6개와 기타를 비율(소수 1자리)과 원화 금액으로 보여준다', async () => {
+      setup(balance());
+      expect(await screen.findByText('42.1%')).toBeInTheDocument();
+      expect(screen.getByText('기타')).toBeInTheDocument();
+      expect(screen.getByText('4.2%')).toBeInTheDocument();
+    });
+
+    it('시장 탭은 국내·미국 합계 비율을 보여준다', async () => {
+      setup(balance());
+      await screen.findByText('42.1%');
+      fireEvent.click(screen.getByRole('button', { name: '시장' }));
+      expect(await screen.findByText('78.9%')).toBeInTheDocument();
+      expect(screen.getByText('21.1%')).toBeInTheDocument();
+      expect(screen.queryByText('기타')).toBeNull();
+    });
+  });
+
   describe('자산 구성 카드의 원금 탭', () => {
     const openPrincipal = async () => {
       expect((await screen.findAllByText('삼성전자')).length).toBeGreaterThan(0);
@@ -64,9 +103,11 @@ describe('DashboardPage', () => {
       await openPrincipal();
       expect(await screen.findByText('원금 100,000원')).toBeInTheDocument();
       expect(screen.getByText('실제 원금')).toBeInTheDocument();
-      expect(screen.getByText('88,000원 88.00%')).toBeInTheDocument();
+      expect(screen.getByText('88,000원')).toBeInTheDocument();
+      expect(screen.getByText('88.00%')).toBeInTheDocument();
       expect(screen.getByText('배당금(세후)')).toBeInTheDocument();
-      expect(screen.getByText('12,000원 12.00%')).toBeInTheDocument();
+      expect(screen.getByText('12,000원')).toBeInTheDocument();
+      expect(screen.getByText('12.00%')).toBeInTheDocument();
       const query = requestCalls('GET', '/balance/returns').at(-1)?.query;
       expect(query?.accountId).toBe(2);
       expect(query?.to).toMatch(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
@@ -92,8 +133,10 @@ describe('DashboardPage', () => {
         }),
       );
       await openPrincipal();
-      expect(await screen.findByText('-20,000원 -20.00%')).toBeInTheDocument();
-      expect(screen.getByText('120,000원 120.00%')).toBeInTheDocument();
+      expect(await screen.findByText('-20,000원')).toBeInTheDocument();
+      expect(screen.getByText('-20.00%')).toBeInTheDocument();
+      expect(screen.getByText('120,000원')).toBeInTheDocument();
+      expect(screen.getByText('120.00%')).toBeInTheDocument();
     });
 
     it('원금이 0이라 share가 null이면 금액만 보여주고 차트 자리에 빈 상태 문구를 적는다', async () => {

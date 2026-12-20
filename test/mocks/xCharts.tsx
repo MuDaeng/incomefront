@@ -10,7 +10,6 @@ const Passthrough = ({ children }: { children?: ReactNode }) => <>{children}</>;
 
 export const BarChart = Empty;
 export const LineChart = Empty;
-export const PieChart = Empty;
 export const ChartsContainer = Passthrough;
 export const ChartsAxisHighlight = Empty;
 export const ChartsGrid = Empty;
