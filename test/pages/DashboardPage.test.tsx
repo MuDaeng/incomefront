@@ -140,7 +140,7 @@ describe('DashboardPage', () => {
       expect(screen.getByText('120.0%')).toBeInTheDocument();
     });
 
-    it('그릴 조각이 없고 share가 null이면 금액만 보여주고 파이 자리에 원금 합계와 빈 상태 문구를 적는다', async () => {
+    it('그릴 조각이 없고 share가 null이면 금액만 보여주고 도넛 자리에 원금 합계와 빈 상태 문구를 적는다', async () => {
       const base = periodReturn();
       setup(
         integratedBalance(),

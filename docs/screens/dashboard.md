@@ -22,9 +22,9 @@
 
 ## 자산 구성 카드
 
-종목·시장·원금 토글이 있고, 세 탭 모두 파이차트(`AllocationPie`: 높이 `PIE_HEIGHT` 240px, 반지름은 그리는 영역 기준 100%라 카드가 좁아지면 같은 비례로 줄어든다, 조각 사이는 1.5도 틈과 반경 4의 둥근 모서리로 나눈다) 아래에 범례(`Legend`/`LegendRow`, 줄 간격 12px)를 둔다. 툴팁은 "금액 (x.x%)". 범례는 라벨(조각 색 점 + 이름) | 비율 % | 원화 금액 세 열의 grid이고(줄마다 subgrid), %와 금액은 오른쪽 정렬로 열이 맞는다. 비율은 모든 탭에서 소수 1자리(`formatPercent(v, 1)`).
+종목·시장·원금 토글이 있고, 세 탭 모두 얇은 도넛(`AllocationDonut`: 높이 `DONUT_HEIGHT` 240px, 반지름은 그리는 영역 기준 안쪽 70%·바깥 100%라 카드가 좁아지면 같은 비례로 줄어든다, 조각 사이는 1.5도 틈과 반경 4의 둥근 모서리로 나눈다) 아래에 범례(`Legend`/`LegendRow`, 줄 간격 12px)를 둔다. 툴팁은 "금액 (x.x%)". 범례는 라벨(조각 색 점 + 이름) | 비율 % | 원화 금액 세 열의 grid이고(줄마다 subgrid), %와 금액은 오른쪽 정렬로 열이 맞는다. 비율은 모든 탭에서 소수 1자리(`formatPercent(v, 1)`).
 
-파이 조각이나 범례 줄에 마우스를 올리면 그 조각과 줄만 강조되고 나머지 조각·줄은 흐려진다 (강조 상태는 `AllocationCard`의 `highlightedId` 하나를 파이 `highlightedItem`/`onHighlightChange`와 범례가 같이 쓴다, 탭을 바꾸면 지운다).
+도넛 조각이나 범례 줄에 마우스를 올리면 그 조각과 줄만 강조되고 나머지 조각·줄은 흐려진다 (강조 상태는 `AllocationCard`의 `highlightedId` 하나를 도넛 `highlightedItem`/`onHighlightChange`와 범례가 같이 쓴다, 탭을 바꾸면 지운다).
 
 - **종목 탭**: 평가금액 상위 6개 + 기타(회색), 조각마다 `CHART_COLORS`. 가운데는 비어 있다(합계는 요약 카드의 총 평가금액). 비율은 합계 대비 소수 1자리.
 - **시장 탭**: 국내 `KRW_COLOR`, 미국 `USD_COLOR`. 가운데는 비어 있다.
@@ -32,5 +32,5 @@
 - **원금 탭**: 취득 원가 중 실제 원금과 세후 배당금이 얼마씩인지 보여 준다.
   - 이 탭이 선택된 동안에만 `GET /balance/returns`를 부른다: `from` 없음(처음부터), `to` = 오늘(`PRESETS.sinceStart.range().to`), 페이지의 `accountId`. `usePeriodReturn`의 4번째 인자 `enabled`로 막는다. 읽는 값은 `total.total`.
   - 범례 맨 위 줄은 "원금 `purchaseAmount`"(라벨 text.secondary, 금액 굵게)이다. 그 아래 범례는 실제 원금(`cumulativePrincipalAmount`, `PRINCIPAL_COLOR`)과 배당금(세후)(`cumulativeAfterTaxDividendAmount`, `DIVIDEND_COLOR`)을 "y% x원"으로 보인다. y%는 서버 `cumulativePrincipalShare`/`cumulativeDividendShare`이고, 둘이 null이면 금액만 보인다. 다시 계산하지 않고 소수 1자리로만 보인다.
-  - 0 이하인 조각은 그리지 않는다. 실제 원금이 0 이하이면 배당금 조각만 그리고, 범례에는 서버 값(음수 포함)을 그대로 보인다. 그릴 조각이 없으면 파이 자리(파이와 같은 `PIE_HEIGHT`)에 짧은 빈 상태 문구("표시할 원금이 없어요")를 보인다. 이때도 범례 맨 위 "원금 x원" 줄은 그대로 있다.
+  - 0 이하인 조각은 그리지 않는다. 실제 원금이 0 이하이면 배당금 조각만 그리고, 범례에는 서버 값(음수 포함)을 그대로 보인다. 그릴 조각이 없으면 도넛 자리(도넛과 같은 `DONUT_HEIGHT`)에 짧은 빈 상태 문구("표시할 원금이 없어요")를 보인다. 이때도 범례 맨 위 "원금 x원" 줄은 그대로 있다.
   - 계산은 `principalAllocation`(`src/lib/principalAllocation.ts`).

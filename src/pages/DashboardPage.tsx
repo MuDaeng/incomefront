@@ -402,15 +402,15 @@ function ColorDot({ color }: { color: string }) {
   );
 }
 
-/** 파이·빈 상태·로딩이 같은 높이를 쓴다 (탭을 바꿔도 카드가 출렁이지 않게) */
-const PIE_HEIGHT = 240;
-const PIE_SERIES_ID = 'allocation';
+/** 도넛·빈 상태·로딩이 같은 높이를 쓴다 (탭을 바꿔도 카드가 출렁이지 않게) */
+const DONUT_HEIGHT = 240;
+const DONUT_SERIES_ID = 'allocation';
 
 /**
- * 자산 구성 파이차트 (그리는 영역에 꽉 차게). 조각 사이는 작은 틈과 둥근 모서리로 나눈다 (도넛 때와 같은 느낌).
+ * 자산 구성 도넛 (얇은 링, 그리는 영역에 꽉 차게). 조각 사이는 작은 틈과 둥근 모서리로 나눈다.
  * 강조는 범례와 같이 쓰려고 밖에서 받는다(조각 id). 툴팁은 금액 + 조각 합계 대비 %
  */
-function AllocationPie({
+function AllocationDonut({
   data,
   highlightedId,
   onHighlight,
@@ -423,17 +423,18 @@ function AllocationPie({
   const index = highlightedId === null ? -1 : data.findIndex((d) => d.id === highlightedId);
   return (
     <PieChart
-      height={PIE_HEIGHT}
+      height={DONUT_HEIGHT}
       hideLegend
-      highlightedItem={index >= 0 ? { seriesId: PIE_SERIES_ID, dataIndex: index } : null}
+      highlightedItem={index >= 0 ? { seriesId: DONUT_SERIES_ID, dataIndex: index } : null}
       onHighlightChange={(item) =>
         onHighlight(item?.dataIndex === undefined ? null : (data[item.dataIndex]?.id ?? null))
       }
       series={[
         {
-          id: PIE_SERIES_ID,
+          id: DONUT_SERIES_ID,
           data,
           // 반지름은 그리는 영역 기준 비율: 카드 폭이 좁아져도 잘리지 않고 같은 비례로 줄어든다
+          innerRadius: '70%',
           outerRadius: '100%',
           paddingAngle: 1.5,
           cornerRadius: 4,
@@ -465,7 +466,7 @@ function Legend({ children }: { children: ReactNode }) {
 
 const numberCellSx = { fontVariantNumeric: 'tabular-nums', textAlign: 'right' } as const;
 
-/** 범례 한 줄. color가 있으면 지름 8px 색 점, dimmed면 흐리게 (파이·범례 hover 강조) */
+/** 범례 한 줄. color가 있으면 지름 8px 색 점, dimmed면 흐리게 (도넛·범례 hover 강조) */
 function LegendRow({
   color,
   label,
@@ -493,7 +494,7 @@ function LegendRow({
         gridTemplateColumns: 'subgrid',
         gridColumn: '1 / -1',
         alignItems: 'baseline',
-        // 파이 조각이 흐려질 때(x-charts 기본 0.3)와 같은 값
+        // 도넛 조각이 흐려질 때(x-charts 기본 0.3)와 같은 값
         opacity: dimmed ? 0.3 : 1,
         transition: 'opacity 150ms ease-out',
       }}
@@ -576,7 +577,7 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
       <CardContent sx={{ pt: 0 }}>
         {isPrincipal ? (
           returns.isLoading ? (
-            <Loading minHeight={PIE_HEIGHT} />
+            <Loading minHeight={DONUT_HEIGHT} />
           ) : returns.error ? (
             <ErrorAlert error={returns.error} onRetry={() => returns.refetch()} />
           ) : returns.data ? (
@@ -588,7 +589,7 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
           ) : null
         ) : (
           <>
-            <AllocationPie data={data} highlightedId={highlightedId} onHighlight={setHighlightedId} />
+            <AllocationDonut data={data} highlightedId={highlightedId} onHighlight={setHighlightedId} />
             <Legend>
               {data.map((d) => (
                 <LegendRow
@@ -609,7 +610,7 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
   );
 }
 
-/** 원금 탭: 실제 원금·세후 배당금 파이차트와 범례(맨 위 원금 합계, 금액 + 서버 %) */
+/** 원금 탭: 실제 원금·세후 배당금 도넛과 범례(맨 위 원금 합계, 금액 + 서버 %) */
 function PrincipalAllocationBody({
   total,
   highlightedId,
@@ -623,10 +624,10 @@ function PrincipalAllocationBody({
   return (
     <>
       {slices.length > 0 ? (
-        <AllocationPie data={slices} highlightedId={highlightedId} onHighlight={onHighlight} />
+        <AllocationDonut data={slices} highlightedId={highlightedId} onHighlight={onHighlight} />
       ) : (
-        // 파이와 같은 높이로 둔다 (원금 합계는 아래 범례 맨 위 줄에 있다)
-        <Stack sx={{ height: PIE_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
+        // 도넛과 같은 높이로 둔다 (원금 합계는 아래 범례 맨 위 줄에 있다)
+        <Stack sx={{ height: DONUT_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
           <Typography color="text.secondary">표시할 원금이 없어요</Typography>
         </Stack>
       )}
