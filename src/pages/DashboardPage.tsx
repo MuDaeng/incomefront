@@ -407,7 +407,7 @@ const PIE_HEIGHT = 240;
 const PIE_SERIES_ID = 'allocation';
 
 /**
- * 자산 구성 파이차트 (그리는 영역에 꽉 차게). 조각 사이는 카드 배경색 테두리로 나눈다.
+ * 자산 구성 파이차트 (그리는 영역에 꽉 차게). 조각 사이는 작은 틈과 둥근 모서리로 나눈다 (도넛 때와 같은 느낌).
  * 강조는 범례와 같이 쓰려고 밖에서 받는다(조각 id). 툴팁은 금액 + 조각 합계 대비 %
  */
 function AllocationPie({
@@ -429,15 +429,14 @@ function AllocationPie({
       onHighlightChange={(item) =>
         onHighlight(item?.dataIndex === undefined ? null : (data[item.dataIndex]?.id ?? null))
       }
-      sx={(theme) => ({
-        '& path': { stroke: (theme.vars ?? theme).palette.background.paper, strokeWidth: 2 },
-      })}
       series={[
         {
           id: PIE_SERIES_ID,
           data,
           // 반지름은 그리는 영역 기준 비율: 카드 폭이 좁아져도 잘리지 않고 같은 비례로 줄어든다
           outerRadius: '100%',
+          paddingAngle: 1.5,
+          cornerRadius: 6,
           highlightScope: { highlight: 'item', fade: 'global' },
           valueFormatter: (v) => `${formatKrw(v.value)} (${formatPercent((v.value / sum) * 100, 1)})`,
         },
