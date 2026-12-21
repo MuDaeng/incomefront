@@ -51,6 +51,7 @@ import {
   formatRate,
   formatSignedKrw,
   formatUsd,
+  profitColor,
   toNumber,
 } from '../lib/format';
 import { addIsoDays } from '../lib/isoDate';
@@ -176,12 +177,13 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
             highlight
             label={`총수익 ${taxLabel} (${data.from ? formatDate(data.from) : '처음부터'} ~ ${formatDate(data.to)})`}
             value={
-              <>
+              // 한국 시장 색: 수익 빨강, 손실 파랑, 0이면 기본 글자색 (highlight의 primary 대신)
+              <Box component="span" sx={{ color: profitColor(tv.profit) ?? 'text.primary' }}>
                 {formatSignedKrw(tv.profit)}
                 <Typography component="span" variant="h6" sx={{ ml: 1, opacity: 0.9 }}>
                   {formatRate(tv.returnRate)}
                 </Typography>
-              </>
+              </Box>
             }
             footer={
               <>

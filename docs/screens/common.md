@@ -56,7 +56,7 @@
 
 - MUI가 나머지 단계를 만든다: 라이트에서 `primary.contrastText`는 #fff, 다크에서는 `rgba(0, 0, 0, 0.87)`(채운 primary 위 검은 글자).
 - `THEME_COLOR`(= 라이트 primary)는 브라우저·PWA 색이다. `index.html`의 `<meta name="theme-color" content="%THEME_COLOR%">`를 `vite.config.ts`의 `themeColorPlugin`이 채우고, 같은 플러그인이 `/manifest.json`을 개발 서버에서 응답하고 빌드에 내보낸다(`buildWebManifest()`, `public/manifest.json`은 없다).
-- 명시적으로 쓰는 곳: `StatCard`의 `highlight`(`common.tsx`; 대시보드·기간 수익률·배당금 요약 카드, `DividendMetricsSection`)의 값 글자색(카드 배경은 채우지 않는다), `Layout`의 ₩ 로고 상자와 활성 메뉴, `LoginPage`의 로고 상자와 기능 제목, `SecurityDetailPage`의 "보유 중" 칩, `SecuritySearch`의 KRW 칩(USD는 secondary).
+- 명시적으로 쓰는 곳: `StatCard`의 `highlight`(`common.tsx`; 대시보드·배당금 요약 카드, `DividendMetricsSection`)의 값 글자색 (기간 수익률 총수익 카드는 손익 색으로 덮는다)(카드 배경은 채우지 않는다), `Layout`의 ₩ 로고 상자와 활성 메뉴, `LoginPage`의 로고 상자와 기능 제목, `SecurityDetailPage`의 "보유 중" 칩, `SecuritySearch`의 KRW 칩(USD는 secondary).
 - 암묵적으로 쓰는 곳(MUI 기본 `color="primary"`): 색 없는 Button, 포커스된 TextField·Select·DatePicker 윤곽선과 라벨, Tabs 표시선과 선택된 탭, Checkbox, Switch, LinearProgress, CircularProgress(`Loading`), Link.
 - primary가 아닌 곳: ToggleButtonGroup(표준), IconButton, TableSortLabel, `color="inherit"`/`"error"` 버튼, 차트 `KRW_COLOR`(#1B9E77, `src/lib/chart.ts`의 별도 초록).
 
