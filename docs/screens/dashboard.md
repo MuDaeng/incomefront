@@ -4,7 +4,7 @@
 
 ## 구성
 
-- 계좌 필터 `AccountSelect`(`?accountId=`, `./accounts.md`)와 요약 카드(`StatCard`; `highlight`인 총 평가금액은 일반 외곽선 카드에 값만 크고 primary 색), "예상 연배당 (세전)" 카드, 자산 구성 카드, 보유 종목 표.
+- 계좌 필터 `AccountSelect`(`?accountId=`, `./accounts.md`)와 요약 카드(`StatCard`; `highlight`인 총 평가금액은 일반 외곽선 카드에 값만 크고 primary 색, 그 아래 손익·수익률은 다른 카드처럼 `ProfitText`로 상승 빨강·하락 파랑), "예상 연배당 (세전)" 카드, 자산 구성 카드, 보유 종목 표.
 - 요약 카드 배치: 총 평가금액이 넓고 나머지 셋(국내 주식·미국 주식·예상 연배당)이 좁다. xs는 한 줄씩, sm은 2열, md 이상은 총 평가금액이 한 줄을 다 쓰고 나머지 셋이 3열, xl은 총 평가금액 6칸 + 나머지 각 2칸이다.
 - 국내 주식·미국 주식 카드 라벨 앞에는 지름 8px 점(`KRW_COLOR`/`USD_COLOR`)이 있다. 자산 구성 범례의 줄 라벨 앞에도 조각 색의 같은 점이 있고, 다른 곳에는 쓰지 않는다 (`ColorDot`).
 - "예상 연배당" 카드는 `GET /balance/dividend-metrics`(`useDividendMetrics`)의 값이다 (`./dividends.md`).

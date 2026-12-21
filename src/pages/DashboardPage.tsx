@@ -157,9 +157,9 @@ export function DashboardPage() {
             label="총 평가금액"
             value={formatKrw(total.evaluationAmount)}
             sub={
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              <ProfitText value={totalProfit}>
                 {formatSignedKrw(totalProfit)} ({formatRateRaw(total.returnRate)})
-              </Typography>
+              </ProfitText>
             }
             footer={<KeyValue label="총 매입금액" value={formatKrw(total.purchaseAmount)} />}
           />
