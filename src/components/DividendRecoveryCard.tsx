@@ -19,7 +19,8 @@ import { securityDetailPath } from '../lib/account';
 import { dividendRecoveryItems, formatRecoveryPeriod, recoveryMonth } from '../lib/dividendRecovery';
 import { formatKrw, formatMonth } from '../lib/format';
 import { SECURITY_NAME_WIDTH, securityColumnSx, securityTableContainerSx, stickyCellSx } from '../lib/stickyColumn';
-import { EmptyState, ErrorAlert, Loading, ProfitText } from './common';
+import { EmptyState, ErrorAlert, ProfitText } from './common';
+import { RowsSkeleton, SkeletonArea } from './skeletons';
 import { SecurityLabel } from './SecurityLabel';
 
 export const RECOVERY_NOTE =
@@ -53,7 +54,11 @@ export function DividendRecoveryCard({
         slotProps={{ title: { variant: 'h6' }, subheader: { variant: 'caption' } }}
       />
       {isLoading ? (
-        <Loading minHeight={120} />
+        <CardContent sx={{ pt: 0 }}>
+          <SkeletonArea label="원금 회복">
+            <RowsSkeleton rows={3} />
+          </SkeletonArea>
+        </CardContent>
       ) : error ? (
         <CardContent sx={{ pt: 0 }}>
           <ErrorAlert error={error} onRetry={() => refetch()} />

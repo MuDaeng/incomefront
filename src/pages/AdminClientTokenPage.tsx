@@ -11,7 +11,8 @@ import {
   Typography,
 } from '@mui/material';
 import { useClientTokens } from '../api/queries';
-import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
+import { EmptyState, ErrorAlert, PageHeader } from '../components/common';
+import { TableCardSkeleton } from '../components/skeletons';
 import { clientTypeLabel, formatElapsed } from '../lib/clientTokens';
 import { formatDateTime } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
@@ -43,7 +44,7 @@ export function AdminClientTokenPage() {
       />
 
       {isLoading ? (
-        <Loading />
+        <TableCardSkeleton label="토큰" />
       ) : error ? (
         <ErrorAlert error={error} onRetry={() => refetch()} />
       ) : !data || data.length === 0 ? (

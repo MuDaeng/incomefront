@@ -17,7 +17,8 @@ import {
 import { useState } from 'react';
 import { useBatchHistories } from '../api/queries';
 import type { BatchHistoryItem, BatchStatus } from '../api/types';
-import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
+import { EmptyState, ErrorAlert, PageHeader } from '../components/common';
+import { TableCardSkeleton } from '../components/skeletons';
 import { formatDateTime, formatDuration } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 
@@ -109,7 +110,7 @@ export function AdminBatchPage() {
       />
 
       {isLoading ? (
-        <Loading />
+        <TableCardSkeleton label="실행 기록" />
       ) : error ? (
         <ErrorAlert error={error} onRetry={() => refetch()} />
       ) : !data || data.length === 0 ? (

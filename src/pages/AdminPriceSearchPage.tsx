@@ -15,7 +15,8 @@ import {
 import { useMemo, useState } from 'react';
 import { usePriceSearches } from '../api/queries';
 import type { PriceSearchItem } from '../api/types';
-import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
+import { EmptyState, ErrorAlert, PageHeader } from '../components/common';
+import { TableCardSkeleton } from '../components/skeletons';
 import { formatDate, formatDateTime } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import { filterPriceSearches } from '../lib/priceSearches';
@@ -58,7 +59,7 @@ export function AdminPriceSearchPage() {
       />
 
       {isLoading ? (
-        <Loading />
+        <TableCardSkeleton label="시세 조회 기록" />
       ) : error ? (
         <ErrorAlert error={error} onRetry={() => refetch()} />
       ) : !data || data.length === 0 ? (

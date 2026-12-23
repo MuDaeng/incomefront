@@ -1,8 +1,9 @@
-import { MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Grid, MenuItem, Skeleton, Stack, TextField, Typography } from '@mui/material';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTaxReserve } from '../api/queries';
-import { ErrorAlert, Loading, PageHeader } from '../components/common';
+import { ErrorAlert, PageHeader } from '../components/common';
+import { CardSkeleton, RowsSkeleton, SkeletonArea } from '../components/skeletons';
 import { TaxReserveResultSection } from '../components/TaxReserveResultSection';
 import { TaxReserveSettingsForm } from '../components/TaxReserveSettingsForm';
 import { taxYearOptions } from '../lib/taxReserve';
@@ -59,9 +60,36 @@ export function TaxReservePage() {
             </Typography>
           </>
         ) : (
-          <Loading />
+          <TaxReserveSkeleton />
         )}
       </Stack>
     </>
+  );
+}
+
+/** 설정 폼(제목 + 입력칸이 든 카드들)과 결과 표 자리 */
+function TaxReserveSkeleton() {
+  return (
+    <SkeletonArea label="세금 적립">
+      <Stack spacing={2}>
+        <Typography variant="h6" component="div">
+          <Skeleton width={120} />
+        </Typography>
+        {[2, 3, 4].map((fields) => (
+          <CardSkeleton key={fields}>
+            <Grid container spacing={2}>
+              {Array.from({ length: fields }, (_, i) => (
+                <Grid key={i} size={{ xs: 12, sm: 6 }}>
+                  <Skeleton variant="rounded" height={40} />
+                </Grid>
+              ))}
+            </Grid>
+          </CardSkeleton>
+        ))}
+        <CardSkeleton>
+          <RowsSkeleton />
+        </CardSkeleton>
+      </Stack>
+    </SkeletonArea>
   );
 }

@@ -22,7 +22,8 @@ import type { Dayjs } from 'dayjs';
 import { useState, type FormEvent } from 'react';
 import { useRequestLogs } from '../api/queries';
 import type { RequestLogItem } from '../api/types';
-import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
+import { EmptyState, ErrorAlert, PageHeader } from '../components/common';
+import { TableCardSkeleton } from '../components/skeletons';
 import { formatDateTime } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import {
@@ -160,7 +161,7 @@ export function AdminRequestLogPage() {
       </Card>
 
       {isLoading ? (
-        <Loading />
+        <TableCardSkeleton label="요청 기록" />
       ) : error && !data ? (
         <ErrorAlert error={error} onRetry={() => refetch()} />
       ) : rows.length === 0 ? (

@@ -38,6 +38,7 @@ import {
 import { useLayout } from '../components/Layout';
 import { AccountAmountChips } from '../components/SecurityCompanySelect';
 import { SecurityLabel } from '../components/SecurityLabel';
+import { CardSkeleton, RowsSkeleton, SkeletonArea, StatCardSkeleton, SubSkeleton } from '../components/skeletons';
 import { SortableHeaderCell } from '../components/SortableHeaderCell';
 import {
   formatDate,
@@ -302,68 +303,34 @@ export function DashboardPage() {
   );
 }
 
-/** StatCard의 sub 한 줄 자리 */
-function SubSkeleton() {
-  return (
-    <Typography variant="body2">
-      <Skeleton width="50%" sx={{ maxWidth: 160 }} />
-    </Typography>
-  );
-}
-
-/** 요약 카드 자리: footerLines는 그 카드의 footer(KeyValue) 줄 수 */
-function StatCardSkeleton({ highlight, footerLines }: { highlight?: boolean; footerLines: number }) {
-  return (
-    <StatCard
-      highlight={highlight}
-      label={<Skeleton width="40%" sx={{ maxWidth: 96 }} />}
-      value={<Skeleton width="70%" sx={{ maxWidth: 220 }} />}
-      sub={<SubSkeleton />}
-      footer={Array.from({ length: footerLines }, (_, i) => (
-        <KeyValue key={i} label={<Skeleton width={64} />} value={<Skeleton width={72} />} />
-      ))}
-    />
-  );
-}
-
 /** 잔고를 처음 불러오는 동안 요약 카드·자산 구성·보유 종목 자리를 채운다 */
 function DashboardSkeleton() {
   return (
-    <Box role="status" aria-label="통합잔고 불러오는 중">
+    <SkeletonArea label="통합잔고">
       <Grid container spacing={2} sx={{ mb: 2 }}>
         <Grid size={TOTAL_CARD_SIZE}>
-          <StatCardSkeleton highlight footerLines={1} />
+          <StatCardSkeleton highlight sub footerLines={1} />
         </Grid>
         {/* 국내 주식·미국 주식·예상 연배당 */}
         {[1, 2, 2].map((footerLines, i) => (
           <Grid key={i} size={SUMMARY_CARD_SIZE}>
-            <StatCardSkeleton footerLines={footerLines} />
+            <StatCardSkeleton sub footerLines={footerLines} />
           </Grid>
         ))}
       </Grid>
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, lg: 4 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardHeader title={<Skeleton width={96} />} slotProps={{ title: { variant: 'h6' } }} />
-            <CardContent sx={{ pt: 0 }}>
-              <AllocationSkeleton rows={6} />
-            </CardContent>
-          </Card>
+          <CardSkeleton sx={{ height: '100%' }}>
+            <AllocationSkeleton rows={6} />
+          </CardSkeleton>
         </Grid>
         <Grid size={{ xs: 12, lg: 8 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardHeader title={<Skeleton width={96} />} slotProps={{ title: { variant: 'h6' } }} />
-            <CardContent sx={{ pt: 0 }}>
-              <Stack spacing={1.5}>
-                {Array.from({ length: 7 }, (_, i) => (
-                  <Skeleton key={i} variant="rounded" height={44} />
-                ))}
-              </Stack>
-            </CardContent>
-          </Card>
+          <CardSkeleton sx={{ height: '100%' }}>
+            <RowsSkeleton rows={7} />
+          </CardSkeleton>
         </Grid>
       </Grid>
-    </Box>
+    </SkeletonArea>
   );
 }
 
@@ -722,9 +689,9 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
       <CardContent sx={{ pt: 0 }}>
         {isPrincipal ? (
           returns.isLoading ? (
-            <Box role="status" aria-label="원금 불러오는 중">
+            <SkeletonArea label="원금">
               <AllocationSkeleton rows={2} />
-            </Box>
+            </SkeletonArea>
           ) : returns.error ? (
             <ErrorAlert error={returns.error} onRetry={() => returns.refetch()} />
           ) : returns.data ? (

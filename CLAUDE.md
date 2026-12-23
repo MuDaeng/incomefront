@@ -6,7 +6,7 @@ Frontend for the **income** dividend-portfolio API (NestJS backend: https://gith
 
 화면별 동작은 `docs/screens/`, 백엔드 API 동작은 `../income/docs/api/`에 있다. 작업에 필요한 파일만 읽는다.
 
-- `docs/screens/common.md` — 기간 선택(`DateRangeBar`), 세전·세후 토글, 표 정렬, 탭 URL, 종목 표 세부 규칙, primary 색 사용처, 429 처리
+- `docs/screens/common.md` — 기간 선택(`DateRangeBar`), 세전·세후 토글, 표 정렬, 탭 URL, 종목 표 세부 규칙, primary 색 사용처, 로딩 스켈레톤, 429 처리
 - `docs/screens/dashboard.md` — 대시보드: 보유 종목 표 정렬, 자산 구성 카드(원금 탭)
 - `docs/screens/returns.md` — 기간 수익률: 요약 카드, 기준금액, 월별 추이
 - `docs/screens/dividends.md` — 배당금: 탭, 배당금 순위, 배당 지표, 배당으로 원금 회복

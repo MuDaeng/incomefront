@@ -27,7 +27,8 @@ import {
 } from '../lib/format';
 import { securityDetailPath } from '../lib/account';
 import { SECURITY_NAME_WIDTH, securityColumnSx, securityTableContainerSx, stickyCellSx } from '../lib/stickyColumn';
-import { EmptyState, ErrorAlert, KeyValue, Loading, ProfitText, StatCard } from './common';
+import { EmptyState, ErrorAlert, KeyValue, ProfitText, StatCard } from './common';
+import { CardSkeleton, RowsSkeleton, SkeletonArea, StatCardSkeleton } from './skeletons';
 import { DividendRecoveryCard } from './DividendRecoveryCard';
 import { SecurityLabel } from './SecurityLabel';
 
@@ -50,7 +51,19 @@ export function DividendMetricsSection({ accountId }: { accountId?: number }) {
       </Typography>
 
       {isLoading ? (
-        <Loading minHeight={160} />
+        <SkeletonArea label="배당 지표">
+          <Grid container spacing={2} sx={{ mb: 2 }}>
+            {/* 예상 연배당·월평균 예상 배당·YOC·현재 배당률 */}
+            {[1, 0, 1, 1].map((footerLines, i) => (
+              <Grid key={i} size={{ xs: 12, sm: 6, md: 3 }}>
+                <StatCardSkeleton highlight={i === 0} footerLines={footerLines} />
+              </Grid>
+            ))}
+          </Grid>
+          <CardSkeleton>
+            <RowsSkeleton />
+          </CardSkeleton>
+        </SkeletonArea>
       ) : error ? (
         <ErrorAlert error={error} onRetry={() => refetch()} />
       ) : !data || data.items.length === 0 ? (

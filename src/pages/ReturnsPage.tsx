@@ -4,6 +4,7 @@ import {
   CardContent,
   CardHeader,
   Grid,
+  Skeleton,
   LinearProgress,
   Stack,
   Tab,
@@ -24,11 +25,11 @@ import {
   EmptyState,
   ErrorAlert,
   KeyValue,
-  Loading,
   PageHeader,
   ProfitText,
   StatCard,
 } from '../components/common';
+import { CardSkeleton, RowsSkeleton, SkeletonArea, StatCardSkeleton } from '../components/skeletons';
 import { DateRange, DateRangeBar, PRESETS } from '../components/DateRangeBar';
 import { MonthlyTrendSection } from '../components/MonthlyTrendSection';
 import { SortableHeaderCell } from '../components/SortableHeaderCell';
@@ -136,7 +137,7 @@ export function ReturnsPage() {
       />
       {isFetching && !isLoading && <LinearProgress sx={{ mb: 1, borderRadius: 1 }} />}
       {isLoading ? (
-        <Loading />
+        <ReturnsSkeleton hasBase={from !== undefined} />
       ) : error ? (
         <ErrorAlert error={error} onRetry={() => refetch()} />
       ) : data ? (
@@ -145,6 +146,37 @@ export function ReturnsPage() {
       {/* 같은 기간의 월말별 추이 (기간 수익률 조회 결과와 무관하게 따로 조회) */}
       <MonthlyTrendSection from={from} to={to} accountId={accountId} />
     </>
+  );
+}
+
+/** 요약 카드 폭: 실제 카드와 스켈레톤이 같이 쓴다 */
+const TOTAL_CARD_SIZE = { xs: 12, md: 5 };
+const PART_CARD_SIZE = { xs: 12, sm: 6, md: 3.5 };
+
+/** 환율 줄·요약 카드·종목별 수익 기여·표 자리. hasBase면 총수익 카드에 기준금액 3줄이 더 있다 */
+function ReturnsSkeleton({ hasBase }: { hasBase: boolean }) {
+  return (
+    <SkeletonArea label="기간 수익률">
+      <Typography variant="body2" sx={{ mb: 1.5 }}>
+        <Skeleton sx={{ width: 320, maxWidth: '100%' }} />
+      </Typography>
+      <Grid container spacing={2} sx={{ mb: 2 }}>
+        <Grid size={TOTAL_CARD_SIZE}>
+          <StatCardSkeleton highlight footerLines={hasBase ? 7 : 4} />
+        </Grid>
+        {['평가손익', '배당금'].map((part) => (
+          <Grid key={part} size={PART_CARD_SIZE}>
+            <StatCardSkeleton sub footerLines={1} />
+          </Grid>
+        ))}
+      </Grid>
+      <CardSkeleton>
+        <Skeleton variant="rounded" height={300} />
+      </CardSkeleton>
+      <CardSkeleton sx={{ mt: 2 }}>
+        <RowsSkeleton />
+      </CardSkeleton>
+    </SkeletonArea>
   );
 }
 
@@ -172,7 +204,7 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
     <>
       <ExchangeRateLine data={data} />
       <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid size={{ xs: 12, md: 5 }}>
+        <Grid size={TOTAL_CARD_SIZE}>
           <StatCard
             highlight
             label={`총수익 ${taxLabel} (${data.from ? formatDate(data.from) : '처음부터'} ~ ${formatDate(data.to)})`}
@@ -212,7 +244,7 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
             }
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3.5 }}>
+        <Grid size={PART_CARD_SIZE}>
           <StatCard
             label="평가손익"
             value={<ProfitText value={evalProfit} variant="h5">{formatSignedKrw(evalProfit)}</ProfitText>}
@@ -220,7 +252,7 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
             footer={<KeyValue label="평가금액" value={formatKrw(t.evaluationAmount)} />}
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3.5 }}>
+        <Grid size={PART_CARD_SIZE}>
           <StatCard
             label={`배당금 (${taxLabel})`}
             value={formatKrw(tv.dividendAmount)}

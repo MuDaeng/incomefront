@@ -18,7 +18,8 @@ import {
 import { useState } from 'react';
 import { useDeleteTaxFreeDividend, useTaxFreeDividends } from '../api/queries';
 import type { TaxFreeDividendItem } from '../api/types';
-import { EmptyState, ErrorAlert, KeyValue, Loading, PageHeader } from '../components/common';
+import { EmptyState, ErrorAlert, KeyValue, PageHeader } from '../components/common';
+import { TableCardSkeleton } from '../components/skeletons';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { RegisterTaxFreeDividendDialog } from '../components/RegisterTaxFreeDividendDialog';
 import { formatDate, formatDateTime } from '../lib/format';
@@ -53,7 +54,7 @@ export function AdminTaxFreeDividendPage() {
       />
 
       {isLoading ? (
-        <Loading />
+        <TableCardSkeleton label="비과세 배당" />
       ) : error ? (
         <ErrorAlert error={error} onRetry={() => refetch()} />
       ) : !data || data.length === 0 ? (

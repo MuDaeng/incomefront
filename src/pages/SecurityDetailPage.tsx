@@ -10,6 +10,7 @@ import {
   CardHeader,
   Chip,
   Grid,
+  Skeleton,
   IconButton,
   Stack,
   Table,
@@ -40,11 +41,11 @@ import { AccountSelect } from '../components/AccountSelect';
 import {
   EmptyState,
   ErrorAlert,
-  Loading,
   ProfitText,
   StatCard,
   staticFocusSx,
 } from '../components/common';
+import { BarChartSkeleton, CardSkeleton, RowsSkeleton, SkeletonArea, StatCardSkeleton } from '../components/skeletons';
 import { useLayout } from '../components/Layout';
 import { DeletePurchaseDialog } from '../components/DeletePurchaseDialog';
 import { EditExchangeRateDialog } from '../components/EditExchangeRateDialog';
@@ -77,6 +78,10 @@ import {
 } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import { purchaseProfit } from '../lib/purchaseProfit';
+
+/** 차트 높이: 실제 차트와 스켈레톤이 같이 쓴다 */
+const PRICE_CHART_HEIGHT = 300;
+const DIVIDEND_CHART_HEIGHT = 260;
 
 export function SecurityDetailPage() {
   const { securityId = '' } = useParams();
@@ -115,7 +120,7 @@ export function SecurityDetailPage() {
   const lastPrice = (noRecentPrice ? allPrices : recentPrices)?.prices.at(-1);
   const currentPrice = lastPrice ? toNumber(lastPrice.closingPrice) : null;
 
-  if (isLoading) return <Loading />;
+  if (isLoading) return <SecurityDetailSkeleton />;
   if (error) return <ErrorAlert error={error} onRetry={() => refetch()} />;
   if (!data) return null;
 
@@ -127,9 +132,7 @@ export function SecurityDetailPage() {
   return (
     <>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 3 }}>
-        <IconButton component={RouterLink} to="/" aria-label="통합잔고로">
-          <ArrowBack />
-        </IconButton>
+        <BackButton />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <Typography variant="h5" component="h1" noWrap>
@@ -299,6 +302,51 @@ export function SecurityDetailPage() {
         }}
       />
     </>
+  );
+}
+
+/** 종목 이름·요약 카드·시세·배당·매수 내역 자리. 뒤로 가기는 불러오는 동안에도 쓸 수 있다 */
+function SecurityDetailSkeleton() {
+  return (
+    <>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 3 }}>
+        <BackButton />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography variant="h5" component="div">
+            <Skeleton width="60%" sx={{ maxWidth: 240 }} />
+          </Typography>
+          <Skeleton variant="rounded" width={64} height={20} sx={{ mt: 0.5 }} />
+        </Box>
+        <Skeleton variant="rounded" width={104} height={36} />
+        <Skeleton variant="rounded" width={80} height={36} />
+      </Stack>
+      <SkeletonArea label="종목 정보">
+        <Grid container spacing={2} sx={{ mb: 2 }}>
+          {[0, 1, 2, 3].map((i) => (
+            <Grid key={i} size={{ xs: 6, md: 3 }}>
+              <StatCardSkeleton sub={i < 3} />
+            </Grid>
+          ))}
+        </Grid>
+        <CardSkeleton>
+          <Skeleton variant="rounded" height={PRICE_CHART_HEIGHT} />
+        </CardSkeleton>
+        <CardSkeleton sx={{ mt: 2 }}>
+          <BarChartSkeleton height={DIVIDEND_CHART_HEIGHT} />
+        </CardSkeleton>
+        <CardSkeleton sx={{ mt: 2 }}>
+          <RowsSkeleton rows={4} />
+        </CardSkeleton>
+      </SkeletonArea>
+    </>
+  );
+}
+
+function BackButton() {
+  return (
+    <IconButton component={RouterLink} to="/" aria-label="통합잔고로">
+      <ArrowBack />
+    </IconButton>
   );
 }
 
@@ -607,14 +655,16 @@ function DividendHistoryCard({
           </Grid>
         )}
         {isLoading ? (
-          <Loading minHeight={240} />
+          <SkeletonArea label="월별 배당금">
+            <BarChartSkeleton height={DIVIDEND_CHART_HEIGHT} />
+          </SkeletonArea>
         ) : error ? (
           <ErrorAlert error={error} />
         ) : chartMonths.length === 0 ? (
           <EmptyState title="배당 내역이 없습니다." />
         ) : (
           <BarChart
-            height={260}
+            height={DIVIDEND_CHART_HEIGHT}
             grid={{ horizontal: true }}
             xAxis={[
               {
@@ -737,7 +787,9 @@ function PriceChartCard({ security, average }: { security: SecurityInfo; average
       />
       <CardContent sx={{ pt: 0 }}>
         {isLoading ? (
-          <Loading minHeight={280} />
+          <SkeletonArea label="시세">
+            <Skeleton variant="rounded" height={PRICE_CHART_HEIGHT} />
+          </SkeletonArea>
         ) : error ? (
           <ErrorAlert error={error} />
         ) : candles.length === 0 ? (
@@ -748,6 +800,7 @@ function PriceChartCard({ security, average }: { security: SecurityInfo; average
             currency={security.currency}
             interval={interval}
             average={average}
+            height={PRICE_CHART_HEIGHT}
           />
         )}
       </CardContent>

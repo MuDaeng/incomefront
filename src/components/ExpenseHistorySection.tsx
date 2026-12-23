@@ -37,12 +37,15 @@ import {
 } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import { EXPENSE_KINDS, taxYearOptions } from '../lib/taxReserve';
-import { EmptyState, ErrorAlert, Loading } from './common';
+import { EmptyState, ErrorAlert } from './common';
+import { BarChartSkeleton, RowsSkeleton, SkeletonArea } from './skeletons';
 import { DeleteExpenseTransactionDialog } from './DeleteExpenseTransactionDialog';
 import { ExpenseKindSelect } from './ExpenseKindSelect';
 import { useNotify } from './Notifier';
 
 const ROWS_PER_PAGE = 50;
+/** 실제 차트와 스켈레톤이 같이 쓰는 높이 */
+const CHART_HEIGHT = 320;
 
 /**
  * 저장된 지출 내역: 연도를 고르면 월별·종류별 합계(막대 차트와 표)를 보이고, 월을 고르면 그달 거래 목록을 보인다.
@@ -82,7 +85,14 @@ export function ExpenseHistorySection() {
         }
       />
       {isLoading ? (
-        <Loading minHeight={280} />
+        <CardContent sx={{ pt: 0 }}>
+          <SkeletonArea label="저장된 내역">
+            <Box sx={{ mb: 2 }}>
+              <BarChartSkeleton height={CHART_HEIGHT} />
+            </Box>
+            <RowsSkeleton />
+          </SkeletonArea>
+        </CardContent>
       ) : error ? (
         <CardContent>
           <ErrorAlert error={error} onRetry={() => refetch()} />
@@ -110,7 +120,7 @@ function SummaryChart({ data }: { data: ExpenseSummaryResponse }) {
   const kinds = EXPENSE_KINDS.filter((k) => data.months.some((m) => toNumber(m.byKind[k.value]) !== 0));
   return (
     <BarChart
-      height={320}
+      height={CHART_HEIGHT}
       grid={{ horizontal: true }}
       xAxis={[
         {
@@ -237,7 +247,11 @@ function MonthTransactions({ year, month }: { year: number; month: string }) {
         {formatMonth(month)} 거래{data ? ` ${data.length}건` : ''}
       </Typography>
       {isLoading ? (
-        <Loading minHeight={160} />
+        <Box sx={{ p: 2 }}>
+          <SkeletonArea label="거래">
+            <RowsSkeleton />
+          </SkeletonArea>
+        </Box>
       ) : error ? (
         <Stack sx={{ p: 2 }}>
           <ErrorAlert error={error} onRetry={() => refetch()} />

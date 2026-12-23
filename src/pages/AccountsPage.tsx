@@ -28,7 +28,8 @@ import {
   useUpdateAccountType,
 } from '../api/queries';
 import type { Account } from '../api/types';
-import { EmptyState, ErrorAlert, Loading, PageHeader } from '../components/common';
+import { EmptyState, ErrorAlert, PageHeader } from '../components/common';
+import { TableCardSkeleton } from '../components/skeletons';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { useNotify } from '../components/Notifier';
 import { AccountChip, SecurityCompanySelect } from '../components/SecurityCompanySelect';
@@ -55,7 +56,7 @@ export function AccountsPage() {
         action={addButton}
       />
       {isLoading ? (
-        <Loading />
+        <TableCardSkeleton label="계좌" />
       ) : error ? (
         <ErrorAlert error={error} onRetry={() => refetch()} />
       ) : !accounts || accounts.length === 0 ? (

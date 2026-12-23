@@ -37,10 +37,10 @@ import {
   EmptyState,
   ErrorAlert,
   KeyValue,
-  Loading,
   PageHeader,
   StatCard,
 } from '../components/common';
+import { BarChartSkeleton, CardSkeleton, RowsSkeleton, SkeletonArea, StatCardSkeleton } from '../components/skeletons';
 import { DateRange, DateRangeBar, PRESETS } from '../components/DateRangeBar';
 import { DividendMetricsSection } from '../components/DividendMetricsSection';
 import { DividendRankingTable } from '../components/DividendRankingTable';
@@ -92,6 +92,11 @@ const monthsBetween = (from: string, to: string): string[] => {
   }
   return result;
 };
+
+/** 요약 카드 폭과 차트 높이: 실제 화면과 스켈레톤이 같이 쓴다 */
+const TOTAL_CARD_SIZE = { xs: 12, md: 4 };
+const MARKET_CARD_SIZE = { xs: 12, sm: 6, md: 4 };
+const CHART_HEIGHT = 300;
 
 export function DividendsPage() {
   const [presetKey, setPresetKey] = useState<string | null>(PRESETS.thisYear.key);
@@ -160,12 +165,23 @@ export function DividendsPage() {
       {isFetching && !isLoading && <LinearProgress sx={{ mb: 1, borderRadius: 1 }} />}
 
       {isLoading ? (
-        <Loading />
+        <SkeletonArea label="배당금 요약">
+          <Grid container spacing={2} sx={{ mb: 2 }}>
+            <Grid size={TOTAL_CARD_SIZE}>
+              <StatCardSkeleton highlight footerLines={taxMode === 'after' ? 3 : 2} />
+            </Grid>
+            {['국내', '미국'].map((market) => (
+              <Grid key={market} size={MARKET_CARD_SIZE}>
+                <StatCardSkeleton footerLines={1} />
+              </Grid>
+            ))}
+          </Grid>
+        </SkeletonArea>
       ) : error ? (
         <ErrorAlert error={error} onRetry={() => refetch()} />
       ) : data && total && scheduled ? (
         <Grid container spacing={2} sx={{ mb: 2 }}>
-          <Grid size={{ xs: 12, md: 4 }}>
+          <Grid size={TOTAL_CARD_SIZE}>
             <StatCard
               highlight
               label={`총 배당금 (${TAX_MODE_LABEL[taxMode]})`}
@@ -184,14 +200,14 @@ export function DividendsPage() {
               }
             />
           </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+          <Grid size={MARKET_CARD_SIZE}>
             <StatCard
               label="국내 배당금"
               value={formatKrw(total.krwAmount)}
               footer={<KeyValue label="지급 예정" value={formatKrw(scheduled.krwAmount)} />}
             />
           </Grid>
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+          <Grid size={MARKET_CARD_SIZE}>
             <StatCard
               label="미국 배당금"
               value={formatUsd(total.usdAmount)}
@@ -212,6 +228,21 @@ export function DividendsPage() {
       </Card>
 
       <Box sx={{ mt: 2 }}>
+        {tab === 'monthly' && isLoading && (
+          <SkeletonArea label="월별 내역">
+            <CardSkeleton sx={{ mb: 2 }}>
+              <BarChartSkeleton height={CHART_HEIGHT} />
+            </CardSkeleton>
+            <RowsSkeleton rows={3} />
+          </SkeletonArea>
+        )}
+        {tab === 'ranking' && isLoading && (
+          <SkeletonArea label="배당금 순위">
+            <CardSkeleton>
+              <RowsSkeleton />
+            </CardSkeleton>
+          </SkeletonArea>
+        )}
         {tab === 'monthly' && data && scheduled && (
           <MonthlyTab
             data={data}
@@ -281,7 +312,7 @@ function MonthlyTab({
             <CardHeader title="월별 배당금" slotProps={{ title: { variant: 'h6' } }} />
             <CardContent sx={{ pt: 0 }}>
               <BarChart
-                height={300}
+                height={CHART_HEIGHT}
                 grid={{ horizontal: true }}
                 xAxis={[
                   {

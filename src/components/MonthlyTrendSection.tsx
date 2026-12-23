@@ -7,6 +7,7 @@ import {
   CardHeader,
   Collapse,
   IconButton,
+  Skeleton,
   Table,
   TableBody,
   TableCell,
@@ -26,7 +27,8 @@ import { formatDate, formatKrw, formatKrwCompact, formatQuantity, formatSignedKr
 import { MAX_MONTHS, monthsForDateRange, trimLeadingEmptyMonths } from '../lib/months';
 import { securityDetailPath } from '../lib/account';
 import { CHECKBOX_COLUMN_WIDTH, stickyCellSx, stickyCheckboxCellSx } from '../lib/stickyColumn';
-import { EmptyState, ErrorAlert, Loading, ProfitText } from './common';
+import { EmptyState, ErrorAlert, ProfitText } from './common';
+import { RowsSkeleton, SkeletonArea } from './skeletons';
 import { SecurityLabel } from './SecurityLabel';
 
 const PURCHASE_COLOR = '#9A9A9A';
@@ -35,6 +37,9 @@ const PRINCIPAL_COLOR = CHART_COLORS[0];
 
 const shortMonth = (month: string) => dayjs(`${month}-01`).format('YY.MM');
 const dotMonth = (month: string) => dayjs(`${month}-01`).format('YYYY.MM');
+
+/** 실제 차트와 스켈레톤이 같이 쓰는 높이 */
+const CHART_HEIGHT = 320;
 
 /**
  * 월별 추이 (GET /balance/monthly). 기간 수익률의 날짜 범위('YYYY-MM-DD')를 받아
@@ -80,7 +85,12 @@ export function MonthlyTrendSection({
       {!range ? (
         <EmptyState title="선택한 기간에 조회할 달이 없습니다." />
       ) : isLoading ? (
-        <Loading minHeight={280} />
+        <CardContent sx={{ pt: 0 }}>
+          <SkeletonArea label="월별 추이">
+            <Skeleton variant="rounded" height={CHART_HEIGHT} sx={{ mb: 2 }} />
+            <RowsSkeleton />
+          </SkeletonArea>
+        </CardContent>
       ) : error ? (
         <CardContent>
           <ErrorAlert error={error} onRetry={() => refetch()} />
@@ -107,7 +117,7 @@ function TrendChart({ months }: { months: MonthlyBalanceMonth[] }) {
 
   return (
     <LineChart
-      height={320}
+      height={CHART_HEIGHT}
       grid={{ horizontal: true }}
       margin={{ left: 8, right: 8 }}
       xAxis={[{ scaleType: 'point', data: months.map((m) => m.month), valueFormatter: shortMonth }]}

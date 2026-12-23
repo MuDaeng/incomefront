@@ -60,6 +60,14 @@
 - 암묵적으로 쓰는 곳(MUI 기본 `color="primary"`): 색 없는 Button, 포커스된 TextField·Select·DatePicker 윤곽선과 라벨, Tabs 표시선과 선택된 탭, Checkbox, Switch, LinearProgress, CircularProgress(`Loading`), Link.
 - primary가 아닌 곳: ToggleButtonGroup(표준), IconButton, TableSortLabel, `color="inherit"`/`"error"` 버튼, 차트 `KRW_COLOR`(#1B9E77, `src/lib/chart.ts`의 별도 초록).
 
+## 로딩 (스켈레톤)
+
+- 처음 불러올 때(데이터가 아직 없을 때)는 스피너 대신 그 화면 모양의 스켈레톤을 보인다. 공용 부품은 `src/components/skeletons.tsx`(`SkeletonArea`·`StatCardSkeleton`·`CardSkeleton`·`RowsSkeleton`·`TableCardSkeleton`·`BarChartSkeleton`)이고, 한 화면에만 맞는 조합은 그 페이지 파일에 둔다.
+- 제목·필터·버튼처럼 데이터가 필요 없는 부분은 그대로 보이고 내용 자리만 채운다. 카드 폭과 차트 높이는 실제 화면과 같은 상수를 써서 불러온 뒤 자리가 바뀌지 않게 한다.
+- `SkeletonArea`가 `role="status"`와 "… 불러오는 중" 이름을 붙인다.
+- 로그인 확인 중(`RequireAuth`·`LoginPage`·`AuthCallbackPage`)은 어떤 화면이 나올지 아직 모르므로 스피너(`Loading`)를 쓴다.
+- 기간을 바꿔 다시 조회할 때의 표시(배당금·기간 수익률의 `LinearProgress`, 관리자 표의 흐려짐)는 스켈레톤이 아니다.
+
 ## 429 (요청 제한)
 
 - `apiErrorMessage`(`src/lib/apiError.ts`)가 모든 429를 "1분 뒤 다시 시도" 한국어 메시지로 바꾼다. 서버 본문은 "ThrottlerException: Too Many Requests"다.
