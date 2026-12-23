@@ -9,6 +9,7 @@
 - 국내 주식·미국 주식 카드 라벨 앞에는 지름 8px 점(`KRW_COLOR`/`USD_COLOR`)이 있다. 자산 구성 범례의 줄 라벨 앞에도 조각 색의 같은 점이 있고, 다른 곳에는 쓰지 않는다 (`ColorDot`).
 - "예상 연배당" 카드는 `GET /balance/dividend-metrics`(`useDividendMetrics`)의 값이다 (`./dividends.md`).
 - 종목 표의 종목명 아래에는 `GET /balance` 항목의 `symbol`이 보인다 (`securityId`는 보이지 않는다).
+- 로딩은 스피너 대신 스켈레톤이다. 잔고를 처음 불러올 때(계좌를 바꿔 새로 불러올 때 포함) 제목·계좌 선택·매수 등록은 그대로 두고 그 아래만 `DashboardSkeleton`으로 채운다. 배당 지표만 늦으면 "예상 연배당" 카드의 값만, 원금 탭은 도넛·범례 자리만 스켈레톤이다. 요약 카드 폭은 실제 카드와 같은 상수(`TOTAL_CARD_SIZE`, `SUMMARY_CARD_SIZE`)를 쓴다.
 
 ## 보유 종목 표
 

@@ -11,13 +11,18 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 }));
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
 
-const setup = (balance = integratedBalance(), route = '/', returns: unknown = periodReturn()) => {
+const setup = (
+  balance: unknown = integratedBalance(),
+  route = '/',
+  returns: unknown = periodReturn(),
+  metrics: unknown = dividendMetrics(),
+) => {
   const openRegister = vi.fn();
   mockApi({
     'GET /balance': balance,
     'GET /balance/returns': returns,
     'GET /accounts': accountList(),
-    'GET /balance/dividend-metrics': dividendMetrics(),
+    'GET /balance/dividend-metrics': metrics,
   });
   renderPage(<DashboardPage />, { route, outletContext: { openRegister } });
   return { openRegister };
@@ -45,6 +50,39 @@ describe('DashboardPage', () => {
   it('필터한 계좌에 보유 종목이 없으면 그 계좌 이름으로 안내한다', async () => {
     setup(integratedBalance({ items: [] }), '/?accountId=2');
     expect(await screen.findByText('키움증권 · ISA로 보유한 종목이 없어요')).toBeInTheDocument();
+  });
+
+  describe('불러오는 동안의 스켈레톤', () => {
+    const pending = () => new Promise<never>(() => undefined);
+
+    it('잔고를 기다리는 동안 스피너 대신 스켈레톤을 보이고, 제목과 매수 등록은 그대로 쓸 수 있다', async () => {
+      let resolve: (value: unknown) => void = () => undefined;
+      const { openRegister } = setup(() => new Promise((r) => (resolve = r)));
+      expect(screen.getByRole('status', { name: '통합잔고 불러오는 중' })).toBeInTheDocument();
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      expect(screen.getByRole('heading', { name: '통합잔고' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '매수 등록' }));
+      expect(openRegister).toHaveBeenCalled();
+
+      await waitFor(() => expect(requestCalls('GET', '/balance').length).toBeGreaterThan(0));
+      resolve(integratedBalance());
+      expect((await screen.findAllByText('삼성전자')).length).toBeGreaterThan(0);
+      expect(screen.queryByRole('status', { name: '통합잔고 불러오는 중' })).toBeNull();
+    });
+
+    it('배당 지표만 늦으면 잔고는 보이고 예상 연배당 값은 "-" 대신 스켈레톤이다', async () => {
+      setup(integratedBalance(), '/', periodReturn(), pending);
+      const card = (await screen.findByText('예상 연배당 (세전)')).parentElement as HTMLElement;
+      expect(card.querySelectorAll('.MuiSkeleton-root').length).toBeGreaterThan(0);
+      expect(within(card).queryByText('-')).toBeNull();
+    });
+
+    it('원금 탭을 기다리는 동안에도 스켈레톤을 보인다', async () => {
+      setup(integratedBalance(), '/', pending);
+      fireEvent.click(await screen.findByRole('button', { name: '원금' }));
+      expect(await screen.findByRole('status', { name: '원금 불러오는 중' })).toBeInTheDocument();
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    });
   });
 
   describe('자산 구성 카드의 종목·시장 탭', () => {

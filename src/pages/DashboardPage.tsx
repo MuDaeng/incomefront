@@ -6,6 +6,7 @@ import {
   CardContent,
   CardHeader,
   Grid,
+  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -30,7 +31,6 @@ import {
   EmptyState,
   ErrorAlert,
   KeyValue,
-  Loading,
   PageHeader,
   ProfitText,
   StatCard,
@@ -63,13 +63,17 @@ import { useTableSort } from '../lib/useTableSort';
 
 type Filter = 'ALL' | 'KRW' | 'USD';
 
+/** 요약 카드 폭: 실제 카드와 스켈레톤이 같이 써서 불러온 뒤에도 자리가 그대로다 */
+const TOTAL_CARD_SIZE = { xs: 12, sm: 6, md: 12, xl: 6 };
+const SUMMARY_CARD_SIZE = { xs: 12, sm: 6, md: 4, xl: 2 };
+
 export function DashboardPage() {
   const { openRegister } = useLayout();
   // 계좌 필터는 URL 쿼리(?accountId=)에 둔다: 새로고침·뒤로 가기에도 유지
   const [accountId, setAccountId] = useAccountParam();
   const { data, isLoading, error, refetch } = useIntegratedBalance(accountId);
   // 배당 지표는 잔고와 따로 불러온다 (배당 원천 갱신 때문에 느릴 수 있어 잔고 화면을 막지 않는다)
-  const { data: dividendMetrics } = useDividendMetrics(accountId);
+  const { data: dividendMetrics, isLoading: isMetricsLoading } = useDividendMetrics(accountId);
   const { data: accounts } = useAccounts();
   const selectedAccount = accounts?.find((a) => a.id === accountId);
   const [filter, setFilter] = useState<Filter>('ALL');
@@ -106,7 +110,19 @@ export function DashboardPage() {
     </Stack>
   );
 
-  if (isLoading) return <Loading />;
+  // 제목·계좌 선택·매수 등록은 불러오는 동안에도 그대로 두고 아래 내용만 스켈레톤으로 채운다
+  if (isLoading) {
+    return (
+      <>
+        <PageHeader
+          title="통합잔고"
+          subtitle={<Skeleton sx={{ width: 280, maxWidth: '100%' }} />}
+          action={headerAction}
+        />
+        <DashboardSkeleton />
+      </>
+    );
+  }
   if (error) return <ErrorAlert error={error} onRetry={() => refetch()} />;
   if (!data) return null;
 
@@ -151,7 +167,7 @@ export function DashboardPage() {
       />
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid size={{ xs: 12, sm: 6, md: 12, xl: 6 }}>
+        <Grid size={TOTAL_CARD_SIZE}>
           <StatCard
             highlight
             label="총 평가금액"
@@ -164,7 +180,7 @@ export function DashboardPage() {
             footer={<KeyValue label="총 매입금액" value={formatKrw(total.purchaseAmount)} />}
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4, xl: 2 }}>
+        <Grid size={SUMMARY_CARD_SIZE}>
           <StatCard
             label={
               <>
@@ -181,7 +197,7 @@ export function DashboardPage() {
             footer={<KeyValue label="매입금액" value={formatKrw(krwTotal.purchaseAmount)} />}
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4, xl: 2 }}>
+        <Grid size={SUMMARY_CARD_SIZE}>
           <StatCard
             label={
               <>
@@ -211,26 +227,38 @@ export function DashboardPage() {
             }
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 4, xl: 2 }}>
+        <Grid size={SUMMARY_CARD_SIZE}>
           <StatCard
             label="예상 연배당 (세전)"
-            value={dividendMetrics ? formatKrw(dividendMetrics.total.krwAnnualDividend) : '-'}
+            value={
+              isMetricsLoading ? (
+                <Skeleton width="70%" />
+              ) : dividendMetrics ? (
+                formatKrw(dividendMetrics.total.krwAnnualDividend)
+              ) : (
+                '-'
+              )
+            }
             sub={
-              dividendMetrics && (
-                <Typography variant="body2" color="text.secondary">
-                  월 {formatKrw(monthlyAverage(dividendMetrics.total.krwAnnualDividend))}
-                </Typography>
+              isMetricsLoading ? (
+                <SubSkeleton />
+              ) : (
+                dividendMetrics && (
+                  <Typography variant="body2" color="text.secondary">
+                    월 {formatKrw(monthlyAverage(dividendMetrics.total.krwAnnualDividend))}
+                  </Typography>
+                )
               )
             }
             footer={
               <>
                 <KeyValue
                   label="매입가 대비 (YOC)"
-                  value={formatPercent(dividendMetrics?.total.yieldOnCost)}
+                  value={isMetricsLoading ? <Skeleton width={48} /> : formatPercent(dividendMetrics?.total.yieldOnCost)}
                 />
                 <KeyValue
                   label="현재 배당률"
-                  value={formatPercent(dividendMetrics?.total.currentYield)}
+                  value={isMetricsLoading ? <Skeleton width={48} /> : formatPercent(dividendMetrics?.total.currentYield)}
                 />
               </>
             }
@@ -271,6 +299,71 @@ export function DashboardPage() {
         </Grid>
       </Grid>
     </>
+  );
+}
+
+/** StatCard의 sub 한 줄 자리 */
+function SubSkeleton() {
+  return (
+    <Typography variant="body2">
+      <Skeleton width="50%" />
+    </Typography>
+  );
+}
+
+/** 요약 카드 자리: footerLines는 그 카드의 footer(KeyValue) 줄 수 */
+function StatCardSkeleton({ highlight, footerLines }: { highlight?: boolean; footerLines: number }) {
+  return (
+    <StatCard
+      highlight={highlight}
+      label={<Skeleton width="40%" />}
+      value={<Skeleton width="70%" />}
+      sub={<SubSkeleton />}
+      footer={Array.from({ length: footerLines }, (_, i) => (
+        <KeyValue key={i} label={<Skeleton width={64} />} value={<Skeleton width={72} />} />
+      ))}
+    />
+  );
+}
+
+/** 잔고를 처음 불러오는 동안 요약 카드·자산 구성·보유 종목 자리를 채운다 */
+function DashboardSkeleton() {
+  return (
+    <Box role="status" aria-label="통합잔고 불러오는 중">
+      <Grid container spacing={2} sx={{ mb: 2 }}>
+        <Grid size={TOTAL_CARD_SIZE}>
+          <StatCardSkeleton highlight footerLines={1} />
+        </Grid>
+        {/* 국내 주식·미국 주식·예상 연배당 */}
+        {[1, 2, 2].map((footerLines, i) => (
+          <Grid key={i} size={SUMMARY_CARD_SIZE}>
+            <StatCardSkeleton footerLines={footerLines} />
+          </Grid>
+        ))}
+      </Grid>
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, lg: 4 }}>
+          <Card sx={{ height: '100%' }}>
+            <CardHeader title={<Skeleton width={96} />} slotProps={{ title: { variant: 'h6' } }} />
+            <CardContent sx={{ pt: 0 }}>
+              <AllocationSkeleton rows={6} />
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid size={{ xs: 12, lg: 8 }}>
+          <Card sx={{ height: '100%' }}>
+            <CardHeader title={<Skeleton width={96} />} slotProps={{ title: { variant: 'h6' } }} />
+            <CardContent sx={{ pt: 0 }}>
+              <Stack spacing={1.5}>
+                {Array.from({ length: 7 }, (_, i) => (
+                  <Skeleton key={i} variant="rounded" height={44} />
+                ))}
+              </Stack>
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+    </Box>
   );
 }
 
@@ -481,6 +574,30 @@ function AllocationDonut({
   );
 }
 
+/** 도넛과 범례 자리. 링은 도넛처럼 안쪽 70%를 비운다 (지름은 차트 여백 20px씩을 뺀 크기) */
+function AllocationSkeleton({ rows }: { rows: number }) {
+  const mask = 'radial-gradient(closest-side, transparent 70%, #000 71%)';
+  return (
+    <>
+      <Box sx={{ height: DONUT_HEIGHT, display: 'grid', placeItems: 'center' }}>
+        <Skeleton
+          variant="circular"
+          width={DONUT_HEIGHT - 40}
+          height={DONUT_HEIGHT - 40}
+          sx={{ mask, WebkitMask: mask }}
+        />
+      </Box>
+      <Legend>
+        {Array.from({ length: rows }, (_, i) => (
+          <Typography key={i} variant="body2" component="div" sx={{ gridColumn: '1 / -1' }}>
+            <Skeleton />
+          </Typography>
+        ))}
+      </Legend>
+    </>
+  );
+}
+
 /** 범례: 라벨 | % | 금액 세 열을 한 grid로 맞춘다 (줄마다 subgrid라 숫자가 같은 열에 선다) */
 function Legend({ children }: { children: ReactNode }) {
   return (
@@ -605,7 +722,9 @@ function AllocationCard({ items, accountId }: { items: BalanceItem[]; accountId?
       <CardContent sx={{ pt: 0 }}>
         {isPrincipal ? (
           returns.isLoading ? (
-            <Loading minHeight={DONUT_HEIGHT} />
+            <Box role="status" aria-label="원금 불러오는 중">
+              <AllocationSkeleton rows={2} />
+            </Box>
           ) : returns.error ? (
             <ErrorAlert error={returns.error} onRetry={() => returns.refetch()} />
           ) : returns.data ? (
