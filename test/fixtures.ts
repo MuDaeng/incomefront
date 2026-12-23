@@ -6,6 +6,7 @@ import type {
   Account,
   DividendHistoryResponse,
   DividendItem,
+  DividendMetricsItem,
   DividendMetricsResponse,
   DividendSummary,
   ExpenseSummaryMonth,
@@ -121,11 +122,35 @@ export const scheduledDividends = () => ({
   ],
 });
 
-export const dividendMetrics = (): DividendMetricsResponse => ({
+/** 배당 지표 종목: 연배당 6,000원, 원금 100,000원. 종가가 없어 평가금액·배당률은 null */
+export const dividendMetricsItem = (overrides: Partial<DividendMetricsItem> = {}): DividendMetricsItem => ({
+  securityId: 'KR7000001111',
+  symbol: '000111',
+  name: '손실종목',
+  currency: 'KRW',
+  quantity: '10',
+  trailingPerShare: '600',
+  paymentCount: 4,
+  previousPerShare: '600',
+  previousPaymentCount: 4,
+  growthRate: null,
+  growthBasis: 'TOTAL',
+  annualDividend: '6000',
+  krwAnnualDividend: '6000',
+  krwPurchaseAmount: '100000',
+  closingPrice: null,
+  priceDate: null,
+  krwEvaluationAmount: null,
+  yieldOnCost: null,
+  currentYield: null,
+  ...overrides,
+});
+
+export const dividendMetrics = (items: DividendMetricsItem[] = []): DividendMetricsResponse => ({
   date: '2026-11-22',
   exchangeRate: null,
   exchangeRateDate: null,
-  items: [],
+  items,
   total: {
     krwAnnualDividend: '0',
     krwPurchaseAmount: '0',

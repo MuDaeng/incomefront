@@ -7,6 +7,7 @@ import {
   dividendHistory,
   dividendItem,
   dividendMetrics,
+  dividendMetricsItem,
   scheduledDividends,
 } from '../fixtures';
 import { apiError, columnHeaderTexts, mockApi, renderPage, requestCalls } from '../testUtils';
@@ -173,32 +174,10 @@ describe('DividendsPage', () => {
   });
 
   it('평가금액이 실제 원금(원금 − 누적 배당금)보다 적은 종목은 배당으로 원금 회복 예상 기간을 보여준다', async () => {
-    const metrics = dividendMetrics();
-    const metricsItem = (securityId: string, symbol: string, name: string, krwAnnualDividend: string) => ({
-      securityId,
-      symbol,
-      name,
-      currency: 'KRW' as const,
-      quantity: '10',
-      trailingPerShare: '0',
-      paymentCount: 4,
-      previousPerShare: '0',
-      previousPaymentCount: 4,
-      growthRate: null,
-      growthBasis: 'TOTAL' as const,
-      annualDividend: krwAnnualDividend,
-      krwAnnualDividend,
-      krwPurchaseAmount: '100000',
-      closingPrice: null,
-      priceDate: null,
-      krwEvaluationAmount: null,
-      yieldOnCost: null,
-      currentYield: null,
-    });
-    metrics.items = [
-      metricsItem('KR7000001111', '000111', '손실종목', '6000'),
-      metricsItem('KR7000002222', '000222', '이익종목', '6000'),
-    ];
+    const metrics = dividendMetrics([
+      dividendMetricsItem(),
+      dividendMetricsItem({ securityId: 'KR7000002222', symbol: '000222', name: '이익종목' }),
+    ]);
     mockApi({
       'GET /balance/dividends': dividendHistory(),
       'GET /accounts': accountList(),
@@ -218,33 +197,8 @@ describe('DividendsPage', () => {
     expect(requestCalls('GET', '/balance/monthly').at(-1)?.query?.accountId).toBe(2);
   });
 
-  const heldMetrics = () => {
-    const metrics = dividendMetrics();
-    metrics.items = [
-      {
-        securityId: 'KR7000002222',
-        symbol: '000222',
-        name: '이익종목',
-        currency: 'KRW',
-        quantity: '10',
-        trailingPerShare: '600',
-        paymentCount: 4,
-        previousPerShare: '600',
-        previousPaymentCount: 4,
-        growthRate: null,
-        growthBasis: 'TOTAL',
-        annualDividend: '6000',
-        krwAnnualDividend: '6000',
-        krwPurchaseAmount: '100000',
-        closingPrice: null,
-        priceDate: null,
-        krwEvaluationAmount: null,
-        yieldOnCost: null,
-        currentYield: null,
-      },
-    ];
-    return metrics;
-  };
+  const heldMetrics = () =>
+    dividendMetrics([dividendMetricsItem({ securityId: 'KR7000002222', symbol: '000222', name: '이익종목' })]);
 
   it('배당 포함 손실 종목이 없으면 원금 회복 카드에 안내 문구를 보여준다', async () => {
     mockApi({
@@ -298,30 +252,7 @@ describe('DividendsPage 표의 고정 열', () => {
 
 describe('DividendsPage 배당 지표 탭 표의 고정 열', () => {
   it('종목별 배당 지표 표와 원금 회복 표는 종목이 첫 열이고 왼쪽에 고정된다', async () => {
-    const metrics = dividendMetrics();
-    metrics.items = [
-      {
-        securityId: 'KR7000001111',
-        symbol: '000111',
-        name: '손실종목',
-        currency: 'KRW',
-        quantity: '10',
-        trailingPerShare: '600',
-        paymentCount: 4,
-        previousPerShare: '600',
-        previousPaymentCount: 4,
-        growthRate: null,
-        growthBasis: 'TOTAL',
-        annualDividend: '6000',
-        krwAnnualDividend: '6000',
-        krwPurchaseAmount: '100000',
-        closingPrice: null,
-        priceDate: null,
-        krwEvaluationAmount: null,
-        yieldOnCost: null,
-        currentYield: null,
-      },
-    ];
+    const metrics = dividendMetrics([dividendMetricsItem()]);
     mockApi({
       'GET /balance/dividends': dividendHistory(),
       'GET /accounts': accountList(),

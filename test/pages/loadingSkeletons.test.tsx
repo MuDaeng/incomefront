@@ -13,7 +13,7 @@ import { ExpensesPage } from '../../src/pages/ExpensesPage';
 import { ReturnsPage } from '../../src/pages/ReturnsPage';
 import { SecurityDetailPage } from '../../src/pages/SecurityDetailPage';
 import { TaxReservePage } from '../../src/pages/TaxReservePage';
-import { dividendMetrics, expenseSummaryResponse, purchases } from '../fixtures';
+import { dividendMetrics, dividendMetricsItem, expenseSummaryResponse, purchases } from '../fixtures';
 import { mockApi, renderPage } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
@@ -64,34 +64,10 @@ describe('페이지 로딩은 스피너 대신 스켈레톤', () => {
   });
 
   it('배당 지표가 먼저 오면 원금 회복 표 자리만 스켈레톤이다', async () => {
-    const metrics = dividendMetrics();
-    metrics.items = [
-      {
-        securityId: 'KR7000001111',
-        symbol: '000111',
-        name: '손실종목',
-        currency: 'KRW',
-        quantity: '10',
-        trailingPerShare: '600',
-        paymentCount: 4,
-        previousPerShare: '600',
-        previousPaymentCount: 4,
-        growthRate: null,
-        growthBasis: 'TOTAL',
-        annualDividend: '6000',
-        krwAnnualDividend: '6000',
-        krwPurchaseAmount: '100000',
-        closingPrice: null,
-        priceDate: null,
-        krwEvaluationAmount: null,
-        yieldOnCost: null,
-        currentYield: null,
-      },
-    ];
     mockApi({
       'GET /balance/dividends': pending,
       'GET /accounts': pending,
-      'GET /balance/dividend-metrics': metrics,
+      'GET /balance/dividend-metrics': dividendMetrics([dividendMetricsItem()]),
       'GET /balance/monthly': pending,
     });
     renderPage(<DividendsPage />, { route: '/?tab=metrics' });
