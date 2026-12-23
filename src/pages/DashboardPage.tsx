@@ -232,7 +232,7 @@ export function DashboardPage() {
             label="예상 연배당 (세전)"
             value={
               isMetricsLoading ? (
-                <Skeleton width="70%" />
+                <Skeleton width="70%" sx={{ maxWidth: 220 }} />
               ) : dividendMetrics ? (
                 formatKrw(dividendMetrics.total.krwAnnualDividend)
               ) : (
@@ -306,7 +306,7 @@ export function DashboardPage() {
 function SubSkeleton() {
   return (
     <Typography variant="body2">
-      <Skeleton width="50%" />
+      <Skeleton width="50%" sx={{ maxWidth: 160 }} />
     </Typography>
   );
 }
@@ -316,8 +316,8 @@ function StatCardSkeleton({ highlight, footerLines }: { highlight?: boolean; foo
   return (
     <StatCard
       highlight={highlight}
-      label={<Skeleton width="40%" />}
-      value={<Skeleton width="70%" />}
+      label={<Skeleton width="40%" sx={{ maxWidth: 96 }} />}
+      value={<Skeleton width="70%" sx={{ maxWidth: 220 }} />}
       sub={<SubSkeleton />}
       footer={Array.from({ length: footerLines }, (_, i) => (
         <KeyValue key={i} label={<Skeleton width={64} />} value={<Skeleton width={72} />} />
