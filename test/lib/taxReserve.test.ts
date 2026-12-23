@@ -487,26 +487,27 @@ describe('결과 표시', () => {
     const keys = evidenceRows(result).map((r) => r.key);
     expect(keys.indexOf('hometownCredit')).toBe(keys.indexOf('otherCredit') - 1);
     const byKey = (excluded: boolean) => Object.fromEntries(evidenceRows(result, excluded).map((r) => [r.key, r]));
-    expect(byKey(false).hometownCredit.value).toBe('-100,000원');
     expect(byKey(false).penalty.note).toBe('산출세액의 20%');
     expect(byKey(true).penalty.note).toBe('제외함');
   });
 
-  it('계산 근거: 고향사랑기부금 비고에 지방소득세 감소분까지 합친 절세액을 보인다', () => {
-    const noteOf = (overrides: Parameters<typeof taxReserveResult>[0]) =>
-      evidenceRows(taxReserveResult(overrides)).find((r) => r.key === 'hometownCredit')?.note;
+  it('계산 근거: 고향사랑기부금 금액은 지방소득세 감소분까지 합친 절세액이고 비고에 내역을 보인다', () => {
+    const cellsOf = (overrides: Parameters<typeof taxReserveResult>[0]) => {
+      const row = evidenceRows(taxReserveResult(overrides)).find((r) => r.key === 'hometownCredit');
+      return [row?.value, row?.note];
+    };
     const applied = (credit: string) => ({
       hometownDonationCredit: credit,
       totalTaxCredits: '180909',
       appliedTaxCredits: '180909',
     });
     // 10만 원 기부: 소득세 90,909 + 지방소득세 9,091 = 전액
-    expect(noteOf(applied('90909'))).toBe('지방소득세 감소분 9,091원 포함 시 100,000원');
+    expect(cellsOf(applied('90909'))).toEqual(['-100,000원', '소득세 90,909원 + 지방소득세 9,091원']);
     // 2026년 15만 원 기부: 10만 + 5만 × 44%
-    expect(noteOf(applied('110909'))).toBe('지방소득세 감소분 11,091원 포함 시 122,000원');
-    expect(noteOf(applied('0'))).toBeUndefined();
-    // 세액공제가 세액을 넘어 일부만 쓰이면 절세액을 단정하지 않는다
-    expect(noteOf({ ...applied('90909'), appliedTaxCredits: '50000' })).toBeUndefined();
+    expect(cellsOf(applied('110909'))).toEqual(['-122,000원', '소득세 110,909원 + 지방소득세 11,091원']);
+    expect(cellsOf(applied('0'))).toEqual(['0원', undefined]);
+    // 세액공제가 세액을 넘어 일부만 쓰이면 절세액을 단정하지 않고 소득세 공제액만 보인다
+    expect(cellsOf({ ...applied('90909'), appliedTaxCredits: '50000' })).toEqual(['-90,909원', undefined]);
   });
 
   it('계산 근거: 0원 공제는 부호 없이, 0이 아니면 - 부호', () => {

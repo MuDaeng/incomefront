@@ -614,17 +614,17 @@ export const revenueBreakdown = (periods: readonly TaxReservePeriod[]): string =
   periods.map((p) => `${formatKrwCompact(p.monthlyAmount)}×${p.months}`).join(' + ');
 
 /**
- * 고향사랑기부금 줄의 비고: 소득세 공제액에 지방소득세(결정세액의 10%) 감소분을 더한 실제 절세액.
+ * 고향사랑기부금 줄의 금액과 비고: 소득세 공제액에 지방소득세(결정세액의 10%) 감소분을 더한 실제 절세액.
  * 원 단위 버림 때문에 10만 원 기부가 99,999원으로 보이지 않게 반올림한다.
- * 세액공제가 감면 후 세액을 넘어 다 쓰이지 못하면 실제 절세액이 이보다 적으므로 보이지 않는다.
+ * 세액공제가 감면 후 세액을 넘어 다 쓰이지 못하면 실제 절세액이 이보다 적으므로 소득세 공제액만 보인다.
  */
-const hometownCreditNote = (r: TaxReserveResult): string | undefined => {
+const hometownCredit = (r: TaxReserveResult): { amount: string; note?: string } => {
   if (!isPositive(r.hometownDonationCredit) || toNumber(r.appliedTaxCredits) < toNumber(r.totalTaxCredits)) {
-    return undefined;
+    return { amount: r.hometownDonationCredit };
   }
   const credit = toNumber(r.hometownDonationCredit);
   const total = Math.round(credit * 1.1);
-  return `지방소득세 감소분 ${formatKrw(total - credit)} 포함 시 ${formatKrw(total)}`;
+  return { amount: String(total), note: `소득세 ${formatKrw(credit)} + 지방소득세 ${formatKrw(total - credit)}` };
 };
 
 /** 계산 근거 표의 줄. 위에서 아래로 수입 → … → 월 적립액 순서 */
@@ -634,6 +634,7 @@ export function evidenceRows(r: TaxReserveResult, excludeNoBookkeepingPenalty = 
   const minus = (value: string) => (toNumber(value) === 0 ? krw(value) : `-${krw(value)}`);
   const may = settlement(r.mayPayment);
   const mayLocal = settlement(r.mayLocalPayment);
+  const hometown = hometownCredit(r);
 
   const expenseNote =
     r.expenseMethod === 'BOOK'
@@ -692,8 +693,8 @@ export function evidenceRows(r: TaxReserveResult, excludeNoBookkeepingPenalty = 
     {
       key: 'hometownCredit',
       label: '고향사랑기부금 세액공제',
-      value: minus(r.hometownDonationCredit),
-      note: hometownCreditNote(r),
+      value: minus(hometown.amount),
+      note: hometown.note,
       level: 1,
     },
     { key: 'otherCredit', label: '기타 세액공제', value: minus(r.otherTaxCredits), level: 1 },
