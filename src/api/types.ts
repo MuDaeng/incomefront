@@ -281,6 +281,9 @@ export interface IntegratedBalanceResponse {
 }
 
 /* ---------- 매수 / 매도 ---------- */
+/** 매도 종류: TRADE 매매, TRANSFER_OUT 출고(매매손익 없음) */
+export type SaleKind = 'TRADE' | 'TRANSFER_OUT';
+
 export interface PurchaseHistoryItem {
   purchaseDate: string;
   sequence: number;
@@ -289,9 +292,11 @@ export interface PurchaseHistoryItem {
   /** 계좌의 증권사 */
   securityCompany: SecurityCompany;
   accountType: AccountType;
-  /** 저장된 수량·단가 (basisDate의 주식 수 기준, 분할 미반영). 원금 = amount × price */
+  /** 저장된 수량·단가 (basisDate의 주식 수 기준, 분할 미반영) */
   amount: string;
   price: string;
+  /** 원금 (종목 통화). 있으면 amount × price 대신 쓴다. 백엔드 배포 전에는 없다 */
+  purchaseAmount?: string;
   /** amount·price가 기준으로 하는 날짜 (보통 매수일, 분할 뒤에 판 행은 매도일). 백엔드 배포 전에는 아래 세 필드가 없다 */
   basisDate?: string;
   /** 분할을 반영한 수량. 보유 행은 오늘 기준(오늘 팔 수 있는 수량), 매도 행은 매도일 기준 */
@@ -301,6 +306,25 @@ export interface PurchaseHistoryItem {
   saleDate: string | null;
   exchangeRate: string | null;
   exchangeRateDate: string | null;
+  /*
+   * 아래 매도 필드는 백엔드 배포 전에는 없다. 보유 행은 salePriceEstimated만 false이고 나머지는 null,
+   * 출고 행은 saleKind만 있다
+   */
+  saleKind?: SaleKind | null;
+  /** 매도일 기준 1주당 매도가 (종목 통화): 저장값, 없으면 매도일 종가로 추정. 종가도 없으면 null */
+  salePrice?: string | null;
+  /** salePrice가 추정값이면 true */
+  salePriceEstimated?: boolean;
+  /** 매도 환율: 저장값, 없으면 매도일 환율 (KRW 종목은 null) */
+  saleExchangeRate?: string | null;
+  /** 매도일 환율로 채웠을 때 그 환율의 날짜 (저장값이면 null) */
+  saleExchangeRateDate?: string | null;
+  /** 매매손익 (종목 통화) */
+  realizedProfit?: string | null;
+  /** 매매손익 (원화, 환차익 포함) */
+  realizedKrwProfit?: string | null;
+  /** 매매손익률(%) = realizedProfit / 원금 */
+  realizedReturnRate?: string | null;
 }
 
 export interface PurchaseHistoryResponse {
@@ -333,6 +357,10 @@ export interface SellBalanceRequest {
   /** 매도일 기준 주식 수 */
   amount: string;
   saleDate: string;
+  /** 매도일 기준 1주당 매도가 (종목 통화). 생략하면 매도일 종가로 추정 */
+  salePrice?: string | null;
+  /** 매도 환율 (USD 종목만). 생략하면 매도일 환율 */
+  saleExchangeRate?: string | null;
 }
 
 /** 계좌별 일괄매도 (POST /balance/sale/bulk 본문). 그 계좌의 미매도 매수분 중 saleDate 이전(당일 포함) 매수분을 최근 순(LIFO)으로 amount만큼 매도 */
@@ -344,6 +372,20 @@ export interface BulkSellBalanceRequest {
   /** 매도일 기준 주식 수 */
   amount: string;
   saleDate: string;
+  /** SellBalanceRequest와 같다. 매도하는 모든 매수분에 적용 */
+  salePrice?: string | null;
+  saleExchangeRate?: string | null;
+}
+
+/** 매도 행 하나의 매도가·매도 환율 수정 (PATCH /balance/purchases/sale 본문). 미매도·출고 행은 400 */
+export interface UpdateSaleRequest {
+  securityId: string;
+  purchaseDate: string;
+  sequence: number;
+  /** null이면 지워서 다시 매도일 종가로 추정 */
+  salePrice: string | null;
+  /** 생략하면 그대로, null이면 지워서 매도일 환율 (KRW 종목은 무시) */
+  saleExchangeRate?: string | null;
 }
 
 /**
@@ -525,8 +567,18 @@ export interface UpdateExchangeRateRequest {
   exchangeRate: string | null;
 }
 
+/** 매매손익 (기간 수익률·월별 추이 공통). 백엔드 배포 전에는 없다 */
+export interface RealizedFields {
+  /** 매매손익 (원화). 수익금·실제 원금·수익률에 이미 반영돼 있다 */
+  realizedProfit?: string;
+  /** 매도가를 매도일 종가로 추정한 매도 행 수 */
+  estimatedSaleCount?: number;
+  /** 매도가나 환율을 몰라 매매손익에서 뺀 매도 행 수 */
+  missingSaleCount?: number;
+}
+
 /* ---------- 월별 추이 (GET /balance/monthly) — 금액은 모두 원화 정수 decimal 문자열 ---------- */
-export interface MonthlyBalanceTotal {
+export interface MonthlyBalanceTotal extends RealizedFields {
   /** 원금 */
   purchaseAmount: string;
   /** 평가금액 (기준일 종가 × 수량, USD는 기준일 환율) */
@@ -535,11 +587,11 @@ export interface MonthlyBalanceTotal {
   dividendAmount: string;
   /** 세후 누적배당금. 재투자하는 돈이므로 실제 원금은 항상 이 값으로 계산 */
   afterTaxDividendAmount: string;
-  /** 실제 원금 = 원금 − 세후 누적배당금 (세후 배당을 전액 재투자해 원금에 들어 있다고 봄) */
+  /** 실제 원금 = 원금 − 누적 매매손익 − 세후 누적배당금 (판 돈과 세후 배당을 전액 재투자해 원금에 들어 있다고 봄) */
   principalAmount: string;
-  /** 실제 수익금 = (평가금액 − 원금) + 누적배당금(세전) */
+  /** 실제 수익금 = (평가금액 − 원금) + 누적 매매손익 + 누적배당금(세전) */
   profit: string;
-  /** 실제 수익률(%) = 실제 수익금 / 실제 원금. 실제 원금이 0 이하면 null */
+  /** 실제 수익률(%) = 실제 수익금 / 실제 원금. 다 판 종목이거나 실제 원금이 0 이하면 null */
   returnRate: string | null;
 }
 
@@ -755,9 +807,9 @@ export interface DividendSumSummary {
 /** 세후 필드: 평가금액은 같고 배당만 세후 */
 export interface AfterTaxReturnFields {
   afterTaxDividendAmount: string;
-  /** 세후 실제 원금 = 기준금액 − 세후 배당금 */
+  /** 세후 실제 원금 = 기준금액 − 매매손익 − 세후 배당금 */
   afterTaxPrincipalAmount: string;
-  /** (평가금액 − 기준금액) + 세후 배당금 */
+  /** (평가금액 − 기준금액) + 매매손익 + 세후 배당금 */
   afterTaxProfit: string;
   /** 세후 실제 원금 대비 수익률(%). 0 이하면 null */
   afterTaxReturnRate: string | null;
@@ -785,7 +837,7 @@ export interface CumulativeShareFields {
   cumulativePrincipalShare: string | null;
 }
 
-export interface TotalReturnItem extends AfterTaxReturnFields, CumulativeShareFields, BaseSplitFields {
+export interface TotalReturnItem extends AfterTaxReturnFields, CumulativeShareFields, BaseSplitFields, RealizedFields {
   securityId: string;
   name: string;
   purchaseAmount: string;
@@ -793,15 +845,15 @@ export interface TotalReturnItem extends AfterTaxReturnFields, CumulativeShareFi
   baseAmount: string;
   evaluationAmount: string;
   dividendAmount: string;
-  /** 실제 원금 = 기준금액 − 세후 배당금 (세전/세후 표시와 관계없이 재투자한 세후 배당으로 계산) */
+  /** 실제 원금 = 기준금액 − 매매손익 − 세후 배당금 (세전/세후 표시와 관계없이 재투자한 세후 배당으로 계산) */
   principalAmount: string;
-  /** 실제 수익금 = (평가금액 − 기준금액) + 배당금(세전) */
+  /** 실제 수익금 = (평가금액 − 기준금액) + 매매손익 + 배당금(세전) */
   profit: string;
   /** 실제 원금 대비 수익률(%). 실제 원금이 0 이하면 null */
   returnRate: string | null;
 }
 
-export interface TotalReturnSummary extends AfterTaxReturnFields, CumulativeShareFields, BaseSplitFields {
+export interface TotalReturnSummary extends AfterTaxReturnFields, CumulativeShareFields, BaseSplitFields, RealizedFields {
   purchaseAmount: string;
   baseAmount: string;
   evaluationAmount: string;
@@ -826,6 +878,41 @@ export interface PeriodReturnResponse {
     total: DividendSumSummary;
   };
   total: { items: TotalReturnItem[]; total: TotalReturnSummary };
+}
+
+/* ---------- 해외주식 양도소득세 추정 (GET /balance/capital-gains) — 금액은 원화 ---------- */
+export interface CapitalGainsSummary {
+  /** 양도가액 */
+  saleAmount: string;
+  /** 취득가액 (계좌별 선입선출) */
+  acquisitionAmount: string;
+  /** 양도차익 (손실이면 음수) */
+  gain: string;
+  /** 그해 결제된 매도 행 수 (추정·제외 포함) */
+  saleCount: number;
+  estimatedSaleCount: number;
+  /** 매도가나 환율을 몰라 금액에서 뺀 매도 행 수 */
+  missingSaleCount: number;
+}
+
+export interface CapitalGainsItem extends CapitalGainsSummary {
+  /** 키 전용 (화면에는 보여 주지 않는다) */
+  securityId: string;
+  symbol: string;
+  name: string;
+}
+
+export interface CapitalGainsResponse {
+  year: number;
+  items: CapitalGainsItem[];
+  total: CapitalGainsSummary & {
+    /** 기본공제 */
+    deduction: string;
+    /** 과세표준 */
+    taxBase: string;
+    /** 추정 세액 (22%) */
+    estimatedTax: string;
+  };
 }
 
 /* ---------- 세금 적립 (GET·PUT /tax-reserve) ---------- */

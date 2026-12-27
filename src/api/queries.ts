@@ -20,6 +20,7 @@ import type {
   BulkRegisterTossRequest,
   BulkRegisterTossResponse,
   BulkSellBalanceRequest,
+  CapitalGainsResponse,
   ClientTokenItem,
   CreateAccountRequest,
   DailyPriceResponse,
@@ -51,6 +52,7 @@ import type {
   SellBalanceRequest,
   UpdateExchangeRateRequest,
   UpdatePurchaseAccountRequest,
+  UpdateSaleRequest,
   UpdateTaxReserveRequest,
   User,
 } from './types';
@@ -79,6 +81,8 @@ export const queryKeys = {
     [...BALANCE_KEY, 'monthly', from, to, accountId ?? null] as const,
   dividendMetrics: (accountId?: number) =>
     [...BALANCE_KEY, 'dividend-metrics', accountId ?? null] as const,
+  /** 매도 기록이 바뀌면 함께 다시 받도록 balance prefix 아래에 둔다 */
+  capitalGains: (year: number) => [...BALANCE_KEY, 'capital-gains', year] as const,
   /** 내 계좌 목록. 매수 등록·일괄등록이 계좌를 새로 만들 수 있어 balance prefix 아래에 둔다 */
   accounts: (securityCompany?: SecurityCompany) =>
     [...BALANCE_KEY, 'accounts', securityCompany ?? null] as const,
@@ -332,6 +336,24 @@ export const useUpdatePurchaseAccount = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: BALANCE_KEY }),
   });
 };
+
+/** 매도 행 하나의 매도가·매도 환율 수정. 매매손익이 바뀌므로 balance 전체를 무효화한다 */
+export const useUpdateSale = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UpdateSaleRequest) =>
+      request('/balance/purchases/sale', { method: 'PATCH', body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: BALANCE_KEY }),
+  });
+};
+
+/** GET /balance/capital-gains?year=. 해외주식 양도소득세 추정 (일반 계좌, 결제일 기준) */
+export const useCapitalGains = (year: number) =>
+  useQuery({
+    queryKey: queryKeys.capitalGains(year),
+    queryFn: ({ signal }) =>
+      request<CapitalGainsResponse>('/balance/capital-gains', { query: { year }, signal }),
+  });
 
 /** 내 계좌 목록 (id 순). securityCompany를 주면 그 증권사 계좌만 */
 export const useAccounts = (securityCompany?: SecurityCompany, enabled = true) =>

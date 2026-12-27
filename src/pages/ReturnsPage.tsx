@@ -3,6 +3,7 @@ import {
   Card,
   CardContent,
   CardHeader,
+  Chip,
   Grid,
   Skeleton,
   LinearProgress,
@@ -31,14 +32,17 @@ import {
 } from '../components/common';
 import { CardSkeleton, RowsSkeleton, SkeletonArea, StatCardSkeleton } from '../components/skeletons';
 import { DateRange, DateRangeBar, PRESETS } from '../components/DateRangeBar';
+import { CapitalGainsSection } from '../components/CapitalGainsSection';
 import { MonthlyTrendSection } from '../components/MonthlyTrendSection';
+import { SaleCountNotice } from '../components/SaleCountNotice';
 import { SortableHeaderCell } from '../components/SortableHeaderCell';
 import { AccountSelect } from '../components/AccountSelect';
 import { useAccountParam } from '../lib/useAccountParam';
 import { useTaxMode } from '../lib/useTaxMode';
+import { useTabParam } from '../lib/useTabParam';
 import { SecurityLabel } from '../components/SecurityLabel';
 import { TaxModeToggle } from '../components/TaxModeToggle';
-import { KRW_COLOR, USD_COLOR } from '../lib/chart';
+import { KRW_COLOR, REALIZED_COLOR, USD_COLOR } from '../lib/chart';
 import { exchangeRateChange } from '../lib/exchangeRate';
 import { dividendSumView, TAX_MODE_LABEL, type TaxMode, totalReturnView } from '../lib/dividendTax';
 import {
@@ -69,6 +73,7 @@ type TotalSortKey =
   | 'purchaseAmount'
   | 'baseAmount'
   | 'evaluationAmount'
+  | 'realizedProfit'
   | 'dividendAmount'
   | 'principalAmount'
   | 'profit'
@@ -96,7 +101,13 @@ const PRESET_LIST = [
   PRESETS.sinceStart,
 ];
 
+/** 페이지 탭 (?tab=). 양도세는 연도 단위라 기간·계좌·세전/세후 선택과 무관하다 */
+const PAGE_TABS = ['returns', 'capital-gains'] as const;
+type PageTab = (typeof PAGE_TABS)[number];
+
 export function ReturnsPage() {
+  const [pageTab, setPageTab] = useTabParam(PAGE_TABS);
+  const isReturns = pageTab === 'returns';
   const [presetKey, setPresetKey] = useState<string | null>(PRESETS.ytd.key);
   const [range, setRange] = useState<DateRange>(PRESETS.ytd.range);
   /** 없으면 처음부터 ("전체" 프리셋) */
@@ -105,53 +116,69 @@ export function ReturnsPage() {
   const [accountId, setAccountId] = useAccountParam();
   const [taxMode, setTaxMode] = useTaxMode();
   const { data: accounts } = useAccounts();
-  const { data, isLoading, isFetching, error, refetch } = usePeriodReturn(from, to, accountId);
+  const { data, isLoading, isFetching, error, refetch } = usePeriodReturn(from, to, accountId, isReturns);
 
   return (
     <>
       <PageHeader
         title="기간 수익률"
         action={
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-            <TaxModeToggle value={taxMode} onChange={setTaxMode} />
-            <AccountSelect
-              allowAll
-              size="small"
-              width={210}
-              value={accountId ?? null}
-              onChange={setAccountId}
-              accounts={accounts}
-            />
-          </Stack>
+          isReturns && (
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <TaxModeToggle value={taxMode} onChange={setTaxMode} />
+              <AccountSelect
+                allowAll
+                size="small"
+                width={210}
+                value={accountId ?? null}
+                onChange={setAccountId}
+                accounts={accounts}
+              />
+            </Stack>
+          )
         }
       />
-      <DateRangeBar
-        presets={PRESET_LIST}
-        presetKey={presetKey}
-        range={range}
-        required
-        onChange={(r, key) => {
-          setRange(r);
-          setPresetKey(key);
-        }}
-      />
-      {isFetching && !isLoading && <LinearProgress sx={{ mb: 1, borderRadius: 1 }} />}
-      {isLoading ? (
-        <ReturnsSkeleton hasBase={from !== undefined} />
-      ) : error ? (
-        <ErrorAlert error={error} onRetry={() => refetch()} />
-      ) : data ? (
-        <ReturnsContent data={data} taxMode={taxMode} />
-      ) : null}
-      {/* 같은 기간의 월말별 추이 (기간 수익률 조회 결과와 무관하게 따로 조회) */}
-      <MonthlyTrendSection from={from} to={to} accountId={accountId} />
+      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+        <Tabs value={pageTab} onChange={(_, v: PageTab) => setPageTab(v)} variant="scrollable">
+          <Tab value="returns" label="수익률" />
+          <Tab value="capital-gains" label="해외주식 양도세" />
+        </Tabs>
+      </Box>
+      {isReturns ? (
+        <>
+          <DateRangeBar
+            presets={PRESET_LIST}
+            presetKey={presetKey}
+            range={range}
+            required
+            onChange={(r, key) => {
+              setRange(r);
+              setPresetKey(key);
+            }}
+          />
+          {isFetching && !isLoading && <LinearProgress sx={{ mb: 1, borderRadius: 1 }} />}
+          {isLoading ? (
+            <ReturnsSkeleton hasBase={from !== undefined} />
+          ) : error ? (
+            <ErrorAlert error={error} onRetry={() => refetch()} />
+          ) : data ? (
+            <ReturnsContent data={data} taxMode={taxMode} />
+          ) : null}
+          {/* 같은 기간의 월말별 추이 (기간 수익률 조회 결과와 무관하게 따로 조회) */}
+          <MonthlyTrendSection from={from} to={to} accountId={accountId} />
+        </>
+      ) : (
+        <CapitalGainsSection />
+      )}
     </>
   );
 }
 
-/** 요약 카드 폭: 실제 카드와 스켈레톤이 같이 쓴다 */
-const TOTAL_CARD_SIZE = { xs: 12, md: 5 };
-const PART_CARD_SIZE = { xs: 12, sm: 6, md: 3.5 };
+/** 요약 카드 폭(총수익 + 평가손익·매매손익·배당금): 실제 카드와 스켈레톤이 같이 쓴다 */
+const TOTAL_CARD_SIZE = { xs: 12, xl: 6 };
+const PART_CARD_SIZE = { xs: 12, md: 4, xl: 2 };
+/** 응답에 매매손익이 없으면(백엔드 배포 전) 두 장으로 채운다 */
+const TWO_PART_CARD_SIZE = { xs: 12, md: 6, xl: 3 };
 
 /** 환율 줄·요약 카드·종목별 수익 기여·표 자리. hasBase면 총수익 카드에 기준금액 3줄이 더 있다 */
 function ReturnsSkeleton({ hasBase }: { hasBase: boolean }) {
@@ -164,7 +191,7 @@ function ReturnsSkeleton({ hasBase }: { hasBase: boolean }) {
         <Grid size={TOTAL_CARD_SIZE}>
           <StatCardSkeleton highlight footerLines={hasBase ? 7 : 4} />
         </Grid>
-        {['평가손익', '배당금'].map((part) => (
+        {['평가손익', '매매손익', '배당금'].map((part) => (
           <Grid key={part} size={PART_CARD_SIZE}>
             <StatCardSkeleton sub footerLines={1} />
           </Grid>
@@ -186,6 +213,8 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
   const tv = totalReturnView(t, taxMode);
   const dividendTotal = dividendSumView(data.dividend.total, taxMode);
   const taxLabel = TAX_MODE_LABEL[taxMode];
+  const realizedProfit = t.realizedProfit;
+  const partSize = realizedProfit === undefined ? TWO_PART_CARD_SIZE : PART_CARD_SIZE;
   // 평가손익은 서버 값(평가금액 − 기준금액)을 그대로 쓴다
   const evalProfit = data.evaluation.total.profit;
   // 시작일이 없으면(전체) 모든 매수분의 기준금액이 원금이라 따로 보여 주지 않는다
@@ -240,11 +269,17 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
                   label="실제 원금"
                   value={withPrincipalShare(t.cumulativePrincipalAmount, t.cumulativePrincipalShare)}
                 />
+                {realizedProfit !== undefined && (
+                  <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1, wordBreak: 'keep-all' }}>
+                    수익률 기준 원금 = {hasBase ? '보유분 기준금액' : '보유분 원금'} − 매매손익 − 배당 (판 돈과 배당을
+                    다시 투자했다고 봄)
+                  </Typography>
+                )}
               </>
             }
           />
         </Grid>
-        <Grid size={PART_CARD_SIZE}>
+        <Grid size={partSize}>
           <StatCard
             label="평가손익"
             value={<ProfitText value={evalProfit} variant="h5">{formatSignedKrw(evalProfit)}</ProfitText>}
@@ -252,7 +287,24 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
             footer={<KeyValue label="평가금액" value={formatKrw(t.evaluationAmount)} />}
           />
         </Grid>
-        <Grid size={PART_CARD_SIZE}>
+        {realizedProfit !== undefined && (
+          <Grid size={partSize}>
+            <StatCard
+              label="매매손익"
+              value={
+                <ProfitText value={realizedProfit} variant="h5">
+                  {formatSignedKrw(realizedProfit)}
+                </ProfitText>
+              }
+              sub={
+                <Typography variant="body2" color="text.secondary">
+                  이 기간에 판 주식의 손익
+                </Typography>
+              }
+            />
+          </Grid>
+        )}
+        <Grid size={partSize}>
           <StatCard
             label={`배당금 (${taxLabel})`}
             value={formatKrw(tv.dividendAmount)}
@@ -271,6 +323,8 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
           />
         </Grid>
       </Grid>
+
+      <SaleCountNotice estimated={t.estimatedSaleCount} missing={t.missingSaleCount} target="매매손익" />
 
       <ContributionChart data={data} taxMode={taxMode} />
 
@@ -324,7 +378,7 @@ function ExchangeRateLine({ data }: { data: PeriodReturnResponse }) {
   );
 }
 
-/** 종목별 수익 기여: 평가손익 + 배당금 */
+/** 종목별 수익 기여: 평가손익 + 매매손익 + 배당금 */
 function ContributionChart({ data, taxMode }: { data: PeriodReturnResponse; taxMode: TaxMode }) {
   const rows = useMemo(
     () =>
@@ -335,10 +389,12 @@ function ContributionChart({ data, taxMode }: { data: PeriodReturnResponse; taxM
         .map(({ item, view }) => ({
           name: item.name,
           evaluation: toNumber(item.evaluationAmount) - toNumber(item.baseAmount),
+          realized: toNumber(item.realizedProfit ?? '0'),
           dividend: toNumber(view.dividendAmount),
         })),
     [data, taxMode],
   );
+  const hasRealized = data.total.total.realizedProfit !== undefined;
 
   return (
     <Card>
@@ -370,6 +426,17 @@ function ContributionChart({ data, taxMode }: { data: PeriodReturnResponse; taxM
               color: KRW_COLOR,
               valueFormatter: (v) => formatSignedKrw(v),
             },
+            ...(hasRealized
+              ? [
+                  {
+                    data: rows.map((r) => r.realized),
+                    label: '매매손익',
+                    stack: 'profit',
+                    color: REALIZED_COLOR,
+                    valueFormatter: (v: number | null) => formatSignedKrw(v),
+                  },
+                ]
+              : []),
             {
               data: rows.map((r) => r.dividend),
               label: `배당금(${TAX_MODE_LABEL[taxMode]})`,
@@ -387,6 +454,7 @@ function ContributionChart({ data, taxMode }: { data: PeriodReturnResponse; taxM
 function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: TaxMode }) {
   const t = data.total.total;
   const hasBase = data.from !== null;
+  const hasRealized = t.realizedProfit !== undefined;
   const tv = totalReturnView(t, taxMode);
   const { sort, onSort } = useTableSort<TotalSortKey>();
   const items = useMemo(() => {
@@ -395,6 +463,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
       purchaseAmount: (i) => num(i.purchaseAmount),
       baseAmount: (i) => num(i.baseAmount),
       evaluationAmount: (i) => num(i.evaluationAmount),
+      realizedProfit: (i) => num(i.realizedProfit),
       dividendAmount: (i) => num(i.cumulativeAfterTaxDividendAmount),
       principalAmount: (i) => num(i.cumulativePrincipalAmount),
       profit: (i) => num(totalReturnView(i, taxMode).profit),
@@ -421,6 +490,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
             {header('purchaseAmount', '원금')}
             {hasBase && header('baseAmount', '기준금액')}
             {header('evaluationAmount', '평가금액')}
+            {hasRealized && header('realizedProfit', '매매손익')}
             {header('dividendAmount', '배당금(세후 누적)')}
             {header('principalAmount', '실제 원금')}
             {header('profit', '수익금')}
@@ -432,7 +502,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
             const v = totalReturnView(i, taxMode);
             return (
               <TableRow key={i.securityId} hover>
-                <NameCell name={i.name} />
+                <NameCell name={i.name} soldOut={isSoldOut(i.evaluationAmount)} />
                 <TableCell align="right">{formatKrw(i.purchaseAmount)}</TableCell>
                 {hasBase && (
                   <TableCell align="right">
@@ -440,6 +510,11 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
                   </TableCell>
                 )}
                 <TableCell align="right">{formatKrw(i.evaluationAmount)}</TableCell>
+                {hasRealized && (
+                  <TableCell align="right">
+                    <ProfitText value={i.realizedProfit}>{formatSignedKrw(i.realizedProfit)}</ProfitText>
+                  </TableCell>
+                )}
                 <TableCell align="right">
                   <AmountWithShare amount={i.cumulativeAfterTaxDividendAmount} share={i.cumulativeDividendShare} />
                 </TableCell>
@@ -460,6 +535,9 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
               formatKrw(t.purchaseAmount),
               ...(hasBase ? [<BaseAmountCell amounts={t} />] : []),
               formatKrw(t.evaluationAmount),
+              ...(hasRealized
+                ? [<ProfitText value={t.realizedProfit}>{formatSignedKrw(t.realizedProfit)}</ProfitText>]
+                : []),
               <AmountWithShare amount={t.cumulativeAfterTaxDividendAmount} share={t.cumulativeDividendShare} />,
               <AmountWithShare amount={t.cumulativePrincipalAmount} share={t.cumulativePrincipalShare} />,
               <ProfitText value={tv.profit}>{formatSignedKrw(tv.profit)}</ProfitText>,
@@ -484,7 +562,7 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
       baseAmount: (i) => num(i.krwBaseAmount),
       evaluationAmount: (i) => num(i.krwEvaluationAmount),
       profit: (i) => num(i.profit),
-      returnRate: (i) => num(i.returnRate),
+      returnRate: (i) => (isSoldOut(i.krwEvaluationAmount) ? null : num(i.returnRate)),
     };
     return applySort(data.evaluation.items, sort, values);
   }, [data.evaluation.items, sort]);
@@ -517,7 +595,7 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
         <TableBody>
           {items.map((i) => (
             <TableRow key={i.securityId} hover>
-              <NameCell name={i.name} currency={i.currency} />
+              <NameCell name={i.name} currency={i.currency} soldOut={isSoldOut(i.krwEvaluationAmount)} />
               <TableCell align="right">{formatQuantity(i.quantity)}</TableCell>
               <TableCell align="right">
                 {i.closingPrice ? formatPrice(i.closingPrice, i.currency) : '-'}
@@ -551,7 +629,7 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
                 <ProfitText value={i.profit}>{formatSignedKrw(i.profit)}</ProfitText>
               </TableCell>
               <TableCell align="right">
-                <ProfitText value={i.returnRate} />
+                <ProfitText value={isSoldOut(i.krwEvaluationAmount) ? null : i.returnRate} />
               </TableCell>
             </TableRow>
           ))}
@@ -633,10 +711,18 @@ function DividendTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode:
   );
 }
 
-function NameCell({ name, currency }: { name: string; currency?: 'KRW' | 'USD' }) {
+/** 다 팔았거나(출고 포함) 종료일에 보유가 없는 종목: 평가금액이 0 */
+const isSoldOut = (evaluationAmount: string) => toNumber(evaluationAmount) === 0;
+
+function NameCell({ name, currency, soldOut }: { name: string; currency?: 'KRW' | 'USD'; soldOut?: boolean }) {
   return (
     <TableCell sx={stickyCellSx()}>
-      <SecurityLabel name={name} currency={currency} desktopMaxWidth={SECURITY_NAME_WIDTH} />
+      <SecurityLabel
+        name={name}
+        currency={currency}
+        desktopMaxWidth={SECURITY_NAME_WIDTH}
+        extra={soldOut && <Chip size="small" variant="outlined" label="보유 없음" sx={{ height: 20 }} />}
+      />
     </TableCell>
   );
 }

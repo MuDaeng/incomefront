@@ -146,9 +146,16 @@ function MonthTable({
   const [open, setOpen] = useState<string | null>(null);
   // 최근 달이 위로
   const rows = [...months].reverse();
+  // 백엔드 배포 전 응답에는 매매손익이 없다
+  const hasRealized = months.some((m) => m.total.realizedProfit !== undefined);
 
   return (
     <TableContainer>
+      {hasRealized && (
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ px: 2, pb: 1, wordBreak: 'keep-all' }}>
+          실제 원금 = 원금 − 누적 매매손익 − 세후 누적배당금 (판 돈과 배당을 다시 투자했다고 봄)
+        </Typography>
+      )}
       <Table size="small">
         <TableHead>
           <TableRow>
@@ -158,6 +165,7 @@ function MonthTable({
             <TableCell align="right">실제 원금</TableCell>
             <TableCell align="right">평가금액</TableCell>
             <TableCell align="right">누적배당금</TableCell>
+            {hasRealized && <TableCell align="right">누적 매매손익</TableCell>}
             <TableCell align="right">수익금</TableCell>
             <TableCell align="right">수익률</TableCell>
           </TableRow>
@@ -186,6 +194,11 @@ function MonthTable({
                   <TableCell align="right">{formatKrw(m.total.principalAmount)}</TableCell>
                   <TableCell align="right">{formatKrw(m.total.evaluationAmount)}</TableCell>
                   <TableCell align="right">{formatKrw(m.total.dividendAmount)}</TableCell>
+                  {hasRealized && (
+                    <TableCell align="right">
+                      <ProfitText value={m.total.realizedProfit}>{formatSignedKrw(m.total.realizedProfit)}</ProfitText>
+                    </TableCell>
+                  )}
                   <TableCell align="right">
                     <ProfitText value={m.total.profit}>{formatSignedKrw(m.total.profit)}</ProfitText>
                   </TableCell>
@@ -194,10 +207,10 @@ function MonthTable({
                   </TableCell>
                 </TableRow>
                 <TableRow>
-                  <TableCell colSpan={8} sx={{ py: 0, ...(isOpen ? {} : { borderBottom: 'none' }) }}>
+                  <TableCell colSpan={hasRealized ? 9 : 8} sx={{ py: 0, ...(isOpen ? {} : { borderBottom: 'none' }) }}>
                     <Collapse in={isOpen} timeout="auto" unmountOnExit>
                       <Box sx={{ py: 1.5 }}>
-                        <ItemTable month={m} accountId={accountId} />
+                        <ItemTable month={m} accountId={accountId} hasRealized={hasRealized} />
                       </Box>
                     </Collapse>
                   </TableCell>
@@ -214,9 +227,11 @@ function MonthTable({
 function ItemTable({
   month,
   accountId,
+  hasRealized,
 }: {
   month: MonthlyBalanceMonth;
   accountId?: number;
+  hasRealized: boolean;
 }) {
   if (month.items.length === 0) {
     return (
@@ -234,6 +249,7 @@ function ItemTable({
           <TableCell align="right">원금</TableCell>
           <TableCell align="right">평가금액</TableCell>
           <TableCell align="right">누적배당금</TableCell>
+          {hasRealized && <TableCell align="right">누적 매매손익</TableCell>}
           <TableCell align="right">수익금</TableCell>
           <TableCell align="right">수익률</TableCell>
         </TableRow>
@@ -255,6 +271,11 @@ function ItemTable({
             <TableCell align="right">{formatKrw(i.purchaseAmount)}</TableCell>
             <TableCell align="right">{formatKrw(i.evaluationAmount)}</TableCell>
             <TableCell align="right">{formatKrw(i.dividendAmount)}</TableCell>
+            {hasRealized && (
+              <TableCell align="right">
+                <ProfitText value={i.realizedProfit}>{formatSignedKrw(i.realizedProfit)}</ProfitText>
+              </TableCell>
+            )}
             <TableCell align="right">
               <ProfitText value={i.profit}>{formatSignedKrw(i.profit)}</ProfitText>
             </TableCell>

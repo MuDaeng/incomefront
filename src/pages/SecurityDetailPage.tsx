@@ -49,6 +49,7 @@ import { BarChartSkeleton, CardSkeleton, RowsSkeleton, SkeletonArea, StatCardSke
 import { useLayout } from '../components/Layout';
 import { DeletePurchaseDialog } from '../components/DeletePurchaseDialog';
 import { EditExchangeRateDialog } from '../components/EditExchangeRateDialog';
+import { EditSaleDialog } from '../components/EditSaleDialog';
 import { MovePurchaseAccountDialog } from '../components/MovePurchaseAccountDialog';
 import { CurrencyChip, SymbolChip } from '../components/SecuritySearch';
 import { AccountAmountChips, AccountChip } from '../components/SecurityCompanySelect';
@@ -60,7 +61,7 @@ import { KRW_COLOR, USD_COLOR } from '../lib/chart';
 import { fillDividendMonths, monthTickLabel, toCurrentDividends, trailingYearDividend } from '../lib/dividends';
 import { accountLabel } from '../lib/account';
 import { findMetricsItem, growthBasisNote } from '../lib/dividendMetrics';
-import { dividendRecoveryItems, formatRecoveryPeriod, recoveryMonth } from '../lib/dividendRecovery';
+import { dividendRecoveryItems, formatRecoveryPeriod, recoveryMonth, withoutRealized } from '../lib/dividendRecovery';
 import { RECOVERY_NOTE } from '../components/DividendRecoveryCard';
 import { useAccountParam } from '../lib/useAccountParam';
 import {
@@ -73,11 +74,12 @@ import {
   formatPrice,
   formatQuantity,
   formatRate,
+  formatSignedKrw,
   formatSignedMoney,
   toNumber,
 } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
-import { purchaseProfit } from '../lib/purchaseProfit';
+import { purchaseCost, purchaseProfit } from '../lib/purchaseProfit';
 import { originalPurchaseLabel, purchaseView, splitRatioLabel, toCurrentPrices } from '../lib/stockSplit';
 
 /** 차트 높이: 실제 차트와 스켈레톤이 같이 쓴다 */
@@ -96,6 +98,7 @@ export function SecurityDetailPage() {
   const [deleting, setDeleting] = useState<PurchaseHistoryItem | null>(null);
   const [editingRate, setEditingRate] = useState<PurchaseHistoryItem | null>(null);
   const [movingAccount, setMovingAccount] = useState<PurchaseHistoryItem | null>(null);
+  const [editingSale, setEditingSale] = useState<PurchaseHistoryItem | null>(null);
   const navigate = useNavigate();
 
   const stats = useMemo(() => {
@@ -103,7 +106,7 @@ export function SecurityDetailPage() {
     const held = items.filter((i) => !i.saleDate);
     // 수량은 분할을 반영한 오늘 기준, 원금은 저장값(분할해도 그대로)
     const quantity = held.reduce((s, i) => s + toNumber(purchaseView(i).amount), 0);
-    const cost = held.reduce((s, i) => s + toNumber(i.amount) * toNumber(i.price), 0);
+    const cost = held.reduce((s, i) => s + purchaseCost(i), 0);
     return {
       quantity,
       cost,
@@ -273,6 +276,7 @@ export function SecurityDetailPage() {
             onDelete={setDeleting}
             onEditRate={setEditingRate}
             onMoveAccount={setMovingAccount}
+            onEditSale={setEditingSale}
             accounts={accounts}
           />
         )}
@@ -299,6 +303,7 @@ export function SecurityDetailPage() {
         purchase={editingRate}
         onClose={() => setEditingRate(null)}
       />
+      <EditSaleDialog security={security} purchase={editingSale} onClose={() => setEditingSale(null)} />
       <DeletePurchaseDialog
         security={security}
         purchase={deleting}
@@ -366,6 +371,7 @@ function PurchaseTable({
   onDelete,
   onEditRate,
   onMoveAccount,
+  onEditSale,
   accounts,
 }: {
   security: SecurityInfo;
@@ -376,9 +382,12 @@ function PurchaseTable({
   onDelete: (item: PurchaseHistoryItem) => void;
   onEditRate: (item: PurchaseHistoryItem) => void;
   onMoveAccount: (item: PurchaseHistoryItem) => void;
+  onEditSale: (item: PurchaseHistoryItem) => void;
   accounts?: readonly Account[];
 }) {
   const isUsd = security.currency === 'USD';
+  // 판 행이 있을 때만 매도가 열을 둔다 (백엔드 배포 전 응답에는 saleKind가 없다)
+  const showSale = items.some((i) => i.saleDate && i.saleKind !== undefined);
   return (
     <TableContainer>
       <Table size="small">
@@ -389,6 +398,7 @@ function PurchaseTable({
             <TableCell align="right">수량</TableCell>
             <TableCell align="right">매수가</TableCell>
             <TableCell align="right">매수금액</TableCell>
+            {showSale && <TableCell align="right">매도가</TableCell>}
             <TableCell align="right">수익금</TableCell>
             <TableCell align="right">수익률</TableCell>
             {isUsd && <TableCell align="right">구매 환율</TableCell>}
@@ -432,8 +442,9 @@ function PurchaseTable({
                 </TableCell>
                 <TableCell align="right">{formatPrice(view.price, security.currency)}</TableCell>
                 <TableCell align="right">
-                  {formatMoney(toNumber(item.amount) * toNumber(item.price), security.currency)}
+                  {formatMoney(purchaseCost(item), security.currency)}
                 </TableCell>
+                {showSale && <SalePriceCell item={item} currency={security.currency} onEdit={onEditSale} />}
                 <PurchaseProfitCells item={item} currentPrice={currentPrice} currency={security.currency} />
                 {isUsd && (
                   <TableCell align="right">
@@ -465,7 +476,10 @@ function PurchaseTable({
                 )}
                 <TableCell>
                   {item.saleDate ? (
-                    <Chip size="small" label={`${formatDate(item.saleDate)} 매도`} />
+                    <Chip
+                      size="small"
+                      label={`${formatDate(item.saleDate)} ${item.saleKind === 'TRANSFER_OUT' ? '출고' : '매도'}`}
+                    />
                   ) : (
                     <Chip size="small" color="primary" variant="outlined" label="보유 중" />
                   )}
@@ -496,7 +510,37 @@ function PurchaseTable({
   );
 }
 
-/** 매수 내역 표의 수익금·수익률 칸. 판 매수분이나 현재가를 모를 때는 '-' */
+/** 매수 내역 표의 매도가 칸. 보유 행과 출고 행(매매가 아니라 손익이 없음)은 '-' */
+function SalePriceCell({
+  item,
+  currency,
+  onEdit,
+}: {
+  item: PurchaseHistoryItem;
+  currency: SecurityInfo['currency'];
+  onEdit: (item: PurchaseHistoryItem) => void;
+}) {
+  const isTrade = !!item.saleDate && item.saleKind === 'TRADE';
+  return (
+    <TableCell align="right" sx={numericSx}>
+      {isTrade && item.salePrice ? formatPrice(item.salePrice, currency) : '-'}
+      {isTrade && item.salePriceEstimated && (
+        <Tooltip title="매도일 종가로 추정한 값이에요. 실제 체결가로 고칠 수 있어요.">
+          <Chip size="small" variant="outlined" label="추정" sx={{ ml: 0.5, height: 20 }} />
+        </Tooltip>
+      )}
+      {isTrade && (
+        <Tooltip title="매도가 수정">
+          <IconButton size="small" aria-label="매도가 수정" onClick={() => onEdit(item)} sx={{ ml: 0.25 }}>
+            <EditOutlined sx={{ fontSize: 16 }} />
+          </IconButton>
+        </Tooltip>
+      )}
+    </TableCell>
+  );
+}
+
+/** 매수 내역 표의 수익금·수익률 칸. 보유분은 현재가 대비, 판 매수분은 서버의 매매손익. 모르면 '-' */
 function PurchaseProfitCells({
   item,
   currentPrice,
@@ -506,7 +550,13 @@ function PurchaseProfitCells({
   currentPrice: number | null;
   currency: SecurityInfo['currency'];
 }) {
-  const result = purchaseProfit(item, currentPrice);
+  const sold = !!item.saleDate;
+  // 출고 행과 매도가를 모르는 행은 매매손익이 null
+  const result = sold
+    ? item.realizedProfit
+      ? { profit: toNumber(item.realizedProfit), rate: item.realizedReturnRate ?? null }
+      : null
+    : purchaseProfit(item, currentPrice);
   return (
     <>
       <TableCell align="right" sx={numericSx}>
@@ -514,6 +564,20 @@ function PurchaseProfitCells({
           <ProfitText value={result.profit}>{formatSignedMoney(result.profit, currency)}</ProfitText>
         ) : (
           '-'
+        )}
+        {sold && result && (
+          <Typography variant="caption" color="text.secondary" component="div">
+            {currency === 'USD' && item.realizedKrwProfit ? (
+              <>
+                매매손익{' '}
+                <ProfitText value={item.realizedKrwProfit} variant="caption">
+                  {formatSignedKrw(item.realizedKrwProfit)}
+                </ProfitText>
+              </>
+            ) : (
+              '매매손익'
+            )}
+          </Typography>
         )}
       </TableCell>
       <TableCell align="right" sx={numericSx}>
@@ -566,7 +630,9 @@ function DividendHistoryCard({
       ) ?? null,
     [monthlyData, security.id],
   );
-  const monthlyGain = monthlyItem ? toNumber(monthlyItem.profit) : 0;
+  // 원금 회복은 매매손익을 뺀 값(평가손익 + 배당)으로 본다
+  const monthlyRecovery = monthlyItem ? withoutRealized(monthlyItem) : null;
+  const monthlyGain = monthlyRecovery?.profit ?? 0;
   const recovery = useMemo(
     () => (metrics && monthlyItem ? (dividendRecoveryItems([monthlyItem], [metrics])[0] ?? null) : null),
     [monthlyItem, metrics],
@@ -646,7 +712,7 @@ function DividendHistoryCard({
                 <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'action.hover' }}>
                   <Typography variant="caption" color="text.secondary">
                     배당으로 원금 회복 (평가금액 {formatKrw(monthlyItem.evaluationAmount)} / 실제 원금{' '}
-                    {formatKrw(monthlyItem.principalAmount)})
+                    {formatKrw(monthlyRecovery?.principalAmount)})
                   </Typography>
                   <Typography variant="body1" sx={{ fontWeight: 700 }}>
                     배당 포함 손실이 없어요 (

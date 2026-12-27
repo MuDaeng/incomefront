@@ -32,6 +32,7 @@ const JOBS = [
   { value: 'us-daily-prices-backfill', label: '미국 시세 백필 (us-daily-prices-backfill)' },
   { value: 'domestic-daily-prices', label: '국내 시세 (domestic-daily-prices)' },
   { value: 'expired-tokens', label: '만료 세션 정리 (expired-tokens)' },
+  { value: 'request-log-cleanup', label: '요청 기록 정리 (request-log-cleanup)' },
 ];
 
 const STATUSES: { value: BatchStatus; label: string; color: 'info' | 'success' | 'error' }[] = [

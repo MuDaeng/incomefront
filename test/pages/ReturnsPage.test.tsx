@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import dayjs from 'dayjs';
 import { ReturnsPage } from '../../src/pages/ReturnsPage';
-import { accountList, currentMonthBalance, monthlyBalance, periodReturn } from '../fixtures';
+import { accountList, capitalGains, currentMonthBalance, monthlyBalance, periodReturn } from '../fixtures';
 import { columnHeaderTexts, mockApi, renderPage, requestCalls } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
@@ -16,6 +16,130 @@ const setup = (data = periodReturn(), route = '/returns') => {
 };
 
 beforeEach(() => localStorage.clear());
+
+/** 매매손익 4,000원, 추정 2건·제외 1건에 다 판 종목(삼성SDI) 하나가 더 있는 응답 */
+const withSales = () => {
+  const data = periodReturn();
+  const sales = { realizedProfit: '4000', estimatedSaleCount: 2, missingSaleCount: 1 };
+  const sold = {
+    ...data.total.items[0],
+    securityId: 'KR7006400006',
+    name: '삼성SDI',
+    purchaseAmount: '0',
+    baseAmount: '0',
+    heldBaseAmount: '0',
+    evaluationAmount: '0',
+    realizedProfit: '3000',
+    profit: '3000',
+    returnRate: null,
+  };
+  return {
+    ...data,
+    total: { items: [data.total.items[0], sold], total: { ...data.total.total, ...sales } },
+  };
+};
+
+describe('ReturnsPage 매매손익', () => {
+  it('총수익을 평가손익·매매손익·배당으로 나누고, 추정·제외 건수와 원금 계산식을 안내한다', async () => {
+    setup(withSales());
+    expect(await screen.findByText('이 기간에 판 주식의 손익')).toBeInTheDocument();
+    const card = screen.getByText('이 기간에 판 주식의 손익').closest('.MuiCard-root') as HTMLElement;
+    expect(within(card).getByText('+4,000원')).toBeInTheDocument();
+    expect(screen.getByText('평가손익')).toBeInTheDocument();
+    expect(screen.getByText('배당금 (세전)')).toBeInTheDocument();
+    expect(screen.getByText(/매도 2건은 매도가를 매도일 종가로 추정했어요/)).toBeInTheDocument();
+    expect(screen.getByText('매도 1건은 가격이나 환율을 몰라 매매손익에서 뺐어요.')).toBeInTheDocument();
+    expect(screen.getByText(/^수익률 기준 원금 = 보유분 기준금액 − 매매손익 − 배당/)).toBeInTheDocument();
+  });
+
+  it('종합 표에 매매손익 열이 있고, 다 판 종목은 보유 없음과 수익률 -로 보여준다', async () => {
+    setup(withSales());
+    const table = (await screen.findAllByRole('table'))[0];
+    expect(columnHeaderTexts(table)).toEqual([
+      '종목',
+      '원금',
+      '기준금액',
+      '평가금액',
+      '매매손익',
+      '배당금(세후 누적)',
+      '실제 원금',
+      '수익금',
+      '수익률',
+    ]);
+    const row = within(table).getByText('삼성SDI').closest('tr') as HTMLElement;
+    expect(within(row).getByText('보유 없음')).toBeInTheDocument();
+    expect(within(row).getByText('-')).toBeInTheDocument();
+    expect(within(table).getAllByText('보유 없음')).toHaveLength(1);
+  });
+
+  it('응답에 매매손익이 없으면(백엔드 배포 전) 카드·열·안내를 숨긴다', async () => {
+    const data = periodReturn();
+    const strip = <T extends { realizedProfit?: string; estimatedSaleCount?: number; missingSaleCount?: number }>({
+      realizedProfit: _r,
+      estimatedSaleCount: _e,
+      missingSaleCount: _m,
+      ...rest
+    }: T) => rest;
+    setup({ ...data, total: { items: data.total.items.map(strip), total: strip(data.total.total) } });
+    expect(await screen.findByText(/^총수익 세전/)).toBeInTheDocument();
+    expect(screen.queryByText('이 기간에 판 주식의 손익')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: '매매손익' })).toBeNull();
+    expect(screen.queryByText(/^수익률 기준 원금/)).toBeNull();
+  });
+
+  it('월별 추이에 누적 매매손익 열과 실제 원금 계산식을 보여준다', async () => {
+    mockApi({
+      'GET /balance/returns': periodReturn(),
+      'GET /accounts': accountList(),
+      'GET /balance/monthly': currentMonthBalance([
+        { securityId: 'KR7005930003', name: '삼성전자', purchaseAmount: '100000', realizedProfit: '7700' },
+      ]),
+    });
+    renderPage(<ReturnsPage />, { route: '/returns' });
+    expect(await screen.findByRole('columnheader', { name: '누적 매매손익' })).toBeInTheDocument();
+    expect(screen.getByText('+7,700원')).toBeInTheDocument();
+    expect(screen.getByText(/^실제 원금 = 원금 − 누적 매매손익 − 세후 누적배당금/)).toBeInTheDocument();
+  });
+});
+
+describe('ReturnsPage 해외주식 양도세', () => {
+  const setupTax = (route = '/returns?tab=capital-gains', data = capitalGains()) => {
+    mockApi({
+      'GET /balance/returns': periodReturn(),
+      'GET /accounts': accountList(),
+      'GET /balance/monthly': monthlyBalance(),
+      'GET /balance/capital-gains': data,
+    });
+    renderPage(<ReturnsPage />, { route });
+  };
+
+  it('탭을 열면 올해의 합계와 종목별 표, 추정 안내를 보여주고 기간 수익률은 요청하지 않는다', async () => {
+    setupTax();
+    expect(await screen.findByText('추정 세액')).toBeInTheDocument();
+    for (const amount of ['2,500,000원', '1,500,000원', '330,000원']) {
+      expect(screen.getByText(amount)).toBeInTheDocument();
+    }
+    expect(screen.getByText(/수수료를 빼지 않은 추정치이며 실제 신고액은 증권사 자료로 확인하세요/)).toBeInTheDocument();
+    expect(screen.getByText(/매도 2건은 매도가를 매도일 종가로 추정했어요/)).toBeInTheDocument();
+    expect(screen.getByText('매도 1건은 가격이나 환율을 몰라 금액에서 뺐어요.')).toBeInTheDocument();
+    const row = screen.getByText('애플').closest('tr') as HTMLElement;
+    expect(within(row).getByText('+4,000,000원')).toBeInTheDocument();
+    expect(within(row).getByText('추정 2 · 제외 1')).toBeInTheDocument();
+    expect(requestCalls('GET', '/balance/capital-gains')[0].query).toEqual({ year: dayjs().year() });
+    expect(requestCalls('GET', '/balance/returns')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: '세후' })).toBeNull();
+  });
+
+  it('연도를 바꾸면 그 연도로 다시 조회하고, 판 종목이 없으면 안내한다', async () => {
+    setupTax('/returns', capitalGains({ items: [] }));
+    fireEvent.click(screen.getByRole('tab', { name: '해외주식 양도세' }));
+    const lastYear = dayjs().year() - 1;
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '연도' }));
+    fireEvent.click(screen.getByRole('option', { name: `${lastYear}년` }));
+    expect(await screen.findByText(`${lastYear}년에 판 해외주식이 없어요`)).toBeInTheDocument();
+    expect(requestCalls('GET', '/balance/capital-gains').at(-1)?.query).toEqual({ year: lastYear });
+  });
+});
 
 describe('ReturnsPage', () => {
   it('세후로 바꾸면 총수익·수익률·배당금이 세후 값이 된다', async () => {

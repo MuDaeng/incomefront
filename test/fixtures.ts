@@ -16,7 +16,9 @@ import type {
   MonthlyBalanceItem,
   MonthlyBalanceResponse,
   MonthlyExpenseKind,
+  CapitalGainsResponse,
   PeriodReturnResponse,
+  PurchaseHistoryItem,
   PurchaseHistoryResponse,
   RequestLogItem,
   StockSplit,
@@ -228,6 +230,9 @@ export const periodReturn = (overrides: Partial<PeriodReturnResponse> = {}): Per
         heldBaseAmount: '105000',
         boughtBaseAmount: '0',
         evaluationAmount: '110000',
+        realizedProfit: '0',
+        estimatedSaleCount: 0,
+        missingSaleCount: 0,
         dividendAmount: '11000',
         principalAmount: '95500',
         profit: '16000',
@@ -249,6 +254,9 @@ export const periodReturn = (overrides: Partial<PeriodReturnResponse> = {}): Per
       heldBaseAmount: '105000',
       boughtBaseAmount: '0',
       evaluationAmount: '110000',
+      realizedProfit: '0',
+      estimatedSaleCount: 0,
+      missingSaleCount: 0,
       dividendAmount: '11000',
       principalAmount: '95500',
       profit: '16000',
@@ -262,6 +270,36 @@ export const periodReturn = (overrides: Partial<PeriodReturnResponse> = {}): Per
       cumulativeDividendShare: '12.00',
       cumulativePrincipalShare: '88.00',
     },
+  },
+  ...overrides,
+});
+
+/** 2026년 해외주식 양도세: 양도차익 4,000,000원 → 공제 2,500,000 · 과세표준 1,500,000 · 세액 330,000원 */
+export const capitalGains = (overrides: Partial<CapitalGainsResponse> = {}): CapitalGainsResponse => ({
+  year: 2026,
+  items: [
+    {
+      securityId: 'US0378331005',
+      symbol: 'AAPL',
+      name: '애플',
+      saleAmount: '9100000',
+      acquisitionAmount: '5100000',
+      gain: '4000000',
+      saleCount: 3,
+      estimatedSaleCount: 2,
+      missingSaleCount: 1,
+    },
+  ],
+  total: {
+    saleAmount: '9100000',
+    acquisitionAmount: '5100000',
+    gain: '4000000',
+    deduction: '2500000',
+    taxBase: '1500000',
+    estimatedTax: '330000',
+    saleCount: 3,
+    estimatedSaleCount: 2,
+    missingSaleCount: 1,
   },
   ...overrides,
 });
@@ -304,6 +342,35 @@ export const integratedBalance = (
   ...overrides,
 });
 
+/** 보유 행의 매도 필드 */
+export const heldSaleFields = {
+  saleKind: null,
+  salePrice: null,
+  salePriceEstimated: false,
+  saleExchangeRate: null,
+  saleExchangeRateDate: null,
+  realizedProfit: null,
+  realizedKrwProfit: null,
+  realizedReturnRate: null,
+};
+
+/** 판 행 하나: 2026-01-05에 70,000원에 산 3주를 2026-05-01에 80,000원(추정)에 팔아 +30,000원(+14.28%) */
+export const soldPurchase = (
+  overrides: Partial<PurchaseHistoryItem> = {},
+): PurchaseHistoryItem => ({
+  ...purchases().items[0],
+  purchaseDate: '2026-01-05',
+  basisDate: '2026-01-05',
+  saleDate: '2026-05-01',
+  saleKind: 'TRADE',
+  salePrice: '80000',
+  salePriceEstimated: true,
+  realizedProfit: '30000',
+  realizedKrwProfit: '30000',
+  realizedReturnRate: '14.28',
+  ...overrides,
+});
+
 export const purchases = (overrides: Partial<PurchaseHistoryResponse> = {}): PurchaseHistoryResponse => ({
   security: { id: 'KR7005930003', symbol: '005930', name: '삼성전자', currency: 'KRW' },
   amount: '5',
@@ -320,12 +387,14 @@ export const purchases = (overrides: Partial<PurchaseHistoryResponse> = {}): Pur
       accountType: 'NORMAL',
       amount: '3',
       price: '70000',
+      purchaseAmount: '210000',
       basisDate: '2026-02-03',
       adjustedAmount: '3',
       adjustedPrice: '70000',
       saleDate: null,
       exchangeRate: null,
       exchangeRateDate: null,
+      ...heldSaleFields,
     },
     {
       purchaseDate: '2026-03-04',
@@ -335,12 +404,14 @@ export const purchases = (overrides: Partial<PurchaseHistoryResponse> = {}): Pur
       accountType: 'ISA',
       amount: '2',
       price: '70000',
+      purchaseAmount: '140000',
       basisDate: '2026-03-04',
       adjustedAmount: '2',
       adjustedPrice: '70000',
       saleDate: null,
       exchangeRate: null,
       exchangeRateDate: null,
+      ...heldSaleFields,
     },
   ],
   ...overrides,
@@ -366,18 +437,25 @@ export const splitPurchases = (): PurchaseHistoryResponse => {
         basisDate: '2026-06-01',
         amount: '1',
         price: '110000',
+        purchaseAmount: '110000',
         adjustedAmount: '1',
         adjustedPrice: '110000',
       },
-      { ...base.items[0], amount: '2', price: '300000', adjustedAmount: '6', adjustedPrice: '100000' },
+      { ...base.items[0], amount: '2', price: '300000', purchaseAmount: '600000', adjustedAmount: '6', adjustedPrice: '100000' },
     ],
   };
 };
 
-/** 실제 원금·수익금·수익률을 서버처럼 계산 (실제 원금 = 원금 − 세후 누적배당금, 수익금 = 평가 − 원금 + 누적배당금) */
-const realReturnOf = (purchase: number, evaluation: number, dividend: number, afterTaxDividend = dividend) => {
-  const principal = purchase - afterTaxDividend;
-  const profit = evaluation - purchase + dividend;
+/** 실제 원금·수익금·수익률을 서버처럼 계산 (실제 원금 = 원금 − 매매손익 − 세후 누적배당금, 수익금 = 평가 − 원금 + 매매손익 + 누적배당금) */
+const realReturnOf = (
+  purchase: number,
+  evaluation: number,
+  dividend: number,
+  afterTaxDividend = dividend,
+  realized = 0,
+) => {
+  const principal = purchase - realized - afterTaxDividend;
+  const profit = evaluation - purchase + realized + dividend;
   return {
     principalAmount: String(principal),
     profit: String(profit),
@@ -394,17 +472,27 @@ export const currentMonthBalance = (
   month = '2026-11',
 ): MonthlyBalanceResponse => {
   const full: MonthlyBalanceItem[] = items.map((i) => {
-    const base = { purchaseAmount: '0', evaluationAmount: '0', dividendAmount: '0', ...i };
+    const base = { purchaseAmount: '0', evaluationAmount: '0', dividendAmount: '0', realizedProfit: '0', ...i };
     const afterTax = base.afterTaxDividendAmount ?? base.dividendAmount;
     return {
       currency: 'KRW',
       quantity: '1',
-      ...realReturnOf(Number(base.purchaseAmount), Number(base.evaluationAmount), Number(base.dividendAmount), Number(afterTax)),
+      estimatedSaleCount: 0,
+      missingSaleCount: 0,
+      ...realReturnOf(
+        Number(base.purchaseAmount),
+        Number(base.evaluationAmount),
+        Number(base.dividendAmount),
+        Number(afterTax),
+        Number(base.realizedProfit),
+      ),
       ...base,
       afterTaxDividendAmount: afterTax,
     };
   });
-  const sum = (key: 'purchaseAmount' | 'evaluationAmount' | 'dividendAmount' | 'afterTaxDividendAmount') =>
+  const sum = (
+    key: 'purchaseAmount' | 'evaluationAmount' | 'dividendAmount' | 'afterTaxDividendAmount' | 'realizedProfit',
+  ) =>
     full.reduce((acc, i) => acc + Number(i[key]), 0);
   return {
     from: month,
@@ -418,7 +506,16 @@ export const currentMonthBalance = (
           evaluationAmount: String(sum('evaluationAmount')),
           dividendAmount: String(sum('dividendAmount')),
           afterTaxDividendAmount: String(sum('afterTaxDividendAmount')),
-          ...realReturnOf(sum('purchaseAmount'), sum('evaluationAmount'), sum('dividendAmount'), sum('afterTaxDividendAmount')),
+          realizedProfit: String(sum('realizedProfit')),
+          estimatedSaleCount: 0,
+          missingSaleCount: 0,
+          ...realReturnOf(
+            sum('purchaseAmount'),
+            sum('evaluationAmount'),
+            sum('dividendAmount'),
+            sum('afterTaxDividendAmount'),
+            sum('realizedProfit'),
+          ),
         },
         items: full,
       },

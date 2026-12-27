@@ -6,6 +6,7 @@ import {
   currentMonthBalance,
   dividendMetrics,
   purchases,
+  soldPurchase,
   splitPurchases,
   stockSplits,
 } from '../fixtures';
@@ -97,8 +98,9 @@ describe('SecurityDetailPage', () => {
 
   it('매수 내역 행마다 최신 종가 대비 수익금과 수익률을 보여주고, 판 매수분은 -로 둔다', async () => {
     const history = purchases();
-    history.items[0].price = '80000';
-    history.items.push({ ...history.items[0], purchaseDate: '2026-01-05', saleDate: '2026-05-01' });
+    Object.assign(history.items[0], { price: '80000', purchaseAmount: '240000' });
+    // 백엔드 배포 전 응답에는 saleKind 등 매도 필드가 없다
+    history.items.push({ ...history.items[0], purchaseDate: '2026-01-05', saleDate: '2026-05-01', saleKind: undefined });
     renderWithPrice(history, '77000');
 
     expect(await screen.findByText('수익은 2026.12.16 종가 77,000원 기준')).toBeInTheDocument();
@@ -110,7 +112,7 @@ describe('SecurityDetailPage', () => {
 
   it('USD 종목의 매수분 수익금은 달러로 보여준다', async () => {
     const history = purchases({ security: { id: 'US0378331005', symbol: 'AAPL', name: '애플', currency: 'USD' } });
-    history.items[0].price = '200';
+    Object.assign(history.items[0], { price: '200', purchaseAmount: '600' });
     renderWithPrice(history, '210.5');
 
     await screen.findByText('수익은 2026.12.16 종가 $210.50 기준');
@@ -186,6 +188,192 @@ describe('SecurityDetailPage', () => {
   it('월별 잔고 조회가 실패하면 원금 회복 자리에 오류 안내를 보여준다', async () => {
     renderWithMonthly(apiError(500, '월별 잔고 조회 실패'));
     expect(await screen.findByText('정보를 불러오지 못했어요. 월별 잔고 조회 실패')).toBeInTheDocument();
+  });
+});
+
+describe('SecurityDetailPage 매도가', () => {
+  const usdSecurity = { id: 'US0378331005', symbol: 'AAPL', name: '애플', currency: 'USD' as const };
+
+  /** 날짜별 종가: 03-10은 71,000원, 그 뒤(오늘 포함)는 77,000원 */
+  const dailyPrices = ({ query }: { query?: Record<string, unknown> }) => {
+    const bar = (date: string, price: string) => ({
+      date,
+      openingPrice: price,
+      closingPrice: price,
+      highestPrice: price,
+      lowestPrice: price,
+    });
+    const to = (query?.to as string | undefined) ?? '9999-12-31';
+    const prices = [bar('2026-03-10', '71000'), bar('2026-03-13', '77000')].filter((p) => p.date <= to);
+    return { security, from: null, to: null, prices, splits: [] };
+  };
+
+  const renderSales = (history: ReturnType<typeof purchases>) => {
+    mockApi({
+      'GET /balance/purchases': history,
+      'GET /accounts': accountList(),
+      'GET /daily-securities': dailyPrices,
+      'GET /dividends': { security: history.security, months: [] },
+      'GET /balance/dividend-metrics': dividendMetrics(),
+      'POST /balance/sale': undefined,
+      'POST /balance/sale/bulk': undefined,
+      'PATCH /balance/purchases/sale': undefined,
+    });
+    renderPage(<SecurityDetailPage />, { route: '/securities/KR7005930003', path: '/securities/:securityId' });
+  };
+
+  const rowOf = (date: string) => screen.getByText(date).closest('tr') as HTMLElement;
+  const setSaleDate = (value: string) => {
+    const group = screen.getByRole('group', { name: '매도일' });
+    fireEvent.change(group.parentElement!.querySelector('input') as HTMLInputElement, { target: { value } });
+  };
+  const priceField = () => screen.getByRole('textbox', { name: '매도 단가 (1주)' });
+  const openSell = async () => {
+    await screen.findByText('토스 3');
+    fireEvent.click(within(rowOf('2026.02.03')).getByRole('button', { name: '매도' }));
+    return screen.findByRole('dialog');
+  };
+  const sellBody = async () => {
+    await waitFor(() => expect(requestCalls('POST', '/balance/sale')).toHaveLength(1));
+    return requestCalls('POST', '/balance/sale')[0].body as Record<string, unknown>;
+  };
+
+  it('매도 단가는 매도일 종가로 채우고, 고치지 않고 저장하면 보내지 않는다', async () => {
+    renderSales(purchases());
+    const dialog = await openSell();
+    setSaleDate('2026.03.12');
+    await waitFor(() => expect(priceField()).toHaveValue('71000'));
+    expect(within(dialog).getByText('2026.03.10 종가예요. 고치지 않으면 "추정"으로 저장해요.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: '매도 환율 (선택)' })).toBeNull();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '매도' }));
+    const body = await sellBody();
+    expect(body).not.toHaveProperty('salePrice');
+    expect(body).not.toHaveProperty('saleExchangeRate');
+  });
+
+  it('고친 매도 단가는 매도일을 바꿔도 남고 요청에 들어간다', async () => {
+    renderSales(purchases());
+    const dialog = await openSell();
+    await waitFor(() => expect(priceField()).toHaveValue('77000'));
+    fireEvent.change(priceField(), { target: { value: '75500' } });
+    setSaleDate('2026.03.12');
+    expect(priceField()).toHaveValue('75500');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '매도' }));
+    expect(await sellBody()).toMatchObject({ saleDate: '2026-03-12', salePrice: '75500' });
+  });
+
+  it('USD 일괄매도는 입력한 매도 단가와 환율을 보내고, 잘못된 값이면 막는다', async () => {
+    renderSales(purchases({ security: usdSecurity }));
+    await screen.findByText('토스 3');
+    fireEvent.click(screen.getByRole('button', { name: '일괄매도' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '계좌' }));
+    fireEvent.click(await screen.findByRole('option', { name: '토스증권 · 일반' }));
+    const submit = within(dialog).getByRole('button', { name: '일괄매도' });
+    const rate = within(dialog).getByRole('textbox', { name: '매도 환율 (선택)' });
+
+    fireEvent.change(priceField(), { target: { value: '0' } });
+    expect(submit).toBeDisabled();
+    fireEvent.change(priceField(), { target: { value: '190.5' } });
+    fireEvent.change(rate, { target: { value: '1400' } });
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(requestCalls('POST', '/balance/sale/bulk')).toHaveLength(1));
+    expect(requestCalls('POST', '/balance/sale/bulk')[0].body).toMatchObject({
+      salePrice: '190.5',
+      saleExchangeRate: '1400',
+    });
+  });
+
+  it('판 행은 매도가(추정 칩)·매매손익·수익률을, 출고 행은 출고만 보여준다', async () => {
+    const history = purchases();
+    history.items.push(
+      soldPurchase(),
+      soldPurchase({
+        purchaseDate: '2026-01-06',
+        saleKind: 'TRANSFER_OUT',
+        salePrice: null,
+        salePriceEstimated: false,
+        realizedProfit: null,
+        realizedKrwProfit: null,
+        realizedReturnRate: null,
+      }),
+    );
+    renderSales(history);
+    await screen.findByText('2026.05.01 매도');
+
+    const sold = within(rowOf('2026.01.05'));
+    expect(sold.getByText('80,000원')).toBeInTheDocument();
+    expect(sold.getByText('추정')).toBeInTheDocument();
+    expect(sold.getByText('+30,000원')).toBeInTheDocument();
+    expect(sold.getByText('매매손익')).toBeInTheDocument();
+    expect(sold.getByText('+14.28%')).toBeInTheDocument();
+
+    const out = within(rowOf('2026.01.06'));
+    expect(out.getByText('2026.05.01 출고')).toBeInTheDocument();
+    expect(out.queryByText('매매손익')).toBeNull();
+    expect(out.queryByRole('button', { name: '매도가 수정' })).toBeNull();
+    // 보유 행에는 매도가 수정이 없다
+    expect(screen.getAllByRole('button', { name: '매도가 수정' })).toHaveLength(1);
+  });
+
+  it('USD 판 행은 매매손익을 달러와 원화로 보여준다', async () => {
+    const history = purchases({ security: usdSecurity });
+    history.items.push(
+      soldPurchase({ salePrice: '190.5', realizedProfit: '31.5', realizedKrwProfit: '45678', salePriceEstimated: false }),
+    );
+    renderSales(history);
+    await screen.findByText('2026.05.01 매도');
+    const sold = within(rowOf('2026.01.05'));
+    expect(sold.getByText('$190.50')).toBeInTheDocument();
+    expect(sold.getByText('+$31.50')).toBeInTheDocument();
+    expect(sold.getByText('+45,678원')).toBeInTheDocument();
+    expect(sold.queryByText('추정')).toBeNull();
+  });
+
+  const openEditSale = async (item = soldPurchase()) => {
+    const history = purchases({ security: usdSecurity });
+    history.items.push(item);
+    renderSales(history);
+    fireEvent.click(await screen.findByRole('button', { name: '매도가 수정' }));
+    return screen.findByRole('dialog');
+  };
+  const patchBody = async () => {
+    await waitFor(() => expect(requestCalls('PATCH', '/balance/purchases/sale')).toHaveLength(1));
+    return requestCalls('PATCH', '/balance/purchases/sale')[0].body;
+  };
+  const key = { securityId: 'US0378331005', purchaseDate: '2026-01-05', sequence: 1 };
+
+  it('추정 행의 매도가 수정은 빈 칸에서 시작하고, 입력하면 저장할 수 있다', async () => {
+    const dialog = await openEditSale(
+      soldPurchase({ salePrice: '190.5', saleExchangeRate: '1380', saleExchangeRateDate: '2026-05-01' }),
+    );
+    expect(priceField()).toHaveValue('');
+    expect(within(dialog).getByText('지금은 종가 추정 $190.50 적용 중')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: '추정값으로 되돌리기' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: '저장' })).toBeDisabled();
+
+    fireEvent.change(priceField(), { target: { value: '200' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    expect(await patchBody()).toEqual({ ...key, salePrice: '200', saleExchangeRate: null });
+  });
+
+  it('저장한 매도가는 그대로 둔 채 환율만 고칠 수 있다', async () => {
+    const dialog = await openEditSale(
+      soldPurchase({ salePrice: '190.512300', salePriceEstimated: false, saleExchangeRate: '1380' }),
+    );
+    expect(priceField()).toHaveValue('190.5123');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '매도 환율' }), { target: { value: '1400' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    expect(await patchBody()).toEqual({ ...key, salePrice: '190.5123', saleExchangeRate: '1400' });
+  });
+
+  it('추정값으로 되돌리면 salePrice를 null로 보내고 환율은 건드리지 않는다', async () => {
+    const dialog = await openEditSale(soldPurchase({ salePriceEstimated: false }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '추정값으로 되돌리기' }));
+    expect(await patchBody()).toEqual({ ...key, salePrice: null });
   });
 });
 

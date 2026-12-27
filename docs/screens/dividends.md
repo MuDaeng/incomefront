@@ -52,7 +52,7 @@
 
 별도 백엔드 API가 없고 두 응답을 화면에서 조합한다.
 
-- 대상: 보유 종목 중 `GET /balance/monthly`의 이번 달 하나만 본 서버 `profit`이 음수인 종목 (평가금액이 실제 원금 = 매입 − 누적 세후 배당 아래). 손실 = −`profit`, 표에는 평가금액 / 실제 원금으로 보인다.
+- 대상: 보유 종목(수량 0인 다 판 종목 제외) 중 `GET /balance/monthly`의 이번 달 하나만 본 `profit − realizedProfit`(평가손익 + 배당)이 음수인 종목. 손실은 그 절댓값이고, 실제 원금은 `principalAmount + realizedProfit`(= 원금 − 누적 세후 배당)이다. 이미 판 매매의 손익은 넣지 않는다 (`withoutRealized`).
 - 회복 개월 수 = ceil(손실 ÷ `krwAnnualDividend` × 12) (`/balance/dividend-metrics`). 배당이 없으면 null.
 - 표시 위치:
   - `DividendRecoveryCard`: 배당 지표 탭의 종목별 배당 지표 아래 (보유 종목이 있을 때만; 손실 종목이 없으면 안내 문구, 월별 호출이 실패하면 `ErrorAlert`).

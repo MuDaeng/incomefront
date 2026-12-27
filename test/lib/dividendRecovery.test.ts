@@ -77,6 +77,24 @@ describe('dividendRecoveryItems', () => {
   });
 });
 
+describe('dividendRecoveryItems 매매손익', () => {
+  it('매매손익을 뺀 수익금·실제 원금(평가손익 + 배당)으로 계산한다', () => {
+    // 매매손익 +20,000을 빼면 손실 15,000, 실제 원금 95,000
+    const [item] = dividendRecoveryItems(
+      [monthly({ securityId: 'A', realizedProfit: '20000', profit: '5000', principalAmount: '75000' })],
+      [metrics('A', '6000')],
+    );
+    expect(item).toMatchObject({ loss: 15000, principalAmount: 95000, months: 30 });
+    // 판 손실 때문에 수익금이 음수여도 보유분이 손실이 아니면 넣지 않는다
+    expect(
+      dividendRecoveryItems(
+        [monthly({ securityId: 'A', realizedProfit: '-9000', profit: '-8000' })],
+        [metrics('A', '6000')],
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe('formatRecoveryPeriod', () => {
   it.each([
     [null, '회복 불가'],

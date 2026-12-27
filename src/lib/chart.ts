@@ -14,6 +14,9 @@ export const CHART_COLORS = [
 export const KRW_COLOR = CHART_COLORS[0];
 export const USD_COLOR = CHART_COLORS[1];
 
+/** 기간 수익률 종목별 수익 기여: 평가손익(KRW_COLOR)·배당금(USD_COLOR)에 쌓는 매매손익 */
+export const REALIZED_COLOR = CHART_COLORS[2];
+
 /** 자산 구성 카드 원금 탭: 실제 원금 / 세후 배당금 */
 export const PRINCIPAL_COLOR = CHART_COLORS[2];
 export const DIVIDEND_COLOR = CHART_COLORS[1];

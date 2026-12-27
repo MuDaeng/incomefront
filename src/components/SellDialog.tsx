@@ -15,9 +15,11 @@ import { useState } from 'react';
 import { useSellBalance } from '../api/queries';
 import type { PurchaseHistoryItem, SecurityInfo, StockSplit } from '../api/types';
 import { formatDate, formatPrice, formatQuantity, isPositiveDecimal, toNumber } from '../lib/format';
+import { purchaseCost } from '../lib/purchaseProfit';
 import { hasSplitAfter, purchaseView, sharesOn } from '../lib/stockSplit';
 import { KeyValue } from './common';
 import { useNotify } from './Notifier';
+import { SaleTermsFields, useSaleTerms } from './SaleTermsFields';
 
 export function SellDialog({
   security,
@@ -62,7 +64,8 @@ function SellForm({
   const date = saleDate?.isValid() && !dateError ? saleDate.format('YYYY-MM-DD') : null;
   const beforeSplit = !!date && hasSplitAfter(splits, date);
   const held = beforeSplit ? String(sharesOn(purchase, splits!, date)) : view.amount;
-  const price = beforeSplit ? (toNumber(purchase.amount) * toNumber(purchase.price)) / toNumber(held) : view.price;
+  const price = beforeSplit ? purchaseCost(purchase) / toNumber(held) : view.price;
+  const terms = useSaleTerms({ securityId: security.id, currency: security.currency, saleDate: date });
   const amount = input ?? held;
   // 분할한 종목에서 매도일 기준 수량을 화면이 확신할 수 없으면 초과 여부는 서버 오류로 알린다
   const unsure = beforeSplit || (!splits && view.split && !!date && date < dayjs().format('YYYY-MM-DD'));
@@ -70,7 +73,7 @@ function SellForm({
   const tooMany = !unsure && isPositiveDecimal(amount) && Number(amount) > Number(held);
   const amountError = (amount !== '' && !isPositiveDecimal(amount)) || tooMany;
   const canSubmit =
-    isPositiveDecimal(amount) && !tooMany && !!saleDate?.isValid() && !dateError && !sell.isPending;
+    isPositiveDecimal(amount) && !tooMany && !!saleDate?.isValid() && !dateError && terms.valid && !sell.isPending;
 
   const submit = () => {
     if (!canSubmit || !saleDate) return;
@@ -81,6 +84,7 @@ function SellForm({
         sequence: purchase.sequence,
         amount,
         saleDate: saleDate.format('YYYY-MM-DD'),
+        ...terms.body,
       },
       {
         onSuccess: () => {
@@ -144,6 +148,7 @@ function SellForm({
               },
             }}
           />
+          <SaleTermsFields terms={terms} />
           {sell.error && (
             <Alert severity="error" sx={{ whiteSpace: 'pre-line' }}>
               {sell.error.message}

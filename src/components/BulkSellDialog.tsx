@@ -20,6 +20,7 @@ import { accountLabel } from '../lib/account';
 import { AccountSelect } from './AccountSelect';
 import { KeyValue } from './common';
 import { useNotify } from './Notifier';
+import { SaleTermsFields, useSaleTerms } from './SaleTermsFields';
 
 /** 계좌별 일괄매도: 고른 계좌의 미매도 매수분을 매수일이 최근인 순으로 수량만큼 매도 (LIFO) */
 export function BulkSellDialog({
@@ -106,6 +107,7 @@ function BulkSellForm({
       ? String(accountSharesOn(items, selected.accountId, splits!, date))
       : selected.amount;
   const amount = input ?? held ?? '';
+  const terms = useSaleTerms({ securityId: security.id, currency: security.currency, saleDate: date });
   // 분할한 종목에서 매도일 기준 수량을 화면이 확신할 수 없으면 초과 여부는 서버 오류로 알린다
   const unsure =
     beforeSplit ||
@@ -114,7 +116,7 @@ function BulkSellForm({
   const tooMany = !unsure && held !== null && isPositiveDecimal(amount) && Number(amount) > Number(held);
   const amountError = (amount !== '' && !isPositiveDecimal(amount)) || tooMany;
   const canSubmit =
-    !!selected && isPositiveDecimal(amount) && !tooMany && !!saleDate?.isValid() && !sell.isPending;
+    !!selected && isPositiveDecimal(amount) && !tooMany && !!saleDate?.isValid() && terms.valid && !sell.isPending;
 
   const changeAccount = (value: number | null) => {
     setAccountId(value);
@@ -132,6 +134,7 @@ function BulkSellForm({
         accountId: selected.accountId,
         amount,
         saleDate: saleDate.format('YYYY-MM-DD'),
+        ...terms.body,
       },
       {
         onSuccess: () => {
@@ -203,6 +206,7 @@ function BulkSellForm({
               },
             }}
           />
+          <SaleTermsFields terms={terms} />
           {sell.error && (
             <Alert severity="error" sx={{ whiteSpace: 'pre-line' }}>
               {sell.error.message}

@@ -31,8 +31,20 @@ export const recoveryMonths = (loss: number, annualDividend: number): number | n
 };
 
 /**
+ * 월별 잔고의 실제 수익금·실제 원금에서 매매손익을 뺀 값: 수익금 = 평가손익 + 배당, 실제 원금 = 원금 − 세후 누적배당금.
+ * 원금 회복은 보유분을 배당으로 메우는 것만 보므로 이미 판 매매의 손익은 넣지 않는다
+ */
+export function withoutRealized(item: Pick<MonthlyBalanceItem, 'profit' | 'principalAmount' | 'realizedProfit'>) {
+  const realized = toNumber(item.realizedProfit ?? '0');
+  return {
+    profit: toNumber(item.profit) - realized,
+    principalAmount: toNumber(item.principalAmount) + realized,
+  };
+}
+
+/**
  * 이번 달 월별 잔고(실제 원금·평가금액·실제 수익금)와 배당 지표(예상 연배당)를 종목별로 합쳐,
- * 손실 중인 보유 종목의 원금 회복 예상을 만든다. 회복 기간이 짧은 순, 회복 불가(배당 없음)는 맨 뒤.
+ * 손실 중인 보유 종목의 원금 회복 예상을 만든다 (다 판 종목은 뺀다). 회복 기간이 짧은 순, 회복 불가(배당 없음)는 맨 뒤.
  */
 export function dividendRecoveryItems(
   monthlyItems: MonthlyBalanceItem[],
@@ -44,7 +56,8 @@ export function dividendRecoveryItems(
     if (!(toNumber(item.quantity) > 0)) continue;
     const metrics = metricsById.get(item.securityId);
     if (!metrics) continue;
-    const loss = -toNumber(item.profit);
+    const { profit, principalAmount } = withoutRealized(item);
+    const loss = -profit;
     if (!(loss > 0)) continue;
     const krwAnnualDividend = toNumber(metrics.krwAnnualDividend) || 0;
     result.push({
@@ -52,7 +65,7 @@ export function dividendRecoveryItems(
       symbol: metrics.symbol,
       name: metrics.name || item.name,
       currency: item.currency,
-      principalAmount: toNumber(item.principalAmount),
+      principalAmount,
       evaluationAmount: toNumber(item.evaluationAmount),
       loss,
       krwAnnualDividend,

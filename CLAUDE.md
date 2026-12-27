@@ -86,7 +86,7 @@ Google login is a full-page redirect to `${API_URL}/auth/google`. The backend re
 - Korean market colors: gains are red (`RISE_COLOR`), losses are blue (`FALL_COLOR`). Use `ProfitText` / `profitColor`, not MUI `success` / `error`.
 - Client-side validation mirrors the backend Zod schemas: positive decimal strings (`isPositiveDecimal`), and sale date ≥ purchase date. The backend rejects a purchase date with no daily price, so the register dialog checks `/daily-securities` for that date first.
 - Chart colors come from `src/lib/chart.ts` (`KRW_COLOR` for domestic, `USD_COLOR` for US).
-- 주식 분할: 매수분 수량·단가는 `purchaseView`, `/daily-securities` 가격은 `toCurrentPrices`(`src/lib/stockSplit.ts`)를 거쳐 보인다. 원금은 `adjustedPrice`가 아니라 `amount × price`로 계산한다.
+- 주식 분할: 매수분 수량·단가는 `purchaseView`, `/daily-securities` 가격은 `toCurrentPrices`(`src/lib/stockSplit.ts`)를 거쳐 보인다. 원금은 `price`·`adjustedPrice`를 곱해 만들지 않고 `purchaseCost`(`src/lib/purchaseProfit.ts`, 서버 `purchaseAmount`)를 쓴다.
 - Show `symbol` on screen, not `securityId`. `securityId` (ISIN) is for keys, routes and requests only; lists and headers show the name and `symbol`.
 - These enums must match the backend enums, or screens break when a value is missing or unknown:
   - account types in `src/lib/account.ts` ↔ `libs/common/src/user/account-type.enum.ts`
