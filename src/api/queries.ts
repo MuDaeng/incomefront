@@ -41,7 +41,10 @@ import type {
   RegisterBalanceRequest,
   SecurityMonthlyDividendResponse,
   SecuritySearchItem,
+  RegisterStockSplitRequest,
   RegisterTaxFreeDividendRequest,
+  StockSplitItem,
+  StockSplitKey,
   TaxFreeDividendItem,
   TaxFreeDividendKey,
   TaxReserveResponse,
@@ -95,6 +98,8 @@ export const queryKeys = {
   requestLogs: (filters: RequestLogQuery) => ['admin', 'request-logs', filters] as const,
   /** 관리자 감액배당(비과세) 지정 목록 */
   taxFreeDividends: ['admin', 'tax-free-dividends'] as const,
+  /** 관리자 주식 분할·병합 목록 */
+  stockSplits: ['admin', 'stock-splits'] as const,
   /** 세금 적립 설정·결과 (잔고와 무관, 배당 합계는 서버가 매번 계산) */
   taxReserve: (year: number) => [...TAX_RESERVE_KEY, year] as const,
   /** 지출 거래 목록 (잔고와 무관) */
@@ -450,6 +455,44 @@ export const useDeleteTaxFreeDividend = () => {
   return useMutation({
     mutationFn: ({ securityId, from }: TaxFreeDividendKey) =>
       request('/admin/tax-free-dividends', { method: 'DELETE', query: { securityId, from } }),
+    onSuccess: invalidate,
+  });
+};
+
+/** GET /admin/stock-splits (관리자 전용). 자동 수집분과 직접 등록분 전체 */
+export const useStockSplits = () =>
+  useQuery({
+    queryKey: queryKeys.stockSplits,
+    queryFn: ({ signal }) => request<StockSplitItem[]>('/admin/stock-splits', { signal }),
+  });
+
+/** 분할이 바뀌면 잔고·수익률·배당뿐 아니라 종목 시세(splits)·종목 배당(adjustedAmount)도 달라진다 */
+const useInvalidateStockSplits = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all(
+      [queryKeys.stockSplits, BALANCE_KEY, ['daily-prices'], ['securities']].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
+};
+
+/** POST /admin/stock-splits (201). 없는 종목 404, 같은 종목·적용일은 덮어쓴다 */
+export const useRegisterStockSplit = () => {
+  const invalidate = useInvalidateStockSplits();
+  return useMutation({
+    mutationFn: (body: RegisterStockSplitRequest) =>
+      request('/admin/stock-splits', { method: 'POST', body }),
+    onSuccess: invalidate,
+  });
+};
+
+/** DELETE /admin/stock-splits?securityId&effectiveDate (204, 없으면 404, 자동 수집분은 400) */
+export const useDeleteStockSplit = () => {
+  const invalidate = useInvalidateStockSplits();
+  return useMutation({
+    mutationFn: ({ securityId, effectiveDate }: StockSplitKey) =>
+      request('/admin/stock-splits', { method: 'DELETE', query: { securityId, effectiveDate } }),
     onSuccess: invalidate,
   });
 };

@@ -14,6 +14,7 @@ import { type KeyboardEvent, useState } from 'react';
 import { useUpdateExchangeRate } from '../api/queries';
 import type { PurchaseHistoryItem, SecurityInfo } from '../api/types';
 import { formatDate, formatExchangeRate, formatPrice, formatQuantity, isPositiveDecimal } from '../lib/format';
+import { purchaseView } from '../lib/stockSplit';
 import { isFieldEnter } from '../lib/keyboard';
 import { KeyValue } from './common';
 import { useNotify } from './Notifier';
@@ -120,8 +121,8 @@ function EditExchangeRateForm({
               label="매수일"
               value={`${formatDate(purchase.purchaseDate)} #${purchase.sequence}`}
             />
-            <KeyValue label="매수 단가" value={formatPrice(purchase.price, security.currency)} />
-            <KeyValue label="수량" value={`${formatQuantity(purchase.amount)}주`} />
+            <KeyValue label="매수 단가" value={formatPrice(purchaseView(purchase).price, security.currency)} />
+            <KeyValue label="수량" value={`${formatQuantity(purchaseView(purchase).amount)}주`} />
           </Stack>
           <TextField
             label="구매 환율"

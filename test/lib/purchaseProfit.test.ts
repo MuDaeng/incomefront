@@ -14,6 +14,12 @@ describe('purchaseProfit', () => {
     expect(purchaseProfit(lot, null)).toBeNull();
   });
 
+  it('분할한 매수분은 분할 반영 수량과 저장 원금으로 계산한다', () => {
+    // 300,000원 2주 → 1:3 분할 → 6주, 현재가 120,000원
+    const split = { amount: '2', price: '300000', adjustedAmount: '6', adjustedPrice: '100000', saleDate: null };
+    expect(purchaseProfit(split, 120000)).toEqual({ profit: 120000, rate: 20 });
+  });
+
   it('매수가가 0이면 수익률만 null', () => {
     expect(purchaseProfit({ ...lot, price: '0' }, 100)).toEqual({ profit: 300, rate: null });
   });

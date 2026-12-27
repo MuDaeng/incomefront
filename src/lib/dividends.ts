@@ -8,6 +8,10 @@ export interface DividendChartMonth {
   count: number;
 }
 
+/** 1주당 배당을 오늘 주식 수 기준(adjustedAmount)으로 바꾼다. 분할 전후 달을 비교할 수 있게 한다 */
+export const toCurrentDividends = (months: SecurityMonthlyDividend[]): SecurityMonthlyDividend[] =>
+  months.map((m) => ({ ...m, amount: m.adjustedAmount ?? m.amount }));
+
 /**
  * 지급 있는 달만 오는 `GET /dividends` 결과를 마지막 달까지 끊김 없이 이어 붙이고(없는 달은 0),
  * 최근 `limit`개월만 남긴다. 입력은 월 오름차순.

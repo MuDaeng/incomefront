@@ -7,6 +7,7 @@ export const ADMIN_TABS = [
   { path: 'price-searches', label: '시세 조회 이력' },
   { path: 'client-tokens', label: '토큰 갱신 이력' },
   { path: 'tax-free-dividends', label: '감액배당(비과세)' },
+  { path: 'stock-splits', label: '주식 분할' },
   { path: 'request-logs', label: '요청 기록' },
 ] as const;
 

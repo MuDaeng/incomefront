@@ -1,6 +1,14 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { SecurityDetailPage } from '../../src/pages/SecurityDetailPage';
-import { accountList, accounts, currentMonthBalance, dividendMetrics, purchases } from '../fixtures';
+import {
+  accountList,
+  accounts,
+  currentMonthBalance,
+  dividendMetrics,
+  purchases,
+  splitPurchases,
+  stockSplits,
+} from '../fixtures';
 import { apiError, mockApi, renderPage, requestCalls } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
@@ -178,6 +186,126 @@ describe('SecurityDetailPage', () => {
   it('월별 잔고 조회가 실패하면 원금 회복 자리에 오류 안내를 보여준다', async () => {
     renderWithMonthly(apiError(500, '월별 잔고 조회 실패'));
     expect(await screen.findByText('정보를 불러오지 못했어요. 월별 잔고 조회 실패')).toBeInTheDocument();
+  });
+});
+
+describe('SecurityDetailPage 주식 분할', () => {
+  const bar = (date: string, price: string) => ({
+    date,
+    openingPrice: price,
+    closingPrice: price,
+    highestPrice: price,
+    lowestPrice: price,
+  });
+
+  const renderSplit = () => {
+    mockApi({
+      'GET /balance/purchases': splitPurchases(),
+      'GET /accounts': accountList(),
+      // 가격은 분할 전 날짜의 실제 가격 (330,000원 = 지금 기준 110,000원)
+      'GET /daily-securities': {
+        security,
+        from: null,
+        to: null,
+        prices: [bar('2026-04-30', '330000'), bar('2026-12-16', '120000')],
+        splits: stockSplits(),
+      },
+      'GET /dividends': { security, months: [{ month: '2026-12', amount: '900', adjustedAmount: '300', count: 1 }] },
+      'GET /balance/dividend-metrics': dividendMetrics(),
+      'POST /balance/sale': undefined,
+      'POST /balance/sale/bulk': undefined,
+    });
+    renderPage(<SecurityDetailPage />, { route: '/securities/KR7005930003', path: '/securities/:securityId' });
+  };
+
+  const rowOf = (date: string) => screen.getByText(date).closest('tr') as HTMLElement;
+  const amountField = () => screen.getByRole('textbox', { name: '매도 수량' });
+  /** MUI X 날짜 필드는 숨은 input에 값을 넣어 바꾼다 */
+  const setSaleDate = (value: string) => {
+    const group = screen.getByRole('group', { name: '매도일' });
+    fireEvent.change(group.parentElement!.querySelector('input') as HTMLInputElement, { target: { value } });
+  };
+
+  it('매수 내역·카드·시세·배당을 분할을 반영한 현재 기준으로 보여준다', async () => {
+    renderSplit();
+    await screen.findByText('수익은 2026.12.16 종가 120,000원 기준');
+
+    const cells = within(rowOf('2026.02.03')).getAllByRole('cell').map((c) => c.textContent);
+    // 6주 × 100,000원, 원금 600,000원 → 평가 720,000원
+    expect(cells.slice(2, 7)).toEqual([
+      '6매수 당시 2주 · 300,000원',
+      '100,000원',
+      '600,000원',
+      '+120,000원',
+      '+20.00%',
+    ]);
+    expect(within(rowOf('2026.06.01')).queryByText(/매수 당시/)).toBeNull();
+    expect(screen.getByText('7주')).toBeInTheDocument();
+    // (600,000 + 110,000) ÷ 7
+    expect(screen.getByText('101,428원')).toBeInTheDocument();
+    // 시세 기간 변동률: 110,000 → 120,000
+    expect(await screen.findByText('+9.09% (기간)')).toBeInTheDocument();
+    expect(screen.getByText('2026.05.04 · 1주 → 3주')).toBeInTheDocument();
+    expect(await screen.findByText('최근 12개월 300원 · 1회 지급')).toBeInTheDocument();
+  });
+
+  it('매도 대화상자는 오늘 기준 수량으로 열고, 분할 전 날짜를 고르면 매도일 기준으로 바꾼다', async () => {
+    renderSplit();
+    await screen.findByText('2026.05.04 · 1주 → 3주');
+    fireEvent.click(within(rowOf('2026.02.03')).getByRole('button', { name: '매도' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).getByText('6주')).toBeInTheDocument();
+    expect(amountField()).toHaveValue('6');
+    fireEvent.change(amountField(), { target: { value: '7' } });
+    expect(within(dialog).getByText('매도 수량이 보유 수량보다 많습니다.')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '전량' }));
+    setSaleDate('2026.03.10');
+    expect(within(dialog).getByText('보유 수량 (매도일 기준)')).toBeInTheDocument();
+    expect(within(dialog).getByText('2주')).toBeInTheDocument();
+    expect(within(dialog).getByText('300,000원')).toBeInTheDocument();
+    expect(amountField()).toHaveValue('2');
+    // 초과 여부는 서버가 판단하므로 화면에서 막지 않는다
+    fireEvent.change(amountField(), { target: { value: '5' } });
+    expect(within(dialog).getByRole('button', { name: '매도' })).toBeEnabled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '전량' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '매도' }));
+    await waitFor(() => expect(requestCalls('POST', '/balance/sale')).toHaveLength(1));
+    expect(requestCalls('POST', '/balance/sale')[0].body).toMatchObject({ amount: '2', saleDate: '2026-03-10' });
+  });
+
+  it('일괄매도는 분할 전 날짜면 그날까지 산 매수분의 매도일 기준 수량을 채운다', async () => {
+    renderSplit();
+    await screen.findByText('2026.05.04 · 1주 → 3주');
+    fireEvent.click(screen.getByRole('button', { name: '일괄매도' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '계좌' }));
+    fireEvent.click(await screen.findByRole('option', { name: '토스증권 · 일반' }));
+    expect(amountField()).toHaveValue('6');
+
+    setSaleDate('2026.03.10');
+    expect(within(dialog).getByText('2주')).toBeInTheDocument();
+    expect(amountField()).toHaveValue('2');
+    fireEvent.click(within(dialog).getByRole('button', { name: '일괄매도' }));
+    await waitFor(() => expect(requestCalls('POST', '/balance/sale/bulk')).toHaveLength(1));
+    expect(requestCalls('POST', '/balance/sale/bulk')[0].body).toMatchObject({ amount: '2', saleDate: '2026-03-10' });
+  });
+
+  it('분할이 없으면 분할 이력과 매수 당시 안내를 보여주지 않는다', async () => {
+    mockApi({
+      'GET /balance/purchases': purchases(),
+      'GET /accounts': accountList(),
+      'GET /daily-securities': { security, from: null, to: null, prices: [], splits: [] },
+      'GET /dividends': { security, months: [] },
+      'GET /balance/dividend-metrics': dividendMetrics(),
+    });
+    renderPage(<SecurityDetailPage />, { route: '/securities/KR7005930003', path: '/securities/:securityId' });
+    await screen.findByText('토스 3');
+    expect(await screen.findByText('시세 데이터가 없습니다.')).toBeInTheDocument();
+    expect(screen.queryByText('주식 분할')).toBeNull();
+    expect(screen.queryByText(/매수 당시/)).toBeNull();
   });
 });
 

@@ -13,8 +13,9 @@ import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import dayjs, { Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useBulkSellBalance } from '../api/queries';
-import type { Account, AccountAmount, SecurityInfo } from '../api/types';
+import type { Account, AccountAmount, PurchaseHistoryItem, SecurityInfo, StockSplit } from '../api/types';
 import { formatQuantity, isPositiveDecimal } from '../lib/format';
+import { accountSharesOn, hasSplitAfter, purchaseView } from '../lib/stockSplit';
 import { accountLabel } from '../lib/account';
 import { AccountSelect } from './AccountSelect';
 import { KeyValue } from './common';
@@ -25,14 +26,19 @@ export function BulkSellDialog({
   open,
   security,
   accountAmounts,
+  items,
+  splits,
   accounts,
   initialAccountId,
   onClose,
 }: {
   open: boolean;
   security: SecurityInfo;
-  /** 계좌별 보유 수량 (GET /balance/purchases의 accountAmounts) */
+  /** 계좌별 보유 수량 (GET /balance/purchases의 accountAmounts, 오늘 기준) */
   accountAmounts: AccountAmount[];
+  /** 매수 내역과 종목의 분할 이력: 분할 전 날짜로 팔 때 그날 기준 수량을 계산한다 */
+  items: PurchaseHistoryItem[];
+  splits?: StockSplit[];
   /** 계좌 이름에서 같은 증권사·타입 계좌를 구분할 때 쓴다 */
   accounts?: readonly Account[];
   /** 페이지의 계좌 필터 */
@@ -45,6 +51,8 @@ export function BulkSellDialog({
         <BulkSellForm
           security={security}
           accountAmounts={accountAmounts}
+          items={items}
+          splits={splits}
           accounts={accounts}
           initialAccountId={initialAccountId}
           onClose={onClose}
@@ -57,12 +65,16 @@ export function BulkSellDialog({
 function BulkSellForm({
   security,
   accountAmounts,
+  items,
+  splits,
   accounts,
   initialAccountId,
   onClose,
 }: {
   security: SecurityInfo;
   accountAmounts: AccountAmount[];
+  items: PurchaseHistoryItem[];
+  splits?: StockSplit[];
   accounts?: readonly Account[];
   initialAccountId?: number;
   onClose: () => void;
@@ -81,11 +93,25 @@ function BulkSellForm({
     return options.length === 1 ? options[0].id : null;
   });
   const selected = accountAmounts.find((a) => a.accountId === accountId) ?? null;
-  const held = selected?.amount ?? null;
-  const [amount, setAmount] = useState(held ?? '');
+  // null이면 전량 (계좌·매도일에 따라 보유 수량이 바뀌면 따라간다)
+  const [input, setInput] = useState<string | null>(null);
   const [saleDate, setSaleDate] = useState<Dayjs | null>(dayjs());
 
-  const tooMany = held !== null && isPositiveDecimal(amount) && Number(amount) > Number(held);
+  // 서버는 매도일 기준 주식 수로 검증한다. 매도일 뒤에 분할이 있으면 그날까지 산 매수분을 매도일 기준으로 센다
+  const date = saleDate?.isValid() ? saleDate.format('YYYY-MM-DD') : null;
+  const beforeSplit = !!date && hasSplitAfter(splits, date);
+  const held = !selected
+    ? null
+    : beforeSplit
+      ? String(accountSharesOn(items, selected.accountId, splits!, date))
+      : selected.amount;
+  const amount = input ?? held ?? '';
+  // 분할한 종목에서 매도일 기준 수량을 화면이 확신할 수 없으면 초과 여부는 서버 오류로 알린다
+  const unsure =
+    beforeSplit ||
+    (!splits && !!date && date < dayjs().format('YYYY-MM-DD') && items.some((i) => purchaseView(i).split));
+
+  const tooMany = !unsure && held !== null && isPositiveDecimal(amount) && Number(amount) > Number(held);
   const amountError = (amount !== '' && !isPositiveDecimal(amount)) || tooMany;
   const canSubmit =
     !!selected && isPositiveDecimal(amount) && !tooMany && !!saleDate?.isValid() && !sell.isPending;
@@ -93,7 +119,7 @@ function BulkSellForm({
   const changeAccount = (value: number | null) => {
     setAccountId(value);
     // 계좌를 바꾸면 그 계좌의 전량으로 다시 채운다
-    setAmount(accountAmounts.find((a) => a.accountId === value)?.amount ?? '');
+    setInput(null);
     sell.reset();
   };
 
@@ -131,12 +157,15 @@ function BulkSellForm({
           />
           <Stack sx={{ p: 2, borderRadius: 2, bgcolor: 'action.hover' }}>
             <KeyValue label="종목" value={security.name} />
-            <KeyValue label="보유 수량" value={held === null ? '-' : `${formatQuantity(held)}주`} />
+            <KeyValue
+              label={beforeSplit ? '보유 수량 (매도일 기준)' : '보유 수량'}
+              value={held === null ? '-' : `${formatQuantity(held)}주`}
+            />
           </Stack>
           <TextField
             label="매도 수량"
             value={amount}
-            onChange={(e) => setAmount(e.target.value.trim())}
+            onChange={(e) => setInput(e.target.value.trim())}
             error={amountError}
             disabled={!selected}
             helperText={
@@ -144,14 +173,16 @@ function BulkSellForm({
                 ? '매도 수량이 이 계좌의 보유 수량보다 많습니다.'
                 : amountError
                   ? '0보다 큰 숫자를 입력하세요.'
-                  : '매수일이 최근인 매수분부터 차례로 매도합니다.'
+                  : beforeSplit
+                    ? '매도일 뒤에 주식 분할이 있어요. 매도일 기준 주식 수를 입력하세요.'
+                    : '매수일이 최근인 매수분부터 차례로 매도합니다.'
             }
             slotProps={{
               htmlInput: { inputMode: 'decimal' },
               input: {
                 endAdornment: (
                   <InputAdornment position="end">
-                    <Button size="small" disabled={held === null} onClick={() => held && setAmount(held)}>
+                    <Button size="small" disabled={held === null} onClick={() => setInput(null)}>
                       전량
                     </Button>
                   </InputAdornment>

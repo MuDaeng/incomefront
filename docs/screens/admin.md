@@ -15,6 +15,7 @@
 | 시세 조회 이력 | `/admin/price-searches` | `AdminPriceSearchPage` |
 | 토큰 갱신 이력 | `/admin/client-tokens` | `AdminClientTokenPage` |
 | 감액배당(비과세) | `/admin/tax-free-dividends` | `AdminTaxFreeDividendPage` |
+| 주식 분할 | `/admin/stock-splits` | `AdminStockSplitPage` |
 | 요청 기록 | `/admin/request-logs` | `AdminRequestLogPage` |
 
 관리자 페이지를 추가하려면 `admin` 아래 라우트와 `ADMIN_TABS` 항목이 함께 필요하다.
@@ -22,7 +23,7 @@
 ## 배치 이력 (`AdminBatchPage`, `useBatchHistories`)
 
 - `GET /admin/batch-histories?name&status&limit`. 사용자가 관리자가 아니면 서버가 403 "관리자만 사용할 수 있습니다."를 준다.
-- 필터의 잡 이름 목록 `JOBS`는 백엔드 `apps/batch/src/scheduler/batch.jobs.ts`와 같아야 한다 (`CLAUDE.md`). `us-daily-prices`는 미국 시세와 배당을 모두 가져오고, `us-dividends-backfill`은 스케줄이 없어 `--run`으로만 돈다 (`../../../income/docs/api/batch.md`).
+- 필터의 잡 이름 목록 `JOBS`는 백엔드 `apps/batch/src/scheduler/batch.jobs.ts`와 같아야 한다 (`CLAUDE.md`). `us-daily-prices`는 미국 시세와 배당을 모두 가져오고, `us-dividends-backfill`·`us-daily-prices-backfill`은 스케줄이 없어 `--run`으로만 돈다 (`../../../income/docs/api/batch.md`).
 - `status`는 `RUNNING|SUCCESS|FAILED`, `limit` 1–100(기본 20). 새 것부터. `RUNNING`으로 남은 행은 실행 중이거나 프로세스가 죽은 것이다.
 - `result`는 `<pre>` 안에 React 텍스트로 그린다 (XSS 규칙, `CLAUDE.md`).
 
@@ -44,6 +45,13 @@
 - 훅: `useTaxFreeDividends`, `useRegisterTaxFreeDividend`, `useDeleteTaxFreeDividend`. 키는 `['admin','tax-free-dividends']`이고 등록·삭제는 `['balance']`도 무효화한다 (세후 배당과 수익률이 바뀌므로).
 - 목록은 종목명만 보인다 (`securityId` 없음). 등록은 `RegisterTaxFreeDividendDialog`(`SecuritySearch`, KRW 종목만, 검증은 `src/lib/taxFreeDividends.ts`), 삭제는 확인 대화상자를 거친다.
 - 같은 (종목, from)을 다시 등록하면 `to`/`memo`를 덮어쓴다. `to`가 null이면 끝이 열린 범위다.
+
+## 주식 분할 (`AdminStockSplitPage`)
+
+- 분할·병합 목록(`GET /admin/stock-splits`, 적용일 최신순)과 직접 등록·삭제. 계산 규칙은 `../../../income/docs/api/stock-splits.md`, API는 `../../../income/docs/api/admin.md`.
+- 훅: `useStockSplits`, `useRegisterStockSplit`, `useDeleteStockSplit`. 키는 `['admin','stock-splits']`이고 등록·삭제는 `['balance']`, `['daily-prices']`, `['securities']`도 무효화한다.
+- 열: 종목(종목명), 적용일, 비율("1주 → 3주"), 출처(자동 (KIS)·자동 (Massive)·직접 등록). 삭제 버튼은 직접 등록분(`MANUAL`)에만 있다 (자동 수집분은 서버가 400).
+- 등록은 `RegisterStockSplitDialog`(국내·미국 종목, 적용일, 분할 전·후 주식 수; 검증은 `src/lib/stockSplit.ts`). ETF 분할·무상증자는 직접 등록해야 한다는 안내와, 이미 분할된 수량으로 입력한 매수분은 두 번 환산된다는 경고를 보인다. 같은 (종목, 적용일)은 덮어쓴다.
 
 ## 요청 기록 (`AdminRequestLogPage`, `useRequestLogs`)
 

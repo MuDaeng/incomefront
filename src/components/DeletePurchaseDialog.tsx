@@ -2,6 +2,7 @@ import { Alert } from '@mui/material';
 import { useDeletePurchase } from '../api/queries';
 import type { PurchaseHistoryItem, SecurityInfo } from '../api/types';
 import { formatDate, formatPrice, formatQuantity } from '../lib/format';
+import { purchaseView } from '../lib/stockSplit';
 import { KeyValue } from './common';
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog';
 
@@ -31,8 +32,8 @@ export function DeletePurchaseDialog({
         <>
           <KeyValue label="종목" value={security.name} />
           <KeyValue label="매수일" value={`${formatDate(p.purchaseDate)} #${p.sequence}`} />
-          <KeyValue label="매수 단가" value={formatPrice(p.price, security.currency)} />
-          <KeyValue label="수량" value={`${formatQuantity(p.amount)}주`} />
+          <KeyValue label="매수 단가" value={formatPrice(purchaseView(p).price, security.currency)} />
+          <KeyValue label="수량" value={`${formatQuantity(purchaseView(p).amount)}주`} />
           {p.saleDate && <KeyValue label="매도일" value={formatDate(p.saleDate)} />}
         </>
       )}

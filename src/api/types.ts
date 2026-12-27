@@ -38,12 +38,23 @@ export interface DailyPrice {
   lowestPrice: string;
 }
 
+/** 주식 분할·병합 한 건: 옛 ratioFrom주가 새 ratioTo주가 된다 */
+export interface StockSplit {
+  /** 새 주식 수·가격으로 거래를 시작한 날 'YYYY-MM-DD' (미국은 미국 날짜) */
+  effectiveDate: string;
+  ratioFrom: string;
+  ratioTo: string;
+}
+
 export interface DailyPriceResponse {
   security: SecurityInfo;
   from: string | null;
   /** 입력값, 생략하면 오늘 (조회는 끝까지) */
   to: string;
+  /** 분할을 반영하지 않은 그날의 실제 가격 */
   prices: DailyPrice[];
+  /** 오늘까지 적용된 분할 전부 (적용일 오름차순, from·to와 무관). 백엔드 배포 전에는 없다 */
+  splits?: StockSplit[];
 }
 
 /** GET /dividends: 지급월별 1주당 현금배당 합계 (지급 있는 달만, 월 오름차순) */
@@ -52,6 +63,8 @@ export interface SecurityMonthlyDividend {
   month: string;
   /** 1주당 현금배당 합계 (KRW 정수, USD 소수 6자리) */
   amount: string;
+  /** amount를 오늘 주식 수 기준으로 환산한 값. 백엔드 배포 전에는 없다 */
+  adjustedAmount?: string;
   /** 그 달 지급 횟수 */
   count: number;
 }
@@ -169,6 +182,33 @@ export interface RequestLogItem {
   userAgent: string | null;
 }
 
+/** 분할 출처. KIS·MASSIVE는 자동 수집, MANUAL은 관리자 등록 */
+export type StockSplitSource = 'KIS' | 'MASSIVE' | 'MANUAL';
+
+/** GET /admin/stock-splits 항목 (적용일 최신순, 같으면 securityId순) */
+export interface StockSplitItem extends StockSplit {
+  /** 키 전용 (화면에는 보여 주지 않는다) */
+  securityId: string;
+  /** 종목 마스터에 없으면 null */
+  name: string | null;
+  source: StockSplitSource;
+  /** ISO 시각 */
+  createdAt: string;
+  /** ISO 시각 */
+  updatedAt: string;
+}
+
+/** DELETE /admin/stock-splits 쿼리 (MANUAL만 삭제할 수 있고 자동 수집분은 400) */
+export interface StockSplitKey {
+  securityId: string;
+  effectiveDate: string;
+}
+
+/** POST /admin/stock-splits 본문. 비율은 0보다 큰 소수 6자리 이하. 같은 종목·적용일은 덮어쓴다 */
+export interface RegisterStockSplitRequest extends StockSplit {
+  securityId: string;
+}
+
 /* ---------- 계좌 ---------- */
 /** GET /accounts 항목. id는 사용자별 순번 */
 export interface Account {
@@ -249,8 +289,15 @@ export interface PurchaseHistoryItem {
   /** 계좌의 증권사 */
   securityCompany: SecurityCompany;
   accountType: AccountType;
+  /** 저장된 수량·단가 (basisDate의 주식 수 기준, 분할 미반영). 원금 = amount × price */
   amount: string;
   price: string;
+  /** amount·price가 기준으로 하는 날짜 (보통 매수일, 분할 뒤에 판 행은 매도일). 백엔드 배포 전에는 아래 세 필드가 없다 */
+  basisDate?: string;
+  /** 분할을 반영한 수량. 보유 행은 오늘 기준(오늘 팔 수 있는 수량), 매도 행은 매도일 기준 */
+  adjustedAmount?: string;
+  /** 분할을 반영한 매수 단가 (표시용, 원금 계산에 쓰지 않는다) */
+  adjustedPrice?: string;
   saleDate: string | null;
   exchangeRate: string | null;
   exchangeRateDate: string | null;
@@ -283,6 +330,7 @@ export interface SellBalanceRequest {
   securityId: string;
   purchaseDate: string;
   sequence: number;
+  /** 매도일 기준 주식 수 */
   amount: string;
   saleDate: string;
 }
@@ -293,6 +341,7 @@ export interface BulkSellBalanceRequest {
   securityCompany: SecurityCompany;
   /** 생략하면 그 증권사의 첫 계좌 */
   accountId?: number;
+  /** 매도일 기준 주식 수 */
   amount: string;
   saleDate: string;
 }

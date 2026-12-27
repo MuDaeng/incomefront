@@ -16,7 +16,7 @@ Frontend for the **income** dividend-portfolio API (NestJS backend: https://gith
 - `docs/screens/tax-reserve.md` — 세금 적립: 설정 폼·월 지출 항목, 결과(월 남는 돈, 계산 근거, 금융소득)
 - `docs/screens/expenses.md` — 지출 내역: 뱅크샐러드 엑셀 업로드·미리보기, 저장된 내역(월별 차트·표, 종류 변경)
 - `docs/screens/broker-import.md` — 일괄등록(토스·한국투자·키움)
-- `docs/screens/admin.md` — 관리자 메뉴와 탭 페이지(배치·시세 조회·토큰·감액배당·요청 기록)
+- `docs/screens/admin.md` — 관리자 메뉴와 탭 페이지(배치·시세 조회·토큰·감액배당·주식 분할·요청 기록)
 - `docs/deployment.md` — 빌드·Vercel 설정, 환경변수 우선순위, CSP·보안 헤더
 
 ## Working rules
@@ -86,6 +86,7 @@ Google login is a full-page redirect to `${API_URL}/auth/google`. The backend re
 - Korean market colors: gains are red (`RISE_COLOR`), losses are blue (`FALL_COLOR`). Use `ProfitText` / `profitColor`, not MUI `success` / `error`.
 - Client-side validation mirrors the backend Zod schemas: positive decimal strings (`isPositiveDecimal`), and sale date ≥ purchase date. The backend rejects a purchase date with no daily price, so the register dialog checks `/daily-securities` for that date first.
 - Chart colors come from `src/lib/chart.ts` (`KRW_COLOR` for domestic, `USD_COLOR` for US).
+- 주식 분할: 매수분 수량·단가는 `purchaseView`, `/daily-securities` 가격은 `toCurrentPrices`(`src/lib/stockSplit.ts`)를 거쳐 보인다. 원금은 `adjustedPrice`가 아니라 `amount × price`로 계산한다.
 - Show `symbol` on screen, not `securityId`. `securityId` (ISIN) is for keys, routes and requests only; lists and headers show the name and `symbol`.
 - These enums must match the backend enums, or screens break when a value is missing or unknown:
   - account types in `src/lib/account.ts` ↔ `libs/common/src/user/account-type.enum.ts`

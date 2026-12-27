@@ -1,6 +1,7 @@
 import {
   fillDividendMonths,
   monthTickLabel,
+  toCurrentDividends,
   trailingYearDividend,
 } from '../../src/lib/dividends';
 
@@ -37,6 +38,13 @@ describe('trailingYearDividend', () => {
       m('2026-12', '999'),
     ];
     expect(trailingYearDividend(months, '2026-11-16')).toEqual({ amount: 200.25, count: 4 });
+  });
+});
+
+describe('toCurrentDividends', () => {
+  it('uses the split-adjusted amount and keeps the amount when the field is missing', () => {
+    const months = [{ ...m('2026-03', '900'), adjustedAmount: '300' }, m('2026-06', '310')];
+    expect(toCurrentDividends(months).map((r) => r.amount)).toEqual(['300', '310']);
   });
 });
 

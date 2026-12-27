@@ -19,6 +19,7 @@ import type {
   PeriodReturnResponse,
   PurchaseHistoryResponse,
   RequestLogItem,
+  StockSplit,
   TaxReserveContract,
   TaxReserveResponse,
   TaxReserveResult,
@@ -319,6 +320,9 @@ export const purchases = (overrides: Partial<PurchaseHistoryResponse> = {}): Pur
       accountType: 'NORMAL',
       amount: '3',
       price: '70000',
+      basisDate: '2026-02-03',
+      adjustedAmount: '3',
+      adjustedPrice: '70000',
       saleDate: null,
       exchangeRate: null,
       exchangeRateDate: null,
@@ -331,6 +335,9 @@ export const purchases = (overrides: Partial<PurchaseHistoryResponse> = {}): Pur
       accountType: 'ISA',
       amount: '2',
       price: '70000',
+      basisDate: '2026-03-04',
+      adjustedAmount: '2',
+      adjustedPrice: '70000',
       saleDate: null,
       exchangeRate: null,
       exchangeRateDate: null,
@@ -338,6 +345,34 @@ export const purchases = (overrides: Partial<PurchaseHistoryResponse> = {}): Pur
   ],
   ...overrides,
 });
+
+/** 2026.05.04에 1주 → 3주로 분할한 종목의 분할 이력 */
+export const stockSplits = (): StockSplit[] => [{ effectiveDate: '2026-05-04', ratioFrom: '1', ratioTo: '3' }];
+
+/** 분할 전(2026-02-03) 토스 계좌에서 300,000원에 산 2주 → 지금 6주. 분할 뒤(2026-06-01) 산 키움 1주는 그대로 */
+export const splitPurchases = (): PurchaseHistoryResponse => {
+  const base = purchases();
+  return {
+    ...base,
+    amount: '7',
+    accountAmounts: [
+      { ...base.accountAmounts[0], amount: '6' },
+      { ...base.accountAmounts[1], amount: '1' },
+    ],
+    items: [
+      {
+        ...base.items[1],
+        purchaseDate: '2026-06-01',
+        basisDate: '2026-06-01',
+        amount: '1',
+        price: '110000',
+        adjustedAmount: '1',
+        adjustedPrice: '110000',
+      },
+      { ...base.items[0], amount: '2', price: '300000', adjustedAmount: '6', adjustedPrice: '100000' },
+    ],
+  };
+};
 
 /** 실제 원금·수익금·수익률을 서버처럼 계산 (실제 원금 = 원금 − 세후 누적배당금, 수익금 = 평가 − 원금 + 누적배당금) */
 const realReturnOf = (purchase: number, evaluation: number, dividend: number, afterTaxDividend = dividend) => {

@@ -14,6 +14,7 @@ import { useAccounts, useUpdatePurchaseAccount } from '../api/queries';
 import type { PurchaseHistoryItem, SecurityInfo } from '../api/types';
 import { accountLabel } from '../lib/account';
 import { formatDate, formatPrice, formatQuantity } from '../lib/format';
+import { purchaseView } from '../lib/stockSplit';
 import { isFieldEnter } from '../lib/keyboard';
 import { AccountSelect } from './AccountSelect';
 import { KeyValue } from './common';
@@ -110,8 +111,8 @@ function MovePurchaseAccountForm({
               label="매수일"
               value={`${formatDate(purchase.purchaseDate)} #${purchase.sequence}`}
             />
-            <KeyValue label="매수 단가" value={formatPrice(purchase.price, security.currency)} />
-            <KeyValue label="수량" value={`${formatQuantity(purchase.amount)}주`} />
+            <KeyValue label="매수 단가" value={formatPrice(purchaseView(purchase).price, security.currency)} />
+            <KeyValue label="수량" value={`${formatQuantity(purchaseView(purchase).amount)}주`} />
             <KeyValue label="현재 계좌" value={accountLabel(purchase, accounts)} />
           </Stack>
           <Stack onKeyDown={onKeyDown}>

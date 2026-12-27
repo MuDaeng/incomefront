@@ -36,7 +36,7 @@ import {
   useAccounts,
   useSecurityDividends,
 } from '../api/queries';
-import type { Account, PurchaseHistoryItem, SecurityInfo } from '../api/types';
+import type { Account, PurchaseHistoryItem, SecurityInfo, StockSplit } from '../api/types';
 import { AccountSelect } from '../components/AccountSelect';
 import {
   EmptyState,
@@ -57,7 +57,7 @@ import { BulkSellDialog } from '../components/BulkSellDialog';
 import { CandleChart } from '../components/CandleChart';
 import { type CandleInterval, toCandles, weekStart } from '../lib/candles';
 import { KRW_COLOR, USD_COLOR } from '../lib/chart';
-import { fillDividendMonths, monthTickLabel, trailingYearDividend } from '../lib/dividends';
+import { fillDividendMonths, monthTickLabel, toCurrentDividends, trailingYearDividend } from '../lib/dividends';
 import { accountLabel } from '../lib/account';
 import { findMetricsItem, growthBasisNote } from '../lib/dividendMetrics';
 import { dividendRecoveryItems, formatRecoveryPeriod, recoveryMonth } from '../lib/dividendRecovery';
@@ -78,6 +78,7 @@ import {
 } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import { purchaseProfit } from '../lib/purchaseProfit';
+import { originalPurchaseLabel, purchaseView, splitRatioLabel, toCurrentPrices } from '../lib/stockSplit';
 
 /** 차트 높이: 실제 차트와 스켈레톤이 같이 쓴다 */
 const PRICE_CHART_HEIGHT = 300;
@@ -100,7 +101,8 @@ export function SecurityDetailPage() {
   const stats = useMemo(() => {
     const items = data?.items ?? [];
     const held = items.filter((i) => !i.saleDate);
-    const quantity = held.reduce((s, i) => s + toNumber(i.amount), 0);
+    // 수량은 분할을 반영한 오늘 기준, 원금은 저장값(분할해도 그대로)
+    const quantity = held.reduce((s, i) => s + toNumber(purchaseView(i).amount), 0);
     const cost = held.reduce((s, i) => s + toNumber(i.amount) * toNumber(i.price), 0);
     return {
       quantity,
@@ -117,7 +119,11 @@ export function SecurityDetailPage() {
   const { data: recentPrices } = useDailyPrices(securityId, recentFrom);
   const noRecentPrice = recentPrices?.prices.length === 0;
   const { data: allPrices } = useDailyPrices(noRecentPrice ? securityId : undefined);
-  const lastPrice = (noRecentPrice ? allPrices : recentPrices)?.prices.at(-1);
+  const priceData = noRecentPrice ? allPrices : recentPrices;
+  const rawLastPrice = priceData?.prices.at(-1);
+  // 매수 내역의 수량과 같게, 마지막 종가도 분할을 반영한 현재 기준으로
+  const lastPrice = rawLastPrice && toCurrentPrices([rawLastPrice], priceData?.splits)[0];
+  const splits = recentPrices?.splits ?? allPrices?.splits;
   const currentPrice = lastPrice ? toNumber(lastPrice.closingPrice) : null;
 
   if (isLoading) return <SecurityDetailSkeleton />;
@@ -226,7 +232,7 @@ export function SecurityDetailPage() {
         </Grid>
       </Grid>
 
-      <PriceChartCard security={security} average={stats.average} />
+      <PriceChartCard security={security} average={stats.average} splits={splits} />
 
       <DividendHistoryCard security={security} accountId={accountId} />
 
@@ -272,11 +278,13 @@ export function SecurityDetailPage() {
         )}
       </Card>
 
-      <SellDialog security={security} purchase={selling} onClose={() => setSelling(null)} />
+      <SellDialog security={security} purchase={selling} splits={splits} onClose={() => setSelling(null)} />
       <BulkSellDialog
         open={bulkSelling}
         security={security}
         accountAmounts={data.accountAmounts}
+        items={data.items}
+        splits={splits}
         accounts={accounts}
         initialAccountId={accountId}
         onClose={() => setBulkSelling(false)}
@@ -389,88 +397,99 @@ function PurchaseTable({
           </TableRow>
         </TableHead>
         <TableBody>
-          {items.map((item) => (
-            <TableRow key={`${item.purchaseDate}-${item.sequence}`} hover>
-              <TableCell>
-                {formatDate(item.purchaseDate)}
-                <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 0.75 }}>
-                  #{item.sequence}
-                </Typography>
-              </TableCell>
-              <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                {/* 표에서는 짧은 이름(토스, 토스 ISA 등), 마우스를 올리면 정식 이름 */}
-                <AccountChip account={item} accounts={accounts} />
-                <Tooltip title="계좌 이동">
-                  <IconButton
-                    size="small"
-                    aria-label="계좌 이동"
-                    onClick={() => onMoveAccount(item)}
-                    sx={{ ml: 0.25 }}
-                  >
-                    <EditOutlined sx={{ fontSize: 16 }} />
-                  </IconButton>
-                </Tooltip>
-              </TableCell>
-              <TableCell align="right">{formatQuantity(item.amount)}</TableCell>
-              <TableCell align="right">{formatPrice(item.price, security.currency)}</TableCell>
-              <TableCell align="right">
-                {formatMoney(toNumber(item.amount) * toNumber(item.price), security.currency)}
-              </TableCell>
-              <PurchaseProfitCells item={item} currentPrice={currentPrice} currency={security.currency} />
-              {isUsd && (
-                <TableCell align="right">
-                  {item.exchangeRate ? (
-                    <Tooltip
-                      title={
-                        // exchangeRateDate가 null이면 매수 시 저장한 환율, 있으면 그날 종가 환율로 대체한 값
-                        item.exchangeRateDate
-                          ? `${formatDate(item.exchangeRateDate)} 종가 환율 (저장된 구매 환율 없음)`
-                          : '매수 시 저장한 구매 환율'
-                      }
-                    >
-                      <span>{formatExchangeRate(item.exchangeRate)}</span>
-                    </Tooltip>
-                  ) : (
-                    '-'
-                  )}
-                  <Tooltip title="구매 환율 수정">
+          {items.map((item) => {
+            const view = purchaseView(item);
+            const original = originalPurchaseLabel(item, security.currency);
+            return (
+              <TableRow key={`${item.purchaseDate}-${item.sequence}`} hover>
+                <TableCell>
+                  {formatDate(item.purchaseDate)}
+                  <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 0.75 }}>
+                    #{item.sequence}
+                  </Typography>
+                </TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                  {/* 표에서는 짧은 이름(토스, 토스 ISA 등), 마우스를 올리면 정식 이름 */}
+                  <AccountChip account={item} accounts={accounts} />
+                  <Tooltip title="계좌 이동">
                     <IconButton
                       size="small"
-                      aria-label="구매 환율 수정"
-                      onClick={() => onEditRate(item)}
+                      aria-label="계좌 이동"
+                      onClick={() => onMoveAccount(item)}
                       sx={{ ml: 0.25 }}
                     >
                       <EditOutlined sx={{ fontSize: 16 }} />
                     </IconButton>
                   </Tooltip>
                 </TableCell>
-              )}
-              <TableCell>
-                {item.saleDate ? (
-                  <Chip size="small" label={`${formatDate(item.saleDate)} 매도`} />
-                ) : (
-                  <Chip size="small" color="primary" variant="outlined" label="보유 중" />
+                <TableCell align="right">
+                  {formatQuantity(view.amount)}
+                  {original && (
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', whiteSpace: 'nowrap' }}>
+                      {original}
+                    </Typography>
+                  )}
+                </TableCell>
+                <TableCell align="right">{formatPrice(view.price, security.currency)}</TableCell>
+                <TableCell align="right">
+                  {formatMoney(toNumber(item.amount) * toNumber(item.price), security.currency)}
+                </TableCell>
+                <PurchaseProfitCells item={item} currentPrice={currentPrice} currency={security.currency} />
+                {isUsd && (
+                  <TableCell align="right">
+                    {item.exchangeRate ? (
+                      <Tooltip
+                        title={
+                          // exchangeRateDate가 null이면 매수 시 저장한 환율, 있으면 그날 종가 환율로 대체한 값
+                          item.exchangeRateDate
+                            ? `${formatDate(item.exchangeRateDate)} 종가 환율 (저장된 구매 환율 없음)`
+                            : '매수 시 저장한 구매 환율'
+                        }
+                      >
+                        <span>{formatExchangeRate(item.exchangeRate)}</span>
+                      </Tooltip>
+                    ) : (
+                      '-'
+                    )}
+                    <Tooltip title="구매 환율 수정">
+                      <IconButton
+                        size="small"
+                        aria-label="구매 환율 수정"
+                        onClick={() => onEditRate(item)}
+                        sx={{ ml: 0.25 }}
+                      >
+                        <EditOutlined sx={{ fontSize: 16 }} />
+                      </IconButton>
+                    </Tooltip>
+                  </TableCell>
                 )}
-              </TableCell>
-              <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                {!item.saleDate && (
-                  <Button size="small" color="error" onClick={() => onSell(item)}>
-                    매도
-                  </Button>
-                )}
-                <Tooltip title="매수 내역 삭제">
-                  <IconButton
-                    size="small"
-                    aria-label="매수 내역 삭제"
-                    onClick={() => onDelete(item)}
-                    sx={{ ml: 0.5 }}
-                  >
-                    <DeleteOutline fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              </TableCell>
-            </TableRow>
-          ))}
+                <TableCell>
+                  {item.saleDate ? (
+                    <Chip size="small" label={`${formatDate(item.saleDate)} 매도`} />
+                  ) : (
+                    <Chip size="small" color="primary" variant="outlined" label="보유 중" />
+                  )}
+                </TableCell>
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                  {!item.saleDate && (
+                    <Button size="small" color="error" onClick={() => onSell(item)}>
+                      매도
+                    </Button>
+                  )}
+                  <Tooltip title="매수 내역 삭제">
+                    <IconButton
+                      size="small"
+                      aria-label="매수 내역 삭제"
+                      onClick={() => onDelete(item)}
+                      sx={{ ml: 0.5 }}
+                    >
+                      <DeleteOutline fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
     </TableContainer>
@@ -552,7 +571,8 @@ function DividendHistoryCard({
     () => (metrics && monthlyItem ? (dividendRecoveryItems([monthlyItem], [metrics])[0] ?? null) : null),
     [monthlyItem, metrics],
   );
-  const months = useMemo(() => data?.months ?? [], [data]);
+  // 1주당 배당은 분할을 반영한 현재 기준
+  const months = useMemo(() => toCurrentDividends(data?.months ?? []), [data]);
   const chartMonths = useMemo(() => fillDividendMonths(months, DIVIDEND_CHART_MONTHS), [months]);
   const trailing = useMemo(
     () => trailingYearDividend(months, dayjs().format('YYYY-MM-DD')),
@@ -714,7 +734,16 @@ function MetricBox({ label, value, sub }: { label: string; value: ReactNode; sub
   );
 }
 
-function PriceChartCard({ security, average }: { security: SecurityInfo; average: number | null }) {
+function PriceChartCard({
+  security,
+  average,
+  splits,
+}: {
+  security: SecurityInfo;
+  average: number | null;
+  /** 분할 이력 (기간 선택과 무관하게 전부) */
+  splits?: StockSplit[];
+}) {
   const [rangeKey, setRangeKey] = useState<(typeof RANGES)[number]['key']>('6M');
   const [interval, setCandleInterval] = useState<CandleInterval>('day');
   const months = RANGES.find((r) => r.key === rangeKey)?.months ?? null;
@@ -724,8 +753,9 @@ function PriceChartCard({ security, average }: { security: SecurityInfo; average
   const from = rawFrom && interval === 'week' ? weekStart(rawFrom) : rawFrom;
   const { data, isLoading, error } = useDailyPrices(security.id, from);
 
-  const prices = data?.prices ?? [];
-  const candles = useMemo(() => toCandles(data?.prices ?? [], interval), [data, interval]);
+  // 응답 가격은 그날의 실제 가격이라 분할을 반영해 그린다
+  const prices = useMemo(() => toCurrentPrices(data?.prices ?? [], data?.splits), [data]);
+  const candles = useMemo(() => toCandles(prices, interval), [prices, interval]);
   const first = prices[0];
   const last = prices[prices.length - 1];
   const change = first && last ? toNumber(last.closingPrice) - toNumber(first.closingPrice) : null;
@@ -802,6 +832,21 @@ function PriceChartCard({ security, average }: { security: SecurityInfo; average
             average={average}
             height={PRICE_CHART_HEIGHT}
           />
+        )}
+        {splits && splits.length > 0 && (
+          <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Typography variant="caption" color="text.secondary">
+              주식 분할
+            </Typography>
+            {splits.map((s) => (
+              <Chip
+                key={s.effectiveDate}
+                size="small"
+                variant="outlined"
+                label={`${formatDate(s.effectiveDate)} · ${splitRatioLabel(s)}`}
+              />
+            ))}
+          </Stack>
         )}
       </CardContent>
     </Card>
