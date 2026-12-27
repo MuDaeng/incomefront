@@ -8,7 +8,8 @@ import type {
   TaxExpenseMode,
   TaxReserveContract,
   TaxReserveExpenseItem,
-  TaxReserveFinancialIncome,
+  TaxReserveFinancialIncomeForecast,
+  TaxReserveFinancialIncomeTaxCalculation,
   TaxReservePeriod,
   TaxReserveResult,
   TaxReserveSetting,
@@ -182,6 +183,8 @@ export interface TaxReserveForm {
   /** 특수고용(노무제공자) 고용·산재보험료를 계약업체가 떼고 입금 */
   laborInsurance: boolean;
   previousYearTax: string;
+  /** 앱에 없는 이자·배당의 연 합계(세전) */
+  otherFinancialIncome: string;
   expenses: ExpenseRow[];
 }
 
@@ -239,6 +242,7 @@ export const emptyTaxReserveForm = (year: number, occupation = ''): TaxReserveFo
   excludeNoBookkeepingPenalty: false,
   laborInsurance: false,
   previousYearTax: '',
+  otherFinancialIncome: '',
   expenses: [],
 });
 
@@ -292,6 +296,7 @@ export function toTaxReserveForm(
     excludeNoBookkeepingPenalty: setting.excludeNoBookkeepingPenalty,
     laborInsurance: setting.laborInsurance,
     previousYearTax: setting.previousYearTax ?? '',
+    otherFinancialIncome: zeroToBlank(setting.otherFinancialIncome ?? '0'),
     expenses: [...expenses]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((e) => newExpenseRow({ name: e.name, kind: e.kind, monthlyAmount: e.monthlyAmount })),
@@ -455,6 +460,7 @@ export function buildTaxReserveRequest(
       hometownDonation: normalizeWon(form.hometownDonation),
       excludeNoBookkeepingPenalty: form.excludeNoBookkeepingPenalty,
       laborInsurance: form.laborInsurance,
+      otherFinancialIncome: normalizeWon(form.otherFinancialIncome),
       previousYearTax: optionalWon(form.previousYearTax),
       expenses: form.expenses.map((e) => ({
         name: e.name.trim(),
@@ -591,11 +597,43 @@ export function expenseRateRows(result: TaxReserveResult): InfoRow[] {
 }
 
 /** 금융소득 카드: 2,000만 원 기준 대비 비율(%, 화면 막대용으로 100을 넘기지 않음)과 원래 비율 */
-export function financialIncomeShare(financial: TaxReserveFinancialIncome): { percent: number; barPercent: number } {
-  const threshold = toNumber(financial.threshold);
-  const percent = threshold > 0 ? (toNumber(financial.krwAmount) / threshold) * 100 : 0;
+export function financialIncomeShare(amount: string, thresholdAmount: string): { percent: number; barPercent: number } {
+  const threshold = toNumber(thresholdAmount);
+  const percent = threshold > 0 ? (toNumber(amount) / threshold) * 100 : 0;
   const safe = Number.isFinite(percent) ? percent : 0;
   return { percent: safe, barPercent: Math.min(100, safe) };
+}
+
+/** 금융소득 연말 예상의 합계에 들어가는 줄. 지난 연도(NONE)는 앞으로 받을 배당이 없어 줄을 뺀다 */
+export function financialIncomeRows(f: TaxReserveFinancialIncomeForecast): InfoRow[] {
+  const expectedLabel = f.expectedBasis === 'FORECAST' ? '연말까지 예상 배당' : '받을 배당 (공시분)';
+  return [
+    { label: '받은 배당', value: formatKrw(f.receivedAmount) },
+    ...(f.expectedBasis === 'NONE' ? [] : [{ label: `+ ${expectedLabel}`, value: formatKrw(f.expectedAmount) }]),
+    { label: '+ 직접 입력', value: formatKrw(f.otherAmount) },
+  ];
+}
+
+/** 금융소득 추가 소득세의 계산 근거 줄. 위에서 아래로 초과분 → 비교과세 → 공제 → 추가 소득세 */
+export function financialIncomeTaxRows(c: TaxReserveFinancialIncomeTaxCalculation, incomeTax: string): InfoRow[] {
+  const rows: [string, string][] = [
+    ['2,000만 원 초과분', c.excessAmount],
+    ['종합과세 과세표준', c.comprehensiveTaxBase],
+    ['(가) 종합과세 세액', c.comprehensiveTax],
+    ['(나) 분리과세 세액', c.separateTax],
+    [`산출세액 (${c.method === 'COMPREHENSIVE' ? '(가)' : '(나)'} 적용)`, c.calculatedTax],
+    ['− 청년창업감면', c.startupReduction],
+    ['− 세액공제', c.appliedTaxCredits],
+    ['해외에서 낸 세금', c.foreignTaxPaid],
+    ['외국납부세액공제 한도', c.foreignTaxCreditLimit],
+    ['− 외국납부세액공제', c.foreignTaxCredit],
+    ['+ 무기장가산세', c.noBookkeepingPenalty],
+    ['= 결정세액 (금융소득 포함)', c.determinedTax],
+    ['− 금융소득이 없을 때 결정세액', c.baseDeterminedTax],
+    ['− 국내에서 원천징수된 세금', c.domesticWithheldTax],
+    ['= 추가 소득세 (0원 미만은 0원)', incomeTax],
+  ];
+  return rows.map(([label, value]) => ({ label, value: formatKrw(value) }));
 }
 
 export interface EvidenceRow {

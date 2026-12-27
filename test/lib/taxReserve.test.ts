@@ -9,7 +9,9 @@ import {
   expenseKindTotals,
   expenseRowsFromFillItems,
   expenseRateRows,
+  financialIncomeRows,
   financialIncomeShare,
+  financialIncomeTaxRows,
   formatRatio,
   hasLaborInsuranceBase,
   laborInsuranceOf,
@@ -25,7 +27,13 @@ import {
   toTaxReserveForm,
   validateTaxReserveForm,
 } from '../../src/lib/taxReserve';
-import { taxReserveContract, taxReserveResult, taxReserveSetting } from '../fixtures';
+import {
+  taxReserveContract,
+  taxReserveForecast,
+  taxReserveForecastOver,
+  taxReserveResult,
+  taxReserveSetting,
+} from '../fixtures';
 
 describe('sanitizeWon', () => {
   it('숫자가 아닌 글자를 지우고 14자리까지만 남긴다', () => {
@@ -459,10 +467,30 @@ describe('결과 표시', () => {
   });
 
   it('금융소득 비율: 막대는 100%에서 멈추고 원래 비율은 그대로', () => {
-    const base = { threshold: '20000000', exceeds: false, missingExchangeRate: false };
-    expect(financialIncomeShare({ ...base, krwAmount: '5000000' })).toEqual({ percent: 25, barPercent: 25 });
-    expect(financialIncomeShare({ ...base, krwAmount: '30000000' })).toEqual({ percent: 150, barPercent: 100 });
-    expect(financialIncomeShare({ ...base, krwAmount: '0' })).toEqual({ percent: 0, barPercent: 0 });
+    expect(financialIncomeShare('5000000', '20000000')).toEqual({ percent: 25, barPercent: 25 });
+    expect(financialIncomeShare('30000000', '20000000')).toEqual({ percent: 150, barPercent: 100 });
+    expect(financialIncomeShare('0', '20000000')).toEqual({ percent: 0, barPercent: 0 });
+  });
+
+  it('금융소득 합계 줄: 지난 연도는 앞으로 받을 배당 줄을 뺀다', () => {
+    expect(financialIncomeRows(taxReserveForecast()).map((r) => r.label)).toEqual([
+      '받은 배당',
+      '+ 연말까지 예상 배당',
+      '+ 직접 입력',
+    ]);
+    expect(financialIncomeRows(taxReserveForecast({ expectedBasis: 'NONE' })).map((r) => r.label)).toEqual([
+      '받은 배당',
+      '+ 직접 입력',
+    ]);
+  });
+
+  it('추가 세금 계산 근거: 산출세액은 적용한 쪽을 밝히고 마지막이 추가 소득세', () => {
+    const { calculation } = taxReserveForecastOver().additionalTax!;
+    const rows = financialIncomeTaxRows(calculation!, '610000');
+    expect(rows).toContainEqual({ label: '산출세액 ((가) 적용)', value: '9,385,360원' });
+    expect(rows.at(-1)).toEqual({ label: '= 추가 소득세 (0원 미만은 0원)', value: '610,000원' });
+    const separate = financialIncomeTaxRows({ ...calculation!, method: 'SEPARATE' }, '0');
+    expect(separate.map((r) => r.label)).toContain('산출세액 ((나) 적용)');
   });
 
   it('계산 근거: 환급이면 이름이 바뀌고 장부 모드 경비 설명이 달라진다', () => {

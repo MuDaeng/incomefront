@@ -3,6 +3,8 @@ import { TaxReservePage } from '../../src/pages/TaxReservePage';
 import {
   expenseSummaryResponse,
   taxReserveContract,
+  taxReserveForecast,
+  taxReserveForecastOver,
   taxReserveResponse,
   taxReserveResult,
   taxReserveSetting,
@@ -114,6 +116,7 @@ describe('TaxReservePage 설정 폼', () => {
       hometownDonation: '0',
       excludeNoBookkeepingPenalty: false,
       laborInsurance: false,
+      otherFinancialIncome: '0',
       previousYearTax: null,
       expenses: [
         { name: '국민연금', kind: 'NATIONAL_PENSION', monthlyAmount: '180000' },
@@ -641,25 +644,138 @@ describe('TaxReservePage 결과', () => {
     expect(screen.queryByRole('table', { name: '계산 근거' })).toBeNull();
   });
 
-  it('금융소득이 기준을 넘으면 경고하고, 환율이 없는 배당이 있으면 알린다', async () => {
-    setup(
-      taxReserveResponse({
-        financialIncome: { krwAmount: '23456789', threshold: '20000000', exceeds: true, missingExchangeRate: true },
-      }),
-    );
-    expect(await screen.findByText('23,456,789원')).toBeInTheDocument();
-    expect(screen.getByText('기준 20,000,000원 대비 117.28%')).toBeInTheDocument();
-    expect(
-      screen.getByText('금융소득이 2,000만 원을 넘어 사업소득과 합산 과세되어 세금이 늘 수 있습니다(이 계산에는 반영되지 않음)'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('환율이 없는 배당이 있어 합계가 작게 나올 수 있습니다.')).toBeInTheDocument();
-  });
+  describe('금융소득 연말 예상', () => {
+    const card = () =>
+      within(screen.getByRole('progressbar', { name: '금융소득 기준 대비' }).closest('.MuiCard-root') as HTMLElement);
+    /** 금융소득 카드의 KeyValue 한 줄에서 라벨 옆 금액 */
+    const valueOf = (label: string) => card().getByText(label).nextElementSibling;
+    const NOT_INCLUDED = /반영하지 않은 것: 배당가산·배당세액공제, 고배당기업 배당 분리과세, 건강보험료/;
 
-  it('기준 이하면 경고 없이 기준 대비 비율만 보여 준다', async () => {
-    setup();
-    expect(await screen.findByText('기준 20,000,000원 대비 25.00%')).toBeInTheDocument();
-    expect(screen.queryByText(/합산 과세되어/)).toBeNull();
-    expect(screen.queryByText(/환율이 없는 배당/)).toBeNull();
+    it('받은 배당 + 예상 배당 + 직접 입력 = 합계와 2,000만 원까지 남은 금액을 보여 준다', async () => {
+      // 기존 합계(financialIncome)는 새 합계와 나란히 보이지 않는다
+      setup(
+        taxReserveResponse({
+          financialIncome: { krwAmount: '4444444', threshold: '20000000', exceeds: false, missingExchangeRate: false },
+        }),
+      );
+      expect(await screen.findByText(`${THIS_YEAR}년 금융소득 연말 예상 (세전)`)).toBeInTheDocument();
+      expect(valueOf('받은 배당')).toHaveTextContent('3,000,000원');
+      expect(valueOf('+ 연말까지 예상 배당')).toHaveTextContent('2,000,000원');
+      expect(valueOf('+ 직접 입력')).toHaveTextContent('0원');
+      expect(valueOf('= 합계')).toHaveTextContent('5,000,000원');
+      expect(screen.getByText('2,000만 원까지 15,000,000원 남았습니다.')).toBeInTheDocument();
+      expect(screen.getByText('기준 20,000,000원 대비 25.00%')).toBeInTheDocument();
+      expect(screen.getByRole('progressbar', { name: '금융소득 기준 대비' })).toHaveAttribute('aria-valuenow', '25');
+      expect(screen.queryByText('4,444,444원')).toBeNull();
+      expect(screen.queryByText('추가 세금 (추정)')).toBeNull();
+      expect(screen.queryByText(/합산 과세되어/)).toBeNull();
+      expect(screen.queryByText(/환율이 없는 배당/)).toBeNull();
+    });
+
+    it('넘으면 추가 세금·모을 금액·계산 근거와 반영하지 않은 것을 보여 준다', async () => {
+      setup(taxReserveResponse({ financialIncomeForecast: taxReserveForecastOver() }));
+      expect(await screen.findByText('2,000만 원을 12,100,000원 넘었습니다.')).toBeInTheDocument();
+      expect(valueOf('소득세')).toHaveTextContent('610,000원');
+      expect(valueOf('지방소득세')).toHaveTextContent('61,000원');
+      expect(valueOf('합계')).toHaveTextContent('671,000원');
+      expect(valueOf('추가로 모을 금액')).toHaveTextContent('671,000원');
+      expect(valueOf('한 달에 (5개월)')).toHaveTextContent('134,200원');
+      expect(screen.getByText('위의 월 적립액과 월 남는 돈에는 이 금액이 들어 있지 않습니다.')).toBeInTheDocument();
+      expect(screen.getByText(NOT_INCLUDED)).toHaveTextContent('추정치이니 신고 전에 홈택스에서 확인하세요.');
+      expect(screen.queryByText(/5월 환급 예상액으로 먼저/)).toBeNull();
+
+      const toggle = screen.getByRole('button', { name: '추가 세금 계산 근거' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(valueOf('산출세액 ((가) 적용)')).toHaveTextContent('9,385,360원');
+      expect(valueOf('− 외국납부세액공제')).toHaveTextContent('750,000원');
+      expect(valueOf('= 추가 소득세 (0원 미만은 0원)')).toHaveTextContent('610,000원');
+    });
+
+    it('환급 예상으로 모을 금액이 줄면 이유를 알리고, 지난 연도처럼 월 금액이 없으면 그 줄을 뺀다', async () => {
+      setup(
+        taxReserveResponse({
+          financialIncomeForecast: taxReserveForecastOver({
+            reserveAmount: '100000',
+            remainingMonths: 0,
+            monthlyReserve: null,
+          }),
+        }),
+      );
+      expect(await screen.findByText('5월 환급 예상액으로 먼저 낼 수 있는 만큼은 모을 금액에서 뺐습니다.')).toBeInTheDocument();
+      expect(screen.queryByText(/^한 달에/)).toBeNull();
+    });
+
+    it.each([
+      [{ setting: null, result: null }, '설정을 저장하면 추가 세금을 계산합니다.'],
+      [{ result: null }, '이 연도와 겹치는 계약을 저장하면 추가 세금을 계산합니다.'],
+    ])('넘었지만 추가 세금을 계산하지 못하면 이유를 알린다 (%o)', async (overrides, message) => {
+      setup(
+        taxReserveResponse({
+          ...overrides,
+          financialIncomeForecast: { ...taxReserveForecastOver(), additionalTax: null },
+        }),
+      );
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.queryByText('추가 세금 (추정)')).toBeNull();
+    });
+
+    it.each([
+      ['ANNOUNCED', '+ 받을 배당 (공시분)', `${THIS_YEAR}년은 공시된 배당만 더했습니다.`],
+      ['FORECAST_FAILED', '+ 받을 배당 (공시분)', '배당을 추정하지 못해 공시된 배당만 더했습니다.'],
+      ['NONE', null, '지난 연도는 받은 배당과 직접 입력한 금액만 더했습니다.'],
+    ] as const)('예상 기준 %s이면 그에 맞게 안내한다', async (expectedBasis, label, note) => {
+      setup(taxReserveResponse({ financialIncomeForecast: taxReserveForecast({ expectedBasis, missingExchangeRate: true }) }));
+      expect(await screen.findByText((text) => text.includes(note))).toBeInTheDocument();
+      if (label) expect(screen.getByText(label)).toBeInTheDocument();
+      else expect(screen.queryByText(/^\+ (연말까지|받을)/)).toBeNull();
+      expect(screen.getByText('환율이 없는 배당이 있어 합계가 작게 나올 수 있습니다.')).toBeInTheDocument();
+    });
+
+    it('그 밖의 이자·배당을 저장된 값으로 채우고, 고쳐서 보낸다', async () => {
+      setup(taxReserveResponse({ setting: taxReserveSetting({ otherFinancialIncome: '1200000' }) }));
+      const field = await screen.findByLabelText('그 밖의 이자·배당 (연간, 세전)');
+      expect(field).toHaveValue('1200000');
+      expect(screen.getByText(/앱에 등록한 종목의 배당은 자동으로 더하니 넣지 마세요/)).toBeInTheDocument();
+
+      fireEvent.change(field, { target: { value: '2,500,000' } });
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+      expect(requestCalls('PUT', '/tax-reserve')[0].body).toMatchObject({ otherFinancialIncome: '2500000' });
+    });
+
+    describe('연말 예상을 주지 않는 서버(배포 전)', () => {
+      const old = (overrides: Partial<TaxReserveResponse> = {}) => {
+        const setting = taxReserveSetting();
+        delete setting.otherFinancialIncome;
+        return taxReserveResponse({ setting, financialIncomeForecast: undefined, ...overrides });
+      };
+
+      it('기존 금융소득 합계와 경고를 보여 준다', async () => {
+        setup(
+          old({
+            financialIncome: { krwAmount: '23456789', threshold: '20000000', exceeds: true, missingExchangeRate: true },
+          }),
+        );
+        expect(await screen.findByText(`${THIS_YEAR}년 금융소득 (과세 배당, 세전)`)).toBeInTheDocument();
+        expect(screen.getByText('23,456,789원')).toBeInTheDocument();
+        expect(screen.getByText('기준 20,000,000원 대비 117.28%')).toBeInTheDocument();
+        expect(
+          screen.getByText('금융소득이 2,000만 원을 넘어 사업소득과 합산 과세되어 세금이 늘 수 있습니다(이 계산에는 반영되지 않음)'),
+        ).toBeInTheDocument();
+        expect(screen.getByText('환율이 없는 배당이 있어 합계가 작게 나올 수 있습니다.')).toBeInTheDocument();
+      });
+
+      it('이자·배당 입력칸을 숨기고 그 값을 보내지 않는다', async () => {
+        setup(old());
+        await screen.findByLabelText(/계약 1 월 계약금/);
+        expect(screen.queryByLabelText('그 밖의 이자·배당 (연간, 세전)')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: '저장' }));
+        await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+        expect(requestCalls('PUT', '/tax-reserve')[0].body).not.toHaveProperty('otherFinancialIncome');
+      });
+    });
   });
 
   it('하단에 추정치 안내를 보여 준다', async () => {
@@ -900,15 +1016,15 @@ describe('TaxReservePage 연도', () => {
         result: taxReserveResult({
           periods: [{ ...taxReserveResult().periods[0], monthlyRemaining: '1111111' }],
         }),
-        financialIncome: { krwAmount: '9999999', threshold: '20000000', exceeds: false, missingExchangeRate: false },
+        financialIncomeForecast: taxReserveForecast({ totalAmount: '9999999', receivedAmount: '9999999' }),
       },
     });
-    expect(await screen.findByText(`${THIS_YEAR}년 금융소득 (과세 배당, 세전)`)).toBeInTheDocument();
+    expect(await screen.findByText(`${THIS_YEAR}년 금융소득 연말 예상 (세전)`)).toBeInTheDocument();
     expect(screen.queryByText('1,111,111원')).toBeNull();
 
     selectOption('연도', `${PREV}년`);
-    expect(await screen.findByText(`${PREV}년 금융소득 (과세 배당, 세전)`)).toBeInTheDocument();
-    expect(screen.getByText('9,999,999원')).toBeInTheDocument();
+    expect(await screen.findByText(`${PREV}년 금융소득 연말 예상 (세전)`)).toBeInTheDocument();
+    expect(screen.getAllByText('9,999,999원').length).toBeGreaterThan(0);
     expect(screen.getAllByText('1,111,111원').length).toBeGreaterThan(0);
     expect(screen.queryAllByRole('combobox', { name: '연도' })).toHaveLength(1);
   });

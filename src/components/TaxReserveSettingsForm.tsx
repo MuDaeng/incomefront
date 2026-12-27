@@ -93,11 +93,15 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
   const bookMode = form.expenseMode === 'BOOK';
   const estimatedPreviousTax = data.previousYearEstimatedTax;
   const contractRevenue = data.previousYearContractRevenue;
+  // 연말 예상을 모르는 서버(배포 전)는 입력값을 저장하지 못하므로 칸을 숨긴다
+  const supportsOtherIncome = data.financialIncomeForecast !== undefined;
 
   const save = () => {
     setSubmitted(true);
     const built = buildTaxReserveRequest(form, year);
     if (!built.ok) return;
+    // 입력칸을 보이지 않는 서버에는 보내지 않는다 (생략하면 저장값 유지)
+    if (!supportsOtherIncome) delete built.body.otherFinancialIncome;
     update.mutate(built.body, {
       onSuccess: (saved) => {
         setForm(toTaxReserveForm(saved.setting, saved.contracts, saved.expenses, year, saved.occupations[0]?.code ?? ''));
@@ -429,6 +433,20 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
           />
         </Box>
       </Section>
+
+      {supportsOtherIncome && (
+        <Section title="6. 이자·배당 (선택)">
+          <Box sx={{ maxWidth: 360 }}>
+            <WonField
+              label="그 밖의 이자·배당 (연간, 세전)"
+              value={form.otherFinancialIncome}
+              onValueChange={(v) => set('otherFinancialIncome', v)}
+              disabled={pending}
+              helperText="예금 이자처럼 앱에 없는 금융소득의 1년 합계입니다. 앱에 등록한 종목의 배당은 자동으로 더하니 넣지 마세요."
+            />
+          </Box>
+        </Section>
+      )}
 
       <Section title="월 지출 항목">
         <Stack spacing={2}>

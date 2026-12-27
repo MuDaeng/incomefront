@@ -1027,6 +1027,8 @@ export interface TaxReserveSetting {
   excludeNoBookkeepingPenalty: boolean;
   /** 특수고용(노무제공자) 고용·산재보험료를 계약업체가 떼고 입금 (계약별 월 보험료는 contracts) */
   laborInsurance: boolean;
+  /** 앱에 없는 이자·배당의 연 합계(세전). 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  otherFinancialIncome?: string;
 }
 
 /** 계약 한 건: 이 기간 동안 매달 같은 계약금(공급가액). 한 해에 금액이 다른 계약이 여러 개일 수 있다 */
@@ -1144,6 +1146,65 @@ export interface TaxReserveFinancialIncome {
   missingExchangeRate: boolean;
 }
 
+/** 연말까지 받을 배당의 기준: 공시+추정(올해), 공시만(내년 이후), 추정 실패라 공시만(올해), 없음(지난 연도) */
+export type ExpectedDividendBasis = 'FORECAST' | 'ANNOUNCED' | 'FORECAST_FAILED' | 'NONE';
+
+/** 금융소득 추가 세금의 계산 근거 */
+export interface TaxReserveFinancialIncomeTaxCalculation {
+  /** 2,000만 원 초과분 */
+  excessAmount: string;
+  /** (가) 종합과세의 과세표준 */
+  comprehensiveTaxBase: string;
+  /** (가) 종합과세 세액 */
+  comprehensiveTax: string;
+  /** (나) 분리과세 세액 */
+  separateTax: string;
+  /** 산출세액으로 쓴 쪽: (가)=COMPREHENSIVE, (나)=SEPARATE */
+  method: 'COMPREHENSIVE' | 'SEPARATE';
+  calculatedTax: string;
+  startupReduction: string;
+  appliedTaxCredits: string;
+  foreignTaxPaid: string;
+  foreignTaxCreditLimit: string;
+  foreignTaxCredit: string;
+  noBookkeepingPenalty: string;
+  determinedTax: string;
+  /** 금융소득이 없을 때의 결정세액 */
+  baseDeterminedTax: string;
+  domesticWithheldTax: string;
+}
+
+/** 금융소득 때문에 더 낼 세금 (추정치). 월 적립액(result)에는 들어 있지 않다 */
+export interface TaxReserveFinancialIncomeTax {
+  incomeTax: string;
+  localTax: string;
+  totalAmount: string;
+  /** 추가로 모을 금액 (환급 예상이 있으면 그만큼 뺀다) */
+  reserveAmount: string;
+  /** 올해는 이번 달 포함 12월까지, 지난 연도 0, 내년 이후 12 */
+  remainingMonths: number;
+  /** 지난 연도는 null */
+  monthlyReserve: string | null;
+  /** 2,000만 원 이하면 null */
+  calculation: TaxReserveFinancialIncomeTaxCalculation | null;
+}
+
+/** 금융소득(이자·배당) 연말 예상 */
+export interface TaxReserveFinancialIncomeForecast {
+  receivedAmount: string;
+  expectedAmount: string;
+  expectedBasis: ExpectedDividendBasis;
+  otherAmount: string;
+  /** received + expected + other */
+  totalAmount: string;
+  foreignAmount: string;
+  threshold: string;
+  exceedsThreshold: boolean;
+  missingExchangeRate: boolean;
+  /** 설정이 없거나 result가 null이면 null */
+  additionalTax: TaxReserveFinancialIncomeTax | null;
+}
+
 export interface TaxReserveOccupation {
   code: string;
   label: string;
@@ -1164,7 +1225,10 @@ export interface TaxReserveResponse {
   previousYearEstimatedTax: string | null;
   /** year−1에 저장한 계약으로 계산한 그해 수입(Σ 월 계약금 × year−1 안의 개월 수, 원 단위 정수 문자열). year−1 설정이 없어도 계약이 있으면 값이 나오고, year−1 계약이 없으면 null. 계산에는 쓰이지 않고 "전년도 계약으로 불러오기" 버튼으로 직전연도 수입금액 칸에 넣는 용도 */
   previousYearContractRevenue: string | null;
+  /** 지급·공시된 배당까지만의 합계. financialIncomeForecast를 모르는 서버에서만 화면에 쓴다 */
   financialIncome: TaxReserveFinancialIncome;
+  /** 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  financialIncomeForecast?: TaxReserveFinancialIncomeForecast;
 }
 
 export interface TaxReserveExpenseRequest {
@@ -1198,6 +1262,8 @@ export interface UpdateTaxReserveRequest {
   hometownDonation: string;
   excludeNoBookkeepingPenalty: boolean;
   laborInsurance: boolean;
+  /** 0 이상 정수 문자열. 생략하면 저장값 유지 */
+  otherFinancialIncome?: string;
   previousYearTax: string | null;
   expenses: TaxReserveExpenseRequest[];
 }

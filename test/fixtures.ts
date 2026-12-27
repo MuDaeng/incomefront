@@ -27,6 +27,8 @@ import type {
   RequestLogItem,
   StockSplit,
   TaxReserveContract,
+  TaxReserveFinancialIncomeForecast,
+  TaxReserveFinancialIncomeTax,
   TaxReserveResponse,
   TaxReserveResult,
   TaxReserveSetting,
@@ -629,6 +631,7 @@ export const taxReserveSetting = (overrides: Partial<TaxReserveSetting> = {}): T
   electronicFiling: true,
   excludeNoBookkeepingPenalty: false,
   laborInsurance: false,
+  otherFinancialIncome: '0',
   ...overrides,
 });
 
@@ -717,6 +720,70 @@ export const taxReserveResult = (overrides: Partial<TaxReserveResult> = {}): Tax
   ...overrides,
 });
 
+/** 금융소득 연말 예상: 받은 배당 300만 + 예상 200만, 기준 이하라 추가 세금 0 */
+export const taxReserveForecast = (
+  overrides: Partial<TaxReserveFinancialIncomeForecast> = {},
+): TaxReserveFinancialIncomeForecast => ({
+  receivedAmount: '3000000',
+  expectedAmount: '2000000',
+  expectedBasis: 'FORECAST',
+  otherAmount: '0',
+  totalAmount: '5000000',
+  foreignAmount: '1000000',
+  threshold: '20000000',
+  exceedsThreshold: false,
+  missingExchangeRate: false,
+  additionalTax: {
+    incomeTax: '0',
+    localTax: '0',
+    totalAmount: '0',
+    reserveAmount: '0',
+    remainingMonths: 5,
+    monthlyReserve: '0',
+    calculation: null,
+  },
+  ...overrides,
+});
+
+/** 2,000만 원을 넘은 연말 예상: 합계 3,210만 원과 추가 세금. 금액은 화면에서 서로 헷갈리지 않게 겹치지 않는 값이다 */
+export const taxReserveForecastOver = (
+  additionalTax: Partial<TaxReserveFinancialIncomeTax> = {},
+): TaxReserveFinancialIncomeForecast =>
+  taxReserveForecast({
+    receivedAmount: '18000000',
+    expectedAmount: '9100000',
+    otherAmount: '5000000',
+    totalAmount: '32100000',
+    foreignAmount: '6000000',
+    exceedsThreshold: true,
+    additionalTax: {
+      incomeTax: '610000',
+      localTax: '61000',
+      totalAmount: '671000',
+      reserveAmount: '671000',
+      remainingMonths: 5,
+      monthlyReserve: '134200',
+      calculation: {
+        excessAmount: '12100000',
+        comprehensiveTaxBase: '51439000',
+        comprehensiveTax: '9385360',
+        separateTax: '9134850',
+        method: 'COMPREHENSIVE',
+        calculatedTax: '9385360',
+        startupReduction: '0',
+        appliedTaxCredits: '92000',
+        foreignTaxPaid: '900000',
+        foreignTaxCreditLimit: '750000',
+        foreignTaxCredit: '750000',
+        noBookkeepingPenalty: '0',
+        determinedTax: '8543360',
+        baseDeterminedTax: '4550850',
+        domesticWithheldTax: '3654000',
+      },
+      ...additionalTax,
+    },
+  });
+
 /** 계약 한 건. 고용·산재보험료는 기본 0 */
 export const taxReserveContract = (
   contract: Pick<TaxReserveContract, 'start' | 'end' | 'monthlyAmount'> & Partial<TaxReserveContract>,
@@ -741,6 +808,7 @@ export const taxReserveResponse = (overrides: Partial<TaxReserveResponse> = {}):
   previousYearEstimatedTax: '1234567',
   previousYearContractRevenue: '84000000',
   financialIncome: { krwAmount: '5000000', threshold: '20000000', exceeds: false, missingExchangeRate: false },
+  financialIncomeForecast: taxReserveForecast(),
   ...overrides,
 });
 

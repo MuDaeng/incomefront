@@ -1,10 +1,7 @@
 import {
-  Alert,
   Box,
   Card,
   CardContent,
-  Chip,
-  LinearProgress,
   Stack,
   Table,
   TableBody,
@@ -15,18 +12,18 @@ import {
   Typography,
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
-import type { TaxReserveFinancialIncome, TaxReservePeriod, TaxReserveResponse, TaxReserveResult } from '../api/types';
+import type { TaxReservePeriod, TaxReserveResponse, TaxReserveResult } from '../api/types';
 import {
   cashFlowRows,
   evidenceRows,
   expenseKindLabel,
   expenseKindTotals,
-  financialIncomeShare,
   periodLabel,
 } from '../lib/taxReserve';
-import { formatKrw, formatPercent, toNumber } from '../lib/format';
+import { formatKrw, toNumber } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import { EmptyState, KeyValue } from './common';
+import { TaxReserveFinancialIncomeCard } from './TaxReserveFinancialIncomeCard';
 
 /** 계약 구간 하나의 월 현금흐름: 월 입금액 − 적립 − 지출 = 월 남는 돈(투자 가능액) */
 function PeriodCard({ period, result }: { period: TaxReservePeriod; result: TaxReserveResult }) {
@@ -134,46 +131,6 @@ function Evidence({ result, excludePenalty }: { result: TaxReserveResult; exclud
   );
 }
 
-/** 그해 과세 배당이 금융소득 종합과세 기준(2,000만 원)에 얼마나 다가갔는지 */
-function FinancialIncomeCard({ financial, year }: { financial: TaxReserveFinancialIncome; year: number }) {
-  const { percent, barPercent } = financialIncomeShare(financial);
-  return (
-    <Card>
-      <CardContent>
-        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 2 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-            {year}년 금융소득 (과세 배당, 세전)
-          </Typography>
-          <Chip size="small" label={`기준 ${formatKrw(financial.threshold)} 대비 ${formatPercent(percent)}`} />
-        </Stack>
-        <Typography variant="h5" sx={{ mt: 1, fontVariantNumeric: 'tabular-nums' }}>
-          {formatKrw(financial.krwAmount)}
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          지급 예정 배당 포함, 일반 계좌의 과세 배당만 합산합니다.
-        </Typography>
-        <LinearProgress
-          variant="determinate"
-          value={barPercent}
-          color={financial.exceeds ? 'warning' : 'primary'}
-          sx={{ mt: 1.5, height: 8, borderRadius: 4 }}
-          aria-label="금융소득 기준 대비"
-        />
-        {financial.exceeds && (
-          <Alert severity="warning" sx={{ mt: 1.5 }}>
-            금융소득이 2,000만 원을 넘어 사업소득과 합산 과세되어 세금이 늘 수 있습니다(이 계산에는 반영되지 않음)
-          </Alert>
-        )}
-        {financial.missingExchangeRate && (
-          <Alert severity="info" sx={{ mt: 1.5 }}>
-            환율이 없는 배당이 있어 합계가 작게 나올 수 있습니다.
-          </Alert>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
 /** 선택한 연도 응답(data)의 계산 결과: 월 현금흐름, 계산 근거, 금융소득 */
 export function TaxReserveResultSection({ data }: { data: TaxReserveResponse }) {
   return (
@@ -191,7 +148,7 @@ export function TaxReserveResultSection({ data }: { data: TaxReserveResponse }) 
           <EmptyState title="설정을 저장하거나 계약 기간이 이 연도와 겹치는지 확인하세요" />
         </Card>
       )}
-      <FinancialIncomeCard financial={data.financialIncome} year={data.year} />
+      <TaxReserveFinancialIncomeCard data={data} />
     </Stack>
   );
 }
