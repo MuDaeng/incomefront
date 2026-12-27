@@ -18,6 +18,7 @@
 | 월별 내역 (기본) | 쿼리 없음 | "지급 예정" 카드, 월별 차트, 월별 아코디언 |
 | 배당금 순위 | `?tab=ranking` | `DividendRankingTable` |
 | 배당 지표 | `?tab=metrics` | `DividendMetricsSection` + `DividendRecoveryCard` |
+| 예상 | `?tab=forecast` | `DividendForecastSection` (목표 카드, 12개월 합계, 월별 차트·종목 목록) |
 
 - 탭은 `useTabParam`(`./common.md`)이 URL 쿼리로 관리하고 기본 탭은 키를 지운다. 열린 탭만 렌더하므로 `/balance/dividend-metrics`와 `/balance/monthly`는 배당 지표 탭을 열 때만 호출한다.
 - "지급 예정" 카드(`scheduled`)는 월별 내역 탭 맨 위와 카드 하단 줄에 나온다.
@@ -47,6 +48,23 @@
   - 종목 상세의 `DividendHistoryCard` 지표 상자 (`./security-detail.md`)
 - `growthBasis`가 `PER_PAYMENT`이면 상세 상자에 `growthBasisNote`로 "상장 1년 미만 · 회당 평균 a → b"를, `DividendMetricsSection`에는 "회당 평균" 설명을 붙인다.
 - helper는 `src/lib/dividendMetrics.ts`. 부호 없는 퍼센트는 `formatPercent`.
+
+## 예상 탭 (`DividendForecastSection`)
+
+- `GET /balance/dividend-forecast?accountId` (`useDividendForecast`, 키는 `['balance']` 아래라 매수·매도·분할·비과세 변경 때 다시 받는다). 이번 달부터 12개월이고 페이지 기간과 무관하다. 계산 규칙과 필드는 `../../../income/docs/api/dividends.md`.
+- 위에서부터: 월 배당 목표 카드, "추정은 … 다를 수 있어요" 안내, 카드 둘("12개월 합계"(토글을 따름, 받음·확정·추정 내역) · "세후 월평균"(항상 세후)), 월별 누적 막대(`FORECAST_COLORS`, 추정은 옅게), "달별 종목" 아코디언 12개, "추정에서 뺀 종목".
+- 세후의 상태별 금액은 서버에 없어 `items`의 `afterTaxKrwAmount`를 더한다 (`forecastAmounts`, `src/lib/dividendForecast.ts`).
+- 아코디언은 배당이 있는 첫 달만 처음에 펼친다. 표의 열은 종목 · 상태 칩(받음/확정/추정) · 지급일(추정은 "예상 1월 15일쯤") · 주당 배당금(종목 통화) · 수량 · 금액(원화, 토글을 따름). 배당락일은 보이지 않는다.
+- 12개월 동안 배당이 없으면(보유가 없을 때 포함) 빈 안내만 보이고, 뺀 종목이 있으면 그 카드는 남는다.
+- 오류는 `ErrorAlert` + 다시 시도. 환율이 없는 404는 서버 문구 그대로, 아직 배포 전 서버의 404(`Cannot GET …`)는 "준비 중" 문구로 바꾼다 (`forecastError`).
+
+## 월 배당 목표 (`DividendGoalCard`)
+
+- `GET /dividend-goal`, `PUT /dividend-goal { monthlyAmount }` (null이면 삭제). 예상 탭에서는 설정·수정(`DividendGoalDialog`, 1원 이상 12자리까지)·삭제(`ConfirmDeleteDialog`)를 하고, 대시보드(`./dashboard.md`)에서는 예상 탭 링크만 있다.
+- 달성률 = `afterTaxMonthlyAverage` ÷ 목표 (`goalProgress`, 소수 1자리 아래 버림). 목표는 전체 계좌 기준이라 계좌 필터를 골라도 `accountId` 없이 부른 예상 배당으로 계산한다.
+- 목표액, 예상 월평균(세후), 모자라는 금액(넘으면 "넘는 금액"과 "목표 달성" 칩), 진행 막대(100%에서 멈춤)를 보인다.
+- 목표가 없으면 한 줄 안내와 "목표 정하기"만 보이고 예상 배당을 부르지 않는다.
+- `GET /dividend-goal`이 404(배포 전 서버)면 카드를 숨긴다. 예상 배당만 실패하면 목표액과 수정·삭제는 남고 그 아래에 오류를 보인다.
 
 ## 배당으로 원금 회복 (`DividendRecoveryCard`)
 

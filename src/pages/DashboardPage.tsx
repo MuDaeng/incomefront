@@ -35,6 +35,7 @@ import {
   ProfitText,
   StatCard,
 } from '../components/common';
+import { DividendGoalCard } from '../components/DividendGoalCard';
 import { useLayout } from '../components/Layout';
 import { AccountAmountChips } from '../components/SecurityCompanySelect';
 import { SecurityLabel } from '../components/SecurityLabel';
@@ -145,6 +146,12 @@ export function DashboardPage() {
             />
           )}
         </Card>
+        {/* 목표는 전체 계좌 기준이라 고른 계좌에 보유 종목이 없어도 보인다 */}
+        {accountId !== undefined && (
+          <Box sx={{ mt: 2 }}>
+            <DividendGoalCard />
+          </Box>
+        )}
       </>
     );
   }
@@ -266,6 +273,9 @@ export function DashboardPage() {
           />
         </Grid>
       </Grid>
+
+      {/* 잔고와 따로 불러온다 (예상 배당 계산이 느리거나 실패해도 잔고 화면은 그대로) */}
+      <DividendGoalCard />
 
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, lg: 4 }}>

@@ -1,4 +1,4 @@
-import type { MonthlyExpenseKind } from '../api/types';
+import type { DividendForecastType, MonthlyExpenseKind } from '../api/types';
 
 /** 차트 공통 색상 (라이트/다크 모두에서 구분되는 톤) */
 export const CHART_COLORS = [
@@ -20,6 +20,13 @@ export const REALIZED_COLOR = CHART_COLORS[2];
 /** 자산 구성 카드 원금 탭: 실제 원금 / 세후 배당금 */
 export const PRINCIPAL_COLOR = CHART_COLORS[2];
 export const DIVIDEND_COLOR = CHART_COLORS[1];
+
+/** 예상 배당 월별 막대: 상태별 색 (시장 색과 따로), 추정은 확정 색을 옅게 */
+export const FORECAST_COLORS: Record<DividendForecastType, string> = {
+  PAID: CHART_COLORS[0],
+  CONFIRMED: CHART_COLORS[2],
+  ESTIMATED: `${CHART_COLORS[2]}66`,
+};
 
 /** 지출 내역 월별 막대: 종류별 색 (빨강은 시장 색이라 쓰지 않는다) */
 export const EXPENSE_KIND_COLORS: Record<MonthlyExpenseKind, string> = {

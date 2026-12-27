@@ -42,6 +42,7 @@ import {
 } from '../components/common';
 import { BarChartSkeleton, CardSkeleton, RowsSkeleton, SkeletonArea, StatCardSkeleton } from '../components/skeletons';
 import { DateRange, DateRangeBar, PRESETS } from '../components/DateRangeBar';
+import { DividendForecastSection } from '../components/DividendForecastSection';
 import { DividendMetricsSection } from '../components/DividendMetricsSection';
 import { DividendRankingTable } from '../components/DividendRankingTable';
 import { SecurityLabel } from '../components/SecurityLabel';
@@ -67,7 +68,7 @@ import {
   toNumber,
 } from '../lib/format';
 
-const TABS = ['monthly', 'ranking', 'metrics'] as const;
+const TABS = ['monthly', 'ranking', 'metrics', 'forecast'] as const;
 type DividendTab = (typeof TABS)[number];
 
 const PRESET_LIST = [
@@ -223,6 +224,7 @@ export function DividendsPage() {
             <Tab value="monthly" label="월별 내역" />
             <Tab value="ranking" label="배당금 순위" />
             <Tab value="metrics" label="배당 지표" />
+            <Tab value="forecast" label="예상" />
           </Tabs>
         </Box>
       </Card>
@@ -255,6 +257,8 @@ export function DividendsPage() {
         {tab === 'ranking' && data && <RankingTab data={data} taxMode={taxMode} accountId={accountId} />}
         {/* 배당 지표는 오늘 기준이라 기간 필터·배당 내역 조회와 무관하다 */}
         {tab === 'metrics' && <DividendMetricsSection accountId={accountId} />}
+        {/* 예상은 이번 달부터 12개월이라 역시 기간 필터와 무관하다 */}
+        {tab === 'forecast' && <DividendForecastSection accountId={accountId} taxMode={taxMode} />}
       </Box>
     </>
   );

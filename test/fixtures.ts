@@ -4,6 +4,10 @@
  */
 import type {
   Account,
+  DividendForecastItem,
+  DividendForecastMonth,
+  DividendForecastResponse,
+  DividendForecastSummary,
   DividendHistoryResponse,
   DividendItem,
   DividendMetricsItem,
@@ -124,6 +128,86 @@ export const scheduledDividends = () => ({
     }),
   ],
 });
+
+export const forecastItem = (overrides: Partial<DividendForecastItem> = {}): DividendForecastItem => ({
+  securityId: 'KR7005930003',
+  symbol: '005930',
+  name: '삼성전자',
+  currency: 'KRW',
+  type: 'PAID',
+  paymentDate: '2026-12-18',
+  exDividendDate: '2026-11-27',
+  dividendPerShare: '361',
+  quantity: '100',
+  krwAmount: '36100',
+  afterTaxKrwAmount: '30541',
+  ...overrides,
+});
+
+/** 받음(12월 삼성전자) 36,100 / 확정(1월 리얼티 인컴) 20,000 / 추정(1월 SK하이닉스) 10,000 */
+const forecastItems = () => [
+  forecastItem(),
+  forecastItem({
+    securityId: 'US7561091049',
+    symbol: 'O',
+    name: '리얼티 인컴',
+    currency: 'USD',
+    type: 'CONFIRMED',
+    paymentDate: '2027-01-14',
+    dividendPerShare: '0.264000',
+    quantity: '55',
+    krwAmount: '20000',
+    afterTaxKrwAmount: '17000',
+  }),
+  forecastItem({
+    securityId: 'KR7000660001',
+    symbol: '000660',
+    name: 'SK하이닉스',
+    type: 'ESTIMATED',
+    paymentDate: '2027-01-15',
+    exDividendDate: null,
+    dividendPerShare: '375',
+    quantity: '27',
+    krwAmount: '10000',
+    afterTaxKrwAmount: '8460',
+  }),
+];
+
+const forecastSummary = (items: DividendForecastItem[]): DividendForecastSummary => {
+  const sum = (list: DividendForecastItem[], key: 'krwAmount' | 'afterTaxKrwAmount' = 'krwAmount') =>
+    String(list.reduce((total, i) => total + Number(i[key]), 0));
+  return {
+    paidKrwAmount: sum(items.filter((i) => i.type === 'PAID')),
+    confirmedKrwAmount: sum(items.filter((i) => i.type === 'CONFIRMED')),
+    estimatedKrwAmount: sum(items.filter((i) => i.type === 'ESTIMATED')),
+    krwAmount: sum(items),
+    afterTaxKrwAmount: sum(items, 'afterTaxKrwAmount'),
+  };
+};
+
+/** 2026-12 ~ 2027-11 예상 배당. 합계는 items로 계산한다 (기본 항목: 세전 66,100 / 세후 56,001 / 세후 월평균 4,666) */
+export const dividendForecast = (
+  items: DividendForecastItem[] = forecastItems(),
+  overrides: Partial<DividendForecastResponse> = {},
+): DividendForecastResponse => {
+  const months: DividendForecastMonth[] = Array.from({ length: 12 }, (_, i) => {
+    const month = new Date(Date.UTC(2026, 11 + i, 1)).toISOString().slice(0, 7);
+    const monthItems = items.filter((item) => item.paymentDate.startsWith(month));
+    return { month, ...forecastSummary(monthItems), items: monthItems };
+  });
+  const total = forecastSummary(items);
+  return {
+    from: '2026-12',
+    to: '2027-11',
+    fromDate: '2026-12-01',
+    toDate: '2027-11-30',
+    months,
+    total,
+    afterTaxMonthlyAverage: String(Math.trunc(Number(total.afterTaxKrwAmount) / 12)),
+    excludedSecurities: [],
+    ...overrides,
+  };
+};
 
 /** 배당 지표 종목: 연배당 6,000원, 원금 100,000원. 종가가 없어 평가금액·배당률은 null */
 export const dividendMetricsItem = (overrides: Partial<DividendMetricsItem> = {}): DividendMetricsItem => ({

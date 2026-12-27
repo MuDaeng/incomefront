@@ -25,6 +25,8 @@ import type {
   CreateAccountRequest,
   DailyPriceResponse,
   DeletePurchaseRequest,
+  DividendForecastResponse,
+  DividendGoal,
   DividendHistoryResponse,
   DividendMetricsResponse,
   ExpenseSummaryResponse,
@@ -81,6 +83,10 @@ export const queryKeys = {
     [...BALANCE_KEY, 'monthly', from, to, accountId ?? null] as const,
   dividendMetrics: (accountId?: number) =>
     [...BALANCE_KEY, 'dividend-metrics', accountId ?? null] as const,
+  dividendForecast: (accountId?: number) =>
+    [...BALANCE_KEY, 'dividend-forecast', accountId ?? null] as const,
+  /** 월 배당 목표 (잔고와 무관) */
+  dividendGoal: ['dividend-goal'] as const,
   /** 매도 기록이 바뀌면 함께 다시 받도록 balance prefix 아래에 둔다 */
   capitalGains: (year: number) => [...BALANCE_KEY, 'capital-gains', year] as const,
   /** 내 계좌 목록. 매수 등록·일괄등록이 계좌를 새로 만들 수 있어 balance prefix 아래에 둔다 */
@@ -161,6 +167,35 @@ export const useDividendMetrics = (accountId?: number) =>
       }),
     placeholderData: keepPreviousData,
   });
+
+/** 이번 달부터 12개월 예상 배당. accountId를 주면 그 계좌만. enabled=false면 요청하지 않는다 */
+export const useDividendForecast = (accountId?: number, enabled = true) =>
+  useQuery({
+    queryKey: queryKeys.dividendForecast(accountId),
+    enabled,
+    queryFn: ({ signal }) =>
+      request<DividendForecastResponse>('/balance/dividend-forecast', {
+        query: { accountId },
+        signal,
+      }),
+    placeholderData: keepPreviousData,
+  });
+
+/** 월 배당 목표 (전체 계좌 기준) */
+export const useDividendGoal = () =>
+  useQuery({
+    queryKey: queryKeys.dividendGoal,
+    queryFn: ({ signal }) => request<DividendGoal>('/dividend-goal', { signal }),
+  });
+
+/** PUT /dividend-goal. monthlyAmount가 null이면 목표를 지운다 */
+export const useUpdateDividendGoal = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DividendGoal) => request<DividendGoal>('/dividend-goal', { method: 'PUT', body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.dividendGoal }),
+  });
+};
 
 /** 기간 수익률. from을 생략하면 처음부터(모든 매수분의 기준금액 = 원금). accountId를 주면 그 계좌 매수분·보유 수량으로만 계산. enabled=false면 요청하지 않는다 */
 export const usePeriodReturn = (

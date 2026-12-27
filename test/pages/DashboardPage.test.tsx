@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { BalanceItem } from '../../src/api/types';
 import { DashboardPage } from '../../src/pages/DashboardPage';
-import { accountList, dividendMetrics, integratedBalance, periodReturn } from '../fixtures';
+import { accountList, dividendForecast, dividendMetrics, integratedBalance, periodReturn } from '../fixtures';
 import { apiError, columnHeaderTexts, mockApi, renderPage, requestCalls } from '../testUtils';
 
 const navigateMock = vi.hoisted(() => vi.fn());
@@ -23,6 +23,7 @@ const setup = (
     'GET /balance/returns': returns,
     'GET /accounts': accountList(),
     'GET /balance/dividend-metrics': metrics,
+    'GET /dividend-goal': { monthlyAmount: null },
   });
   renderPage(<DashboardPage />, { route, outletContext: { openRegister } });
   return { openRegister };
@@ -324,5 +325,63 @@ describe('DashboardPage 보유 종목 표의 고정 열', () => {
     const symbol = within(cell).getByText('005930');
     expect(name.compareDocumentPosition(currency) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(currency.compareDocumentPosition(symbol) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('DashboardPage 월 배당 목표 카드', () => {
+  const setupGoal = ({
+    goal = { monthlyAmount: '10000' } as unknown,
+    forecast = dividendForecast() as unknown,
+    balance = integratedBalance(),
+    route = '/',
+  } = {}) => {
+    mockApi({
+      'GET /balance': balance,
+      'GET /accounts': accountList(),
+      'GET /balance/dividend-metrics': dividendMetrics(),
+      'GET /dividend-goal': goal,
+      'GET /balance/dividend-forecast': forecast,
+    });
+    renderPage(<DashboardPage />, { route });
+  };
+
+  it('목표액·세후 월평균·모자라는 금액과 진행 막대를 보이고, 계좌 필터가 있어도 전체로 계산한다', async () => {
+    setupGoal({ route: '/?accountId=2' });
+    expect(await screen.findByText('달성률 46.6%')).toBeInTheDocument();
+    expect(screen.getByText('10,000원')).toBeInTheDocument();
+    expect(screen.getByText('4,666원')).toBeInTheDocument();
+    expect(screen.getByText('모자라는 금액')).toBeInTheDocument();
+    expect(screen.getByText('5,334원')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '목표 달성률' })).toHaveAttribute('aria-valuenow', '46.6');
+    expect(screen.getByRole('link', { name: '목표 수정' })).toHaveAttribute('href', '/dividends?tab=forecast');
+    expect(screen.queryByRole('button', { name: '삭제' })).toBeNull();
+    expect(requestCalls('GET', '/balance/dividend-forecast').map((c) => c.query?.accountId)).toEqual([undefined]);
+  });
+
+  it('목표가 없으면 설정 안내만 보이고 예상 배당은 부르지 않는다', async () => {
+    setupGoal({ goal: { monthlyAmount: null } });
+    expect(await screen.findByText('월 배당 목표를 정하면 달성률을 볼 수 있어요.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '목표 정하기' })).toHaveAttribute('href', '/dividends?tab=forecast');
+    expect(requestCalls('GET', '/balance/dividend-forecast')).toHaveLength(0);
+  });
+
+  it('예상 배당이 404여도 카드에만 오류를 보이고 잔고는 그대로다', async () => {
+    setupGoal({ forecast: apiError(404, '배당 환산에 쓸 USD 환율 정보가 없습니다.') });
+    expect(await screen.findByText('배당 환산에 쓸 USD 환율 정보가 없습니다.')).toBeInTheDocument();
+    expect(screen.getByText('10,000원')).toBeInTheDocument();
+    expect(screen.getByText('보유 종목')).toBeInTheDocument();
+  });
+
+  it('목표 API가 아직 없으면(404) 카드를 숨긴다', async () => {
+    setupGoal({ goal: apiError(404, 'Cannot GET /dividend-goal') });
+    expect((await screen.findAllByText('삼성전자')).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.queryByRole('status', { name: '월 배당 목표 불러오는 중' })).toBeNull());
+    expect(screen.queryByText(/월 배당 목표/)).toBeNull();
+    expect(screen.queryByText('Cannot GET /dividend-goal')).toBeNull();
+  });
+
+  it('고른 계좌에 보유 종목이 없어도 목표 카드는 보인다', async () => {
+    setupGoal({ balance: integratedBalance({ items: [] }), route: '/?accountId=2' });
+    expect(await screen.findByText('달성률 46.6%')).toBeInTheDocument();
   });
 });

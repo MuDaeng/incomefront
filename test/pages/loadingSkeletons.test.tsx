@@ -28,6 +28,7 @@ describe('페이지 로딩은 스피너 대신 스켈레톤', () => {
     ['배당금 월별 내역', <DividendsPage />, ['배당금 요약', '월별 내역']],
     ['배당금 순위', <DividendsPage />, ['배당금 요약', '배당금 순위'], { route: '/?tab=ranking' }],
     ['배당 지표', <DividendsPage />, ['배당금 요약', '배당 지표'], { route: '/?tab=metrics' }],
+    ['배당 예상', <DividendsPage />, ['배당금 요약', '월 배당 목표', '예상 배당'], { route: '/?tab=forecast' }],
     ['기간 수익률', <ReturnsPage />, ['기간 수익률', '월별 추이']],
     ['종목 상세', <SecurityDetailPage />, ['종목 정보'], { route: '/securities/A', path: '/securities/:securityId' }],
     ['세금 적립', <TaxReservePage />, ['세금 적립']],

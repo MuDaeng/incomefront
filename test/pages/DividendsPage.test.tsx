@@ -4,10 +4,12 @@ import { DividendsPage } from '../../src/pages/DividendsPage';
 import {
   accountList,
   currentMonthBalance,
+  dividendForecast,
   dividendHistory,
   dividendItem,
   dividendMetrics,
   dividendMetricsItem,
+  forecastItem,
   scheduledDividends,
 } from '../fixtures';
 import { apiError, columnHeaderTexts, mockApi, renderPage, requestCalls } from '../testUtils';
@@ -272,5 +274,141 @@ describe('DividendsPage 배당 지표 탭 표의 고정 열', () => {
       const nameCell = within(header.closest('table') as HTMLElement).getByText('손실종목').closest('td');
       expect(nameCell).toHaveStyle({ position: 'sticky', left: '0px' });
     }
+  });
+});
+
+describe('DividendsPage 예상 탭', () => {
+  const setupForecast = ({
+    forecast = dividendForecast() as unknown,
+    goal = null as string | null,
+    route = '/dividends?tab=forecast',
+  } = {}) => {
+    let monthlyAmount = goal;
+    mockApi({
+      'GET /balance/dividends': dividendHistory(),
+      'GET /accounts': accountList(),
+      'GET /balance/dividend-forecast': forecast,
+      'GET /dividend-goal': () => ({ monthlyAmount }),
+      'PUT /dividend-goal': ({ body }: { body?: unknown }) => {
+        monthlyAmount = (body as { monthlyAmount: string | null }).monthlyAmount;
+        return { monthlyAmount };
+      },
+    });
+    return renderPage(<DividendsPage />, { route });
+  };
+
+  /** 달 제목이 든 아코디언 */
+  const monthAccordion = (title: string) => screen.getByText(title).closest('.MuiAccordion-root') as HTMLElement;
+
+  it('예상 탭을 열기 전에는 예상 배당을 부르지 않는다', async () => {
+    setup();
+    expect(await screen.findByText('월별 배당금')).toBeInTheDocument();
+    expect(requestCalls('GET', '/balance/dividend-forecast')).toHaveLength(0);
+    expect(screen.getByRole('tab', { name: '예상' })).toBeInTheDocument();
+  });
+
+  it('12개월 합계·세후 월평균·상태별 금액과 안내를 보이고, 달마다 종목 목록을 펼친다', async () => {
+    setupForecast();
+    expect(await screen.findByText('12개월 합계 (세전)')).toBeInTheDocument();
+    expect(screen.getByText('66,100원')).toBeInTheDocument();
+    expect(screen.getByText('4,666원')).toBeInTheDocument();
+    expect(screen.getByText('추정은 지난 지급 기록으로 계산한 값이라 실제와 다를 수 있어요.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^202[67]년 \d+월/ })).toHaveLength(12);
+
+    // 처음에는 배당이 있는 첫 달(12월)만 펼친다
+    expect(screen.getByText('2026.12.18')).toBeInTheDocument();
+    expect(screen.queryByText('SK하이닉스')).toBeNull();
+
+    fireEvent.click(screen.getByText('2027년 1월'));
+    const january = monthAccordion('2027년 1월');
+    expect(within(january).getByText('확정 20,000원 · 추정 10,000원')).toBeInTheDocument();
+    const rows = within(january).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('리얼티 인컴');
+    expect(rows[0]).toHaveTextContent('확정');
+    expect(rows[0]).toHaveTextContent('2027.01.14');
+    expect(rows[0]).toHaveTextContent('$0.264');
+    expect(rows[1]).toHaveTextContent('SK하이닉스');
+    expect(rows[1]).toHaveTextContent('추정');
+    expect(rows[1]).toHaveTextContent('예상 1월 15일쯤');
+    expect(rows[1]).toHaveTextContent('375원');
+    expect(rows[1]).toHaveTextContent('10,000원');
+    expect(rows[1].firstElementChild).toHaveStyle({ position: 'sticky', left: '0px' });
+  });
+
+  it('세후를 누르면 합계와 상태별 금액, 종목 금액이 세후로 바뀐다', async () => {
+    setupForecast();
+    await screen.findByText('12개월 합계 (세전)');
+    fireEvent.click(screen.getByRole('button', { name: '세후' }));
+
+    expect(screen.getByText('12개월 합계 (세후)')).toBeInTheDocument();
+    expect(screen.getByText('56,001원')).toBeInTheDocument();
+    expect(screen.getByText('17,000원')).toBeInTheDocument();
+    expect(screen.getByText('8,460원')).toBeInTheDocument();
+    expect(within(monthAccordion('2027년 1월')).getByText('확정 17,000원 · 추정 8,460원')).toBeInTheDocument();
+    expect(screen.queryByText('66,100원')).toBeNull();
+  });
+
+  it('계좌 필터는 예상 배당에만 걸고, 목표 달성률은 전체 계좌로 계산한다', async () => {
+    setupForecast({ goal: '10000', route: '/dividends?tab=forecast&accountId=2' });
+    expect(await screen.findByText('달성률 46.6%')).toBeInTheDocument();
+    await screen.findByText('12개월 합계 (세전)');
+    const accountIds = requestCalls('GET', '/balance/dividend-forecast').map((c) => c.query?.accountId);
+    expect(accountIds).toContain(2);
+    expect(accountIds).toContain(undefined);
+  });
+
+  it('추정에서 뺀 종목은 쉬운 이유와 함께 보인다', async () => {
+    setupForecast({
+      forecast: dividendForecast(undefined, {
+        excludedSecurities: [
+          { securityId: 'KR7000001111', symbol: '000111', name: '새종목', reason: 'UNKNOWN_CYCLE' },
+          { securityId: 'KR7000002222', symbol: '000222', name: '쉬는종목', reason: 'PAYMENT_STOPPED' },
+        ],
+      }),
+    });
+    expect(await screen.findByText('추정에서 뺀 종목')).toBeInTheDocument();
+    expect(screen.getByText('지급 기록이 한 번뿐이라 언제 또 받을지 알 수 없어요')).toBeInTheDocument();
+    expect(screen.getByText('한동안 배당이 없어서 계산에서 뺐어요')).toBeInTheDocument();
+  });
+
+  it('예상되는 배당이 없으면 빈 안내만 보인다', async () => {
+    setupForecast({ forecast: dividendForecast([]) });
+    expect(await screen.findByText('12개월 안에 예상되는 배당이 없어요')).toBeInTheDocument();
+    expect(screen.queryByText('12개월 합계 (세전)')).toBeNull();
+    expect(screen.queryByText('추정에서 뺀 종목')).toBeNull();
+  });
+
+  it('환율이 없어 404면 서버 안내와 다시 시도를 보인다', async () => {
+    setupForecast({ forecast: apiError(404, '배당 환산에 쓸 USD 환율 정보가 없습니다.') });
+    expect(await screen.findByText('배당 환산에 쓸 USD 환율 정보가 없습니다.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+  });
+
+  it('목표를 설정하면 달성률이 보이고, 수정·삭제할 수 있다', async () => {
+    setupForecast({ forecast: dividendForecast([forecastItem({ afterTaxKrwAmount: '1500000' })]) });
+    fireEvent.click(await screen.findByRole('button', { name: '목표 정하기' }));
+    const input = screen.getByRole('textbox', { name: '한 달 목표 금액 (세후)' });
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    fireEvent.change(input, { target: { value: '100,000' } });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+
+    // 월평균 125,000 ÷ 목표 100,000
+    expect(await screen.findByText('달성률 125.0%')).toBeInTheDocument();
+    expect(requestCalls('PUT', '/dividend-goal').at(-1)?.body).toEqual({ monthlyAmount: '100000' });
+    expect(screen.getByText('목표 달성')).toBeInTheDocument();
+    expect(screen.getByText('넘는 금액')).toBeInTheDocument();
+    expect(screen.getByText('25,000원')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '목표 달성률' })).toHaveAttribute('aria-valuenow', '100');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: '수정' }));
+    expect(screen.getByRole('textbox', { name: '한 달 목표 금액 (세후)' })).toHaveValue('100000');
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }));
+    expect(await screen.findByRole('button', { name: '목표 정하기' })).toBeInTheDocument();
+    expect(requestCalls('PUT', '/dividend-goal').at(-1)?.body).toEqual({ monthlyAmount: null });
   });
 });

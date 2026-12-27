@@ -732,6 +732,71 @@ export interface ScheduledDividends {
   items: DividendItem[];
 }
 
+/** PAID: 이번 달에 오늘까지 받은 배당, CONFIRMED: 공시된 지급 예정, ESTIMATED: 지난 지급 기록으로 추정 */
+export type DividendForecastType = 'PAID' | 'CONFIRMED' | 'ESTIMATED';
+
+/** UNKNOWN_CYCLE: 지급 기록이 1번뿐, PAYMENT_STOPPED: 주기의 2배 넘게 지급이 없음 */
+export type DividendForecastExcludedReason = 'UNKNOWN_CYCLE' | 'PAYMENT_STOPPED';
+
+export interface DividendForecastItem {
+  securityId: string;
+  symbol: string;
+  name: string;
+  currency: Currency;
+  type: DividendForecastType;
+  /** 지급일 (추정이면 예상일) */
+  paymentDate: string;
+  /** 추정이거나 원천에 없으면 null */
+  exDividendDate: string | null;
+  /** 주당 배당금 (종목 통화, 세전) */
+  dividendPerShare: string;
+  quantity: string;
+  krwAmount: string;
+  afterTaxKrwAmount: string;
+}
+
+/** 원화 합계. 상태별 합계는 세전만 있다 */
+export interface DividendForecastSummary {
+  paidKrwAmount: string;
+  confirmedKrwAmount: string;
+  estimatedKrwAmount: string;
+  krwAmount: string;
+  afterTaxKrwAmount: string;
+}
+
+export interface DividendForecastMonth extends DividendForecastSummary {
+  /** 'YYYY-MM' */
+  month: string;
+  items: DividendForecastItem[];
+}
+
+export interface DividendForecastExcludedSecurity {
+  securityId: string;
+  symbol: string;
+  name: string;
+  reason: DividendForecastExcludedReason;
+}
+
+/** GET /balance/dividend-forecast. 이번 달부터 달력으로 12개월 */
+export interface DividendForecastResponse {
+  /** 'YYYY-MM' */
+  from: string;
+  to: string;
+  fromDate: string;
+  toDate: string;
+  /** 항상 12개 */
+  months: DividendForecastMonth[];
+  total: DividendForecastSummary;
+  /** 세후 합계 ÷ 12 */
+  afterTaxMonthlyAverage: string;
+  excludedSecurities: DividendForecastExcludedSecurity[];
+}
+
+/** GET·PUT /dividend-goal. 월 세후 배당 목표(원), 없으면 null */
+export interface DividendGoal {
+  monthlyAmount: string | null;
+}
+
 export interface DividendHistoryResponse {
   from: string | null;
   /** 입력값, 생략하면 오늘 (조회는 끝까지라 scheduled는 이 날짜 이후) */
