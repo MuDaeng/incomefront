@@ -7,6 +7,7 @@ import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Logout from '@mui/icons-material/Logout';
 import Menu from '@mui/icons-material/Menu';
+import NotificationsOutlined from '@mui/icons-material/NotificationsOutlined';
 import PaidOutlined from '@mui/icons-material/PaidOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import ShowChart from '@mui/icons-material/ShowChart';
@@ -26,9 +27,10 @@ import {
   Typography,
   useColorScheme,
 } from '@mui/material';
-import { useCallback, useMemo, useState } from 'react';
-import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
+import { onNotificationClick } from '../lib/push';
 import { ErrorBoundary } from './ErrorBoundary';
 import { RegisterPurchaseDialog } from './RegisterPurchaseDialog';
 import type { SecurityOption } from './SecuritySearch';
@@ -42,6 +44,7 @@ const NAV = [
   { to: '/tax-reserve', label: '세금 적립', icon: <ReceiptLongOutlined /> },
   { to: '/expenses', label: '지출 내역', icon: <CreditCardOutlined /> },
   { to: '/accounts', label: '계좌 관리', icon: <AccountBalanceOutlined /> },
+  { to: '/notifications', label: '알림 설정', icon: <NotificationsOutlined /> },
 ];
 
 /**
@@ -60,6 +63,9 @@ export const useLayout = () => useOutletContext<LayoutContext>();
 export function Layout() {
   const { logout, isAdmin } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+  // 푸시 알림을 누르면 service worker가 열린 탭에 이동할 경로를 보낸다
+  useEffect(() => onNotificationClick((path) => navigate(path)), [navigate]);
   const { mode, systemMode, setMode } = useColorScheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [register, setRegister] = useState<{
@@ -185,7 +191,7 @@ export function Layout() {
             </IconButton>
           </Tooltip>
           <Tooltip title="로그아웃">
-            <IconButton onClick={logout} aria-label="로그아웃">
+            <IconButton onClick={() => void logout()} aria-label="로그아웃">
               <Logout />
             </IconButton>
           </Tooltip>

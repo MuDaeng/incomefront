@@ -5,6 +5,13 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import {
+  currentSubscription,
+  enablePushDevice,
+  isDevicePushOn,
+  releasePushDevice,
+  type PushApi,
+} from '../lib/push';
 import { REQUEST_LOG_PAGE_SIZE, type RequestLogQuery } from '../lib/requestLogs';
 import type { SecurityCompany } from '../lib/securityCompany';
 import { request } from './client';
@@ -37,6 +44,9 @@ import type {
   MonthlyExpenseKind,
   MonthlyBalanceResponse,
   IntegratedBalanceResponse,
+  NotificationConsent,
+  NotificationSettingsResponse,
+  NotificationTestResponse,
   PeriodReturnResponse,
   PriceSearchItem,
   RequestLogItem,
@@ -60,6 +70,18 @@ import type {
 } from './types';
 
 export const fetchMe = () => request<User>('/auth/me');
+
+const fetchNotificationSettings = (signal?: AbortSignal) =>
+  request<NotificationSettingsResponse>('/notifications/settings', { signal });
+
+/** 푸시 구독을 서버와 맞추는 호출 (src/lib/push.ts가 쓴다. 로그인·로그아웃은 훅 밖에서 부른다) */
+export const pushApi: PushApi = {
+  settings: () => fetchNotificationSettings(),
+  register: (body) => request('/notifications/subscriptions', { method: 'PUT', body }),
+  // 삭제지만 POST: 구독 주소가 URL(요청 기록)에 남지 않게 body로 보낸다
+  remove: (endpoint, signal) =>
+    request('/notifications/subscriptions/delete', { method: 'POST', body: { endpoint }, signal }),
+};
 
 /** 잔고가 바뀌면 함께 무효화할 쿼리의 공통 prefix */
 const BALANCE_KEY = ['balance'] as const;
@@ -112,6 +134,10 @@ export const queryKeys = {
   stockSplits: ['admin', 'stock-splits'] as const,
   /** 세금 적립 설정·결과 (잔고와 무관, 배당 합계는 서버가 매번 계산) */
   taxReserve: (year: number) => [...TAX_RESERVE_KEY, year] as const,
+  /** 알림 종류별 동의와 서버의 발송 가능 여부 (잔고와 무관) */
+  notificationSettings: ['notifications', 'settings'] as const,
+  /** 이 브라우저의 푸시 구독 상태 (서버 호출이 아니라 브라우저 조회) */
+  devicePush: (userId: number) => ['notifications', 'device', userId] as const,
   /** 지출 거래 목록 (잔고와 무관) */
   expenseTransactions: (year: number, month?: number) => [...EXPENSE_KEY, 'list', year, month ?? null] as const,
   /** 지출 월별·종류별 합계와 월 지출 채우기용 줄 */
@@ -613,5 +639,55 @@ export const useUpdateExpenseTransactionKind = () => {
     mutationFn: (body: ExpenseTransactionKey & { kind: MonthlyExpenseKind }) =>
       request<ExpenseTransaction>('/expense-transactions', { method: 'PATCH', body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: EXPENSE_KEY }),
+  });
+};
+
+/** GET /notifications/settings. 알림 API가 아직 없는 옛 서버는 404 */
+export const useNotificationSettings = () =>
+  useQuery({
+    queryKey: queryKeys.notificationSettings,
+    queryFn: ({ signal }) => fetchNotificationSettings(signal),
+  });
+
+/** PUT /notifications/consents. 알림 종류 하나의 동의·철회 (계정 기준) */
+export const useUpdateNotificationConsent = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Pick<NotificationConsent, 'type' | 'agreed'>) =>
+      request<NotificationConsent>('/notifications/consents', { method: 'PUT', body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notificationSettings }),
+  });
+};
+
+/** POST /notifications/test. 내 모든 기기에 시험 알림 (5회/분) */
+export const useSendTestNotification = () =>
+  useMutation({
+    mutationFn: () => request<NotificationTestResponse>('/notifications/test', { method: 'POST' }),
+  });
+
+export const useDevicePush = (userId: number) =>
+  useQuery({
+    queryKey: queryKeys.devicePush(userId),
+    queryFn: () => isDevicePushOn(userId),
+    staleTime: 0,
+  });
+
+/** 이 브라우저를 알림 받는 기기로 등록. 브라우저 권한 상태를 돌려준다 ('granted'가 아니면 등록하지 않음) */
+export const useEnableDevicePush = (userId: number) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (publicKey: string) => enablePushDevice(userId, publicKey, pushApi),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.devicePush(userId) }),
+  });
+};
+
+export const useDisableDevicePush = (userId: number) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      await releasePushDevice(pushApi);
+      if (await currentSubscription()) throw new Error('알림을 끄지 못했어요. 다시 시도해 주세요.');
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.devicePush(userId) }),
   });
 };

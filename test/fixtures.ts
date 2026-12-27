@@ -21,6 +21,8 @@ import type {
   MonthlyBalanceResponse,
   MonthlyExpenseKind,
   CapitalGainsResponse,
+  NotificationSettingsResponse,
+  NotificationType,
   PeriodReturnResponse,
   PurchaseHistoryItem,
   PurchaseHistoryResponse,
@@ -871,3 +873,18 @@ export const requestLogItem = (overrides: Partial<RequestLogItem> = {}): Request
   userAgent: 'Mozilla/5.0 (가짜 브라우저)',
   ...overrides,
 });
+
+/** 알림이 켜진 서버, 동의한 것 없음. admin이면 BATCH_FAILED가 함께 온다 */
+export const notificationSettings = (
+  overrides: Partial<NotificationSettingsResponse> = {},
+  { admin = false } = {},
+): NotificationSettingsResponse => {
+  const types: NotificationType[] = ['EX_DIVIDEND', 'DIVIDEND_PAID', 'DIVIDEND_CUT'];
+  if (admin) types.push('BATCH_FAILED');
+  return {
+    enabled: true,
+    publicKey: 'AQID',
+    types: types.map((type) => ({ type, agreed: false, agreedAt: null })),
+    ...overrides,
+  };
+};

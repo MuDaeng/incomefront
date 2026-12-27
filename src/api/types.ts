@@ -7,6 +7,40 @@ import type { SecurityCompany } from '../lib/securityCompany';
  */
 export type Currency = 'KRW' | 'USD';
 
+/* ---------- 알림 (웹 푸시) ---------- */
+/** 백엔드 libs/common/src/notification/notification-type.enum.ts. BATCH_FAILED는 관리자에게만 온다 */
+export type NotificationType = 'EX_DIVIDEND' | 'DIVIDEND_PAID' | 'DIVIDEND_CUT' | 'BATCH_FAILED';
+
+/** PUT /notifications/consents의 응답이자 요청(agreedAt 제외) */
+export interface NotificationConsent {
+  type: NotificationType;
+  agreed: boolean;
+  /** ISO 시각. 동의하지 않았거나 철회했으면 null */
+  agreedAt: string | null;
+}
+
+/** GET /notifications/settings */
+export interface NotificationSettingsResponse {
+  /** false면 서버가 알림을 보낼 수 없다 (기기 등록·시험 알림은 409) */
+  enabled: boolean;
+  /** pushManager.subscribe()의 applicationServerKey. enabled가 false면 null */
+  publicKey: string | null;
+  types: NotificationConsent[];
+}
+
+/** PUT /notifications/subscriptions */
+export interface PushSubscriptionBody {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+/** POST /notifications/test. 기기 수 */
+export interface NotificationTestResponse {
+  sent: number;
+  expired: number;
+  failed: number;
+}
+
 export interface User {
   id: number;
   createdAt?: string;

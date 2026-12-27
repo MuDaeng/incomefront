@@ -10,6 +10,7 @@ import { AdminRequestLogPage } from '../../src/pages/AdminRequestLogPage';
 import { AdminTaxFreeDividendPage } from '../../src/pages/AdminTaxFreeDividendPage';
 import { DividendsPage } from '../../src/pages/DividendsPage';
 import { ExpensesPage } from '../../src/pages/ExpensesPage';
+import { NotificationsPage } from '../../src/pages/NotificationsPage';
 import { ReturnsPage } from '../../src/pages/ReturnsPage';
 import { SecurityDetailPage } from '../../src/pages/SecurityDetailPage';
 import { TaxReservePage } from '../../src/pages/TaxReservePage';
@@ -17,6 +18,7 @@ import { dividendMetrics, dividendMetricsItem, expenseSummaryResponse, purchases
 import { mockApi, renderPage } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
+vi.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 1 } }) }));
 
 const pending = () => new Promise<never>(() => undefined);
 const area = (name: string) => screen.findByRole('status', { name: `${name} 불러오는 중` });
@@ -34,6 +36,7 @@ describe('페이지 로딩은 스피너 대신 스켈레톤', () => {
     ['세금 적립', <TaxReservePage />, ['세금 적립']],
     ['지출 내역', <ExpensesPage />, ['저장된 내역']],
     ['계좌 관리', <AccountsPage />, ['계좌']],
+    ['알림 설정', <NotificationsPage />, ['알림 설정']],
     ['배치', <AdminBatchPage />, ['실행 기록']],
     ['토큰', <AdminClientTokenPage />, ['토큰']],
     ['시세 조회', <AdminPriceSearchPage />, ['시세 조회 기록']],

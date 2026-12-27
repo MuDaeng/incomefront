@@ -14,9 +14,10 @@ import {
   setAccessToken,
   setUnauthorizedHandler,
 } from '../api/client';
-import { fetchMe } from '../api/queries';
+import { fetchMe, pushApi } from '../api/queries';
 import type { User } from '../api/types';
 import { isAdminToken } from '../lib/jwt';
+import { releasePushDevice, syncPushDevice } from '../lib/push';
 
 type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
 
@@ -27,7 +28,8 @@ interface AuthContextValue {
   isAdmin: boolean;
   /** /auth/callback 에서 호출: cookie의 refresh token으로 access token 발급 */
   completeLogin: () => Promise<void>;
-  logout: () => void;
+  /** 이 기기의 푸시 구독을 지운 뒤 로그아웃 */
+  logout: () => Promise<void>;
   /** 자동 로그인이 요청 속도 제한(429)으로 실패했을 때의 안내 문구. 로그인 화면에 표시 */
   autoLoginError: string | null;
 }
@@ -119,8 +121,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, []);
 
-  const logout = useCallback(() => {
+  // 로그인되면 이 기기의 푸시 구독을 서버와 다시 맞춘다 (화면은 기다리지 않는다).
+  // 401로 로그아웃될 때는 구독을 그대로 둔다: 같은 사용자가 다시 로그인하면 계속 받고, 다른 사용자면 여기서 해지된다
+  useEffect(() => {
+    if (status === 'authenticated' && user) void syncPushDevice(user.id, pushApi);
+  }, [status, user]);
+
+  const logout = useCallback(async () => {
     storage.setLoggedOut(true);
+    // 서버의 구독을 지우려면 access token이 필요해 로그아웃 처리 전에 한다 (실패·지연해도 로그아웃은 된다)
+    await releasePushDevice(pushApi);
     queryClient.clear();
     signOutLocally();
   }, [queryClient, signOutLocally]);

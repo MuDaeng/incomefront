@@ -66,6 +66,12 @@ export default tseslint.config(
     },
   },
   {
+    // 번들에 들어가지 않고 그대로 배포되는 service worker
+    files: ['public/sw.js'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.serviceworker },
+  },
+  {
     // HTML 삽입 API 금지는 앱 코드(src/)에만 건다. 테스트는 jsdom DOM을 만들려고 innerHTML을 쓴다.
     files: ['src/**/*.{ts,tsx}'],
     rules: {

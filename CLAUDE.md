@@ -17,6 +17,7 @@ Frontend for the **income** dividend-portfolio API (NestJS backend: https://gith
 - `docs/screens/expenses.md` — 지출 내역: 뱅크샐러드 엑셀 업로드·미리보기, 저장된 내역(월별 차트·표, 종류 변경)
 - `docs/screens/broker-import.md` — 일괄등록(토스·한국투자·키움)
 - `docs/screens/admin.md` — 관리자 메뉴와 탭 페이지(배치·시세 조회·토큰·감액배당·주식 분할·요청 기록)
+- `docs/screens/notifications.md` — 알림 설정: 웹 푸시 동의·기기 등록, service worker, 로그인·로그아웃 때 구독 처리
 - `docs/deployment.md` — 빌드·Vercel 설정, 환경변수 우선순위, CSP·보안 헤더
 
 ## Working rules
@@ -70,7 +71,7 @@ Folder roles: `src/api/` (backend calls), `src/auth/`, `src/components/` (shared
 - `queries.ts` holds every React Query hook and the `queryKeys` factory.
 
 **Auth flow (`src/auth/AuthProvider.tsx`)**
-Google login is a full-page redirect to `${API_URL}/auth/google`. The backend redirects back to `/auth/callback` (`AuthCallbackPage`), which calls `completeLogin` → `/auth/access` → `/auth/me`. On normal app load the provider tries the same silent login, except on the callback path. The backend has no logout endpoint and the cookie survives, so logout sets the `income.loggedOut` localStorage flag to suppress auto-login until the next explicit login. `isAdmin` comes from decoding the access token (display only; see `docs/screens/admin.md`).
+Google login is a full-page redirect to `${API_URL}/auth/google`. The backend redirects back to `/auth/callback` (`AuthCallbackPage`), which calls `completeLogin` → `/auth/access` → `/auth/me`. On normal app load the provider tries the same silent login, except on the callback path. The backend has no logout endpoint and the cookie survives, so logout sets the `income.loggedOut` localStorage flag to suppress auto-login until the next explicit login. 로그아웃은 access token을 버리기 전에 이 기기의 푸시 구독을 지운다 (`docs/screens/notifications.md`). `isAdmin` comes from decoding the access token (display only; see `docs/screens/admin.md`).
 
 **Routing / layout**
 `App.tsx` wires the providers (Theme → date-picker Localization → QueryClient → Notifier → Router → Auth). Protected routes sit under `RequireAuth` → `Layout`. `Layout` owns the global "매수 등록" dialog and exposes it to pages through outlet context (`useLayout().openRegister(security?)`). `useNotify()` shows snackbars. Render errors are caught by `ErrorBoundary` (`src/components/ErrorBoundary.tsx`): one around the whole app (`variant="app"`, reload only) and one around the `Layout` outlet keyed by pathname, so a crashing page keeps the menu and clears when you navigate. It doesn't catch event-handler/async errors; query errors still go through `ErrorAlert`.
@@ -93,6 +94,7 @@ Google login is a full-page redirect to `${API_URL}/auth/google`. The backend re
   - brokers (`SecurityCompany`) in `src/lib/securityCompany.ts` ↔ `libs/common/src/user/security-company.enum.ts`
   - `clientType` in `src/lib/clientTokens.ts` ↔ `libs/common/src/client/client-type.enum.ts`
   - batch job names (`JOBS` in `src/pages/AdminBatchPage.tsx`) ↔ `apps/batch/src/scheduler/batch.jobs.ts`
+  - `NotificationType` in `src/api/types.ts` ↔ `libs/common/src/notification/notification-type.enum.ts`
 - Data collection is batch-only: the backend has no `/daily-securities/import*`, `/exchange-rates/import` or `/admin/domestic-daily-prices/import` endpoints, so there is no import UI. Don't add one.
 
 ## Code checks
