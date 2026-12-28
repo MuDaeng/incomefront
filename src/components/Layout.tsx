@@ -44,7 +44,6 @@ const NAV = [
   { to: '/tax-reserve', label: '세금 적립', icon: <ReceiptLongOutlined /> },
   { to: '/expenses', label: '지출 내역', icon: <CreditCardOutlined /> },
   { to: '/accounts', label: '계좌 관리', icon: <AccountBalanceOutlined /> },
-  { to: '/notifications', label: '알림 설정', icon: <NotificationsOutlined /> },
 ];
 
 /**
@@ -188,6 +187,16 @@ export function Layout() {
           <Tooltip title={resolvedMode === 'dark' ? '라이트 모드' : '다크 모드'}>
             <IconButton onClick={() => setMode(resolvedMode === 'dark' ? 'light' : 'dark')}>
               {resolvedMode === 'dark' ? <LightModeOutlined /> : <DarkModeOutlined />}
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="알림 설정">
+            <IconButton
+              component={NavLink}
+              to="/notifications"
+              aria-label="알림 설정"
+              sx={{ '&.active': { color: 'primary.main', bgcolor: 'action.selected' } }}
+            >
+              <NotificationsOutlined />
             </IconButton>
           </Tooltip>
           <Tooltip title="로그아웃">
