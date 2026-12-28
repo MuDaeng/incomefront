@@ -30,7 +30,7 @@
 ## 시세 조회 이력 (`AdminPriceSearchPage`, `usePriceSearches`)
 
 - `GET /admin/security-searches/price`는 파라미터와 페이지네이션 없이 전부 준다. 국내(KRW) 종목 조회가 KIS에서 하루치 시세를 보충할 때 쓰인 기록이다.
-- 응답에 아직 `symbol`이 없어 타입에서는 선택 필드로 두고, 있으면 보인다. 종목명만 보이고 `securityId`는 화면에 쓰지 않는다 (`name`이 null일 수 있다).
+- 종목명 아래에 `symbol`을 보인다. `securityId`는 화면에 쓰지 않는다 (`name`·`symbol`은 종목 마스터에 없으면 null).
 - 이름·심볼 검색은 클라이언트에서 한다 (`filterPriceSearches`, `src/lib/priceSearches.ts`).
 
 ## 토큰 갱신 이력 (`AdminClientTokenPage`, `useClientTokens`)

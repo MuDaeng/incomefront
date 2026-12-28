@@ -134,7 +134,7 @@ export interface BatchHistoryItem {
 export interface PriceSearchItem {
   /** 키 전용 (화면에는 보여 주지 않는다) */
   securityId: string;
-  /** 백엔드 응답에 아직 없다. 추가되면 화면에 보여 준다 */
+  /** 종목 마스터에 없으면 null. 백엔드 배포 전에는 없다 */
   symbol?: string | null;
   /** 종목 마스터에 없으면 null */
   name: string | null;
