@@ -225,6 +225,8 @@ export interface StockSplitItem extends StockSplit {
   securityId: string;
   /** 종목 마스터에 없으면 null */
   name: string | null;
+  /** 종목 마스터에 없으면 null. 백엔드 배포 전에는 없다 */
+  symbol?: string | null;
   source: StockSplitSource;
   /** ISO 시각 */
   createdAt: string;

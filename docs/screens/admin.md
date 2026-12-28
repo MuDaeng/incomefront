@@ -50,7 +50,8 @@
 
 - 분할·병합 목록(`GET /admin/stock-splits`, 적용일 최신순)과 직접 등록·삭제. 계산 규칙은 `../../../income/docs/api/stock-splits.md`, API는 `../../../income/docs/api/admin.md`.
 - 훅: `useStockSplits`, `useRegisterStockSplit`, `useDeleteStockSplit`. 키는 `['admin','stock-splits']`이고 등록·삭제는 `['balance']`, `['daily-prices']`, `['securities']`도 무효화한다.
-- 열: 종목(종목명), 적용일, 비율("1주 → 3주"), 출처(자동 (KIS)·자동 (Massive)·직접 등록). 삭제 버튼은 직접 등록분(`MANUAL`)에만 있다 (자동 수집분은 서버가 400).
+- 종목명·심볼 검색은 클라이언트에서 한다 (`filterBySecurity`, `src/lib/securityFilter.ts`). 표 위에 건수("3건", 검색 중에는 "1 / 3건")를 보인다.
+- 열: 종목(종목명, 심볼 칩), 적용일, 비율("1주 → 3주"), 출처(자동 (KIS)·자동 (Massive)·직접 등록). 삭제 버튼은 직접 등록분(`MANUAL`)에만 있다 (자동 수집분은 서버가 400).
 - 등록은 `RegisterStockSplitDialog`(국내·미국 종목, 적용일, 분할 전·후 주식 수; 검증은 `src/lib/stockSplit.ts`). ETF 분할·무상증자는 직접 등록해야 한다는 안내와, 이미 분할된 수량으로 입력한 매수분은 두 번 환산된다는 경고를 보인다. 같은 (종목, 적용일)은 덮어쓴다.
 
 ## 요청 기록 (`AdminRequestLogPage`, `useRequestLogs`)

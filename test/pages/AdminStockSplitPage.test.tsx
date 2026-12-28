@@ -8,6 +8,7 @@ vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOri
 const item = (overrides: Partial<StockSplitItem>): StockSplitItem => ({
   securityId: 'US0378331005',
   name: '애플',
+  symbol: 'AAPL',
   effectiveDate: '2026-05-04',
   ratioFrom: '1',
   ratioTo: '4',
@@ -19,7 +20,7 @@ const item = (overrides: Partial<StockSplitItem>): StockSplitItem => ({
 
 const ITEMS = [
   item({}),
-  item({ securityId: 'KR7005930003', name: '삼성전자', effectiveDate: '2026-03-02', ratioFrom: '10', ratioTo: '1', source: 'MANUAL' }),
+  item({ securityId: 'KR7005930003', name: '삼성전자', symbol: '005930', effectiveDate: '2026-03-02', ratioFrom: '10', ratioTo: '1', source: 'MANUAL' }),
 ];
 
 const SECURITIES = [
@@ -37,6 +38,8 @@ describe('AdminStockSplitPage', () => {
     expect(await screen.findByText('애플')).toBeInTheDocument();
     expect(columnHeaderTexts(screen.getByRole('table')).slice(0, 4)).toEqual(['종목', '적용일', '비율', '출처']);
     expect(screen.getByRole('columnheader', { name: '종목' })).toHaveStyle({ position: 'sticky', left: '0px' });
+    expect(screen.getByText('AAPL')).toBeInTheDocument();
+    expect(screen.getByText('2건')).toBeInTheDocument();
     expect(screen.getByText('1주 → 4주')).toBeInTheDocument();
     expect(screen.getByText('10주 → 1주')).toBeInTheDocument();
     expect(screen.getByText('자동 (Massive)')).toBeInTheDocument();
@@ -45,6 +48,30 @@ describe('AdminStockSplitPage', () => {
     expect(screen.getAllByRole('button', { name: /삭제$/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
       '삼성전자 2026.03.02 삭제',
     ]);
+  });
+
+  it('종목명이나 심볼로 검색하고, 맞는 것이 없으면 안내한다', async () => {
+    mockApi({ 'GET /admin/stock-splits': ITEMS });
+    render();
+    await screen.findByText('애플');
+    const search = screen.getByRole('textbox', { name: '종목 검색' });
+
+    fireEvent.change(search, { target: { value: '삼성' } });
+    expect(screen.getByText('삼성전자')).toBeInTheDocument();
+    expect(screen.queryByText('애플')).toBeNull();
+    expect(screen.getByText('1 / 2건')).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'aapl' } });
+    expect(screen.getByText('애플')).toBeInTheDocument();
+    expect(screen.queryByText('삼성전자')).toBeNull();
+
+    fireEvent.change(search, { target: { value: '없는 종목' } });
+    expect(screen.getByText('검색 결과가 없습니다.')).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByText('애플')).toBeInTheDocument();
+    expect(screen.getByText('삼성전자')).toBeInTheDocument();
+    expect(requestCalls('GET', '/admin/stock-splits')).toHaveLength(1);
   });
 
   it('없으면 빈 상태', async () => {
