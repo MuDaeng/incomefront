@@ -44,7 +44,7 @@ describe('NotificationsPage', () => {
     expect(await toggle('배당 감소')).toBeInTheDocument();
     expect(screen.queryByRole('switch', { name: '배치 실패' })).toBeNull();
     expect(screen.getByText(/입금을 확인한 것은 아니고/)).toBeInTheDocument();
-    expect(screen.getByText(/금액은 넣지 않아요/)).toBeInTheDocument();
+    expect(screen.getByText(/종목 이름과 배당 금액이 보일 수 있어요/)).toBeInTheDocument();
     expect(screen.getByText(/홈 화면에 추가/)).toBeInTheDocument();
     expect(browser.requestPermission).not.toHaveBeenCalled();
   });

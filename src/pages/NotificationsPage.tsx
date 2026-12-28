@@ -21,11 +21,11 @@ const PREPARING = '알림 기능을 준비 중이에요';
 const TYPE_TEXT: Record<NotificationType, { label: string; description: string }> = {
   EX_DIVIDEND: {
     label: '배당락일 전날',
-    description: '보유 종목의 배당락일 전 거래일에 알려요. 배당을 받으려면 이날까지 사야 해요.',
+    description: '보유 종목의 배당락일 전 거래일에 알려요. 배당을 받으려면 이날까지 사야 해요. 지금 수량으로 받을 세후 금액도 보여요.',
   },
   DIVIDEND_PAID: {
     label: '배당 지급일',
-    description: '지급 예정일에 알려요. 입금을 확인한 것은 아니고, 미국 주식은 더 늦게 들어올 수 있어요.',
+    description: '지급 예정일에 받을 세후 금액을 알려요. 입금을 확인한 것은 아니고, 미국 주식은 더 늦게 들어올 수 있어요.',
   },
   DIVIDEND_CUT: {
     label: '배당 감소',
@@ -152,7 +152,7 @@ function DeviceCard({ userId, settings }: { userId: number; settings: Notificati
           {test.error && <ErrorAlert error={test.error} />}
           <Typography variant="caption" color="text.secondary">
             iPhone·iPad는 Safari 공유 버튼의 "홈 화면에 추가"로 설치한 앱에서만 받을 수 있어요. 잠금 화면에 종목
-            이름은 보일 수 있지만 금액은 넣지 않아요. 로그아웃하면 이 기기의 알림은 꺼져요.
+            이름과 배당 금액이 보일 수 있어요. 로그아웃하면 이 기기의 알림은 꺼져요.
           </Typography>
         </Stack>
       </CardContent>
