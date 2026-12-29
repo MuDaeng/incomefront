@@ -1,6 +1,6 @@
 import { InputAdornment, TextField, type TextFieldProps } from '@mui/material';
 import { formatKrw } from '../lib/format';
-import { sanitizeWon } from '../lib/taxReserve';
+import { sanitizeWon } from '../lib/numberInput';
 
 type Props = Omit<TextFieldProps, 'value' | 'onChange' | 'type' | 'select'> & {
   value: string;

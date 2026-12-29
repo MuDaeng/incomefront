@@ -28,7 +28,6 @@ import {
   buildTaxReserveRequest,
   expenseRateRows,
   hasNoBookkeepingPenalty,
-  sanitizeInt,
   serverContractErrors,
   STARTUP_REDUCTION_RATES,
   toTaxReserveForm,
@@ -36,6 +35,7 @@ import {
   type TaxReserveForm,
   type TaxReserveFormErrors,
 } from '../lib/taxReserve';
+import { sanitizeInt } from '../lib/numberInput';
 import { formatKrw } from '../lib/format';
 import { KeyValue } from './common';
 import { PreviousYearFill } from './PreviousYearFill';

@@ -21,7 +21,6 @@ import {
   moveItem,
   newContractRow,
   newExpenseRow,
-  sanitizeWon,
   settlement,
   taxYearOptions,
   toTaxReserveForm,
@@ -34,15 +33,6 @@ import {
   taxReserveResult,
   taxReserveSetting,
 } from '../fixtures';
-
-describe('sanitizeWon', () => {
-  it('숫자가 아닌 글자를 지우고 14자리까지만 남긴다', () => {
-    expect(sanitizeWon('1,234,567원')).toBe('1234567');
-    expect(sanitizeWon('-12.5')).toBe('125');
-    expect(sanitizeWon('1234567890123456789')).toBe('12345678901234');
-    expect(sanitizeWon('')).toBe('');
-  });
-});
 
 describe('moveItem', () => {
   it('항목을 위·아래로 옮기고 범위를 벗어나면 그대로 둔다', () => {

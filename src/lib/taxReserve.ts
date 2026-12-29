@@ -54,8 +54,6 @@ export const EXPENSE_METHOD_REASON_LABEL: Record<TaxExpenseMethodReason, string>
   BOOK: '장부',
 };
 
-/** 금액 입력의 한도: 백엔드 wonAmount(/^\d{1,14}$/, DECIMAL(20, 6)의 정수 자릿수) */
-const WON_MAX_DIGITS = 14;
 const NAME_MAX = 50;
 /** 월 지출 항목 최대 개수 (백엔드 expenses 배열 한도) */
 export const EXPENSE_MAX = 100;
@@ -64,12 +62,6 @@ const YEAR_MIN = 1900;
 const YEAR_MAX = 2999;
 
 /* ---------- 입력 정리 ---------- */
-
-/** 금액 입력을 0 이상 정수 문자열로 정리한다 (콤마·소수점·부호 등 숫자가 아닌 글자는 지움) */
-export const sanitizeWon = (input: string): string => input.replace(/\D/g, '').slice(0, WON_MAX_DIGITS);
-
-/** 연도 등 정수 입력: 숫자만, 최대 4자리 */
-export const sanitizeInt = (input: string, maxDigits = 4): string => input.replace(/\D/g, '').slice(0, maxDigits);
 
 /** 앞자리 0을 없앤 금액 문자열 ('007' → '7', '' → '0') */
 const normalizeWon = (value: string): string => value.replace(/^0+(?=\d)/, '') || '0';

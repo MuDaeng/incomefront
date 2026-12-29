@@ -32,7 +32,7 @@ import {
   type DepositItem,
   type DepositType,
 } from '../lib/depositSimulator';
-import { sanitizeInt } from '../lib/taxReserve';
+import { sanitizeInt } from '../lib/numberInput';
 
 interface Props {
   items: DepositItem[];

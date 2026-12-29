@@ -13,7 +13,7 @@ import {
   type DepositItem,
   type DepositSimulatorForm,
 } from '../lib/depositSimulator';
-import { sanitizeInt } from '../lib/taxReserve';
+import { sanitizeInt } from '../lib/numberInput';
 
 /**
  * 예금 시뮬레이터: 같은 돈을 예금·RP·파킹통장·채권에 넣었을 때의 세후 이자를 비교한다.
