@@ -619,7 +619,8 @@ describe('TaxReservePage 결과', () => {
     expect(within(rowOf('고향사랑기부금 세액공제')).getByText('0원')).toBeInTheDocument();
     expect(within(rowOf('결정세액')).getByText('4,550,850원')).toBeInTheDocument();
     expect(within(rowOf('지방소득세')).getByText('455,085원')).toBeInTheDocument();
-    expect(within(rowOf('기납부: 원천징수 3%')).getByText('-2,520,000원')).toBeInTheDocument();
+    expect(within(rowOf('기납부: 원천징수 (소득세)')).getByText('-2,520,000원')).toBeInTheDocument();
+    expect(within(rowOf('기납부: 원천징수 (지방소득세)')).getByText('-252,000원')).toBeInTheDocument();
     expect(within(rowOf('5월 종합소득세 납부')).getByText('2,030,850원')).toBeInTheDocument();
     expect(within(rowOf('연 적립 합계')).getByText('2,233,935원')).toBeInTheDocument();
     expect(within(rowOf('적립 비율')).getByText('4.5%')).toBeInTheDocument();
@@ -634,6 +635,40 @@ describe('TaxReservePage 결과', () => {
     expect(within(table.getByText('5월 종합소득세 환급 예상').closest('tr') as HTMLElement).getByText('300,000원')).toBeInTheDocument();
     expect(table.getByText('5월 지방소득세 환급 예상')).toBeInTheDocument();
     expect(table.queryByText('5월 종합소득세 납부')).toBeNull();
+  });
+
+  describe('계산 기준 연도', () => {
+    const NOTE = /년 (세법|경비율) 기준으로 계산했습니다/;
+    const shown = async (result: TaxReserveResult) => {
+      setup(taxReserveResponse({ result }));
+      await screen.findByText('지출 종류별 합계');
+    };
+
+    it('조회 연도와 다른 해의 세법·경비율을 쓰면 알린다', async () => {
+      await shown(taxReserveResult({ taxRuleYear: THIS_YEAR - 1, expenseRateYear: THIS_YEAR - 2 }));
+      expect(screen.getByText(`${THIS_YEAR - 1}년 세법 기준으로 계산했습니다.`)).toBeInTheDocument();
+      expect(screen.getByText(`${THIS_YEAR - 2}년 경비율 기준으로 계산했습니다.`)).toBeInTheDocument();
+    });
+
+    it('연도가 같으면 안내가 없다', async () => {
+      await shown(taxReserveResult());
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
+
+    it('장부로 계산하면 경비율 연도는 알리지 않는다', async () => {
+      await shown(
+        taxReserveResult({ expenseMethod: 'BOOK', expenseMethodReason: 'BOOK', expenseRateYear: THIS_YEAR - 1 }),
+      );
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
+
+    it('연도를 주지 않는 서버(배포 전)에서는 안내가 없다', async () => {
+      const result = taxReserveResult();
+      delete result.taxRuleYear;
+      delete result.expenseRateYear;
+      await shown(result);
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
   });
 
   it('result가 null이면 안내 문구를 보여 준다', async () => {

@@ -1018,6 +1018,7 @@ export interface CapitalGainsResponse {
 
 /* ---------- 세금 적립 (GET·PUT /tax-reserve) ---------- */
 
+/** FREELANCER = 원천징수 프리랜서 (원천징수율은 지급 연도마다 다르다: 2026년까지 3.3%, 2027년부터 2.2%) */
 export type TaxBusinessType = 'FREELANCER' | 'VAT_INVOICE';
 export type TaxExpenseMode = 'RATE' | 'BOOK';
 export type TaxExpenseMethod = 'SIMPLE' | 'STANDARD' | 'BOOK';
@@ -1111,6 +1112,10 @@ export interface TaxReservePeriod {
 }
 
 export interface TaxReserveResult {
+  /** 계산에 쓴 세법 표의 연도. 조회 연도와 다르면 가장 가까운 연도 규칙을 쓴 것. 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  taxRuleYear?: number;
+  /** 계산에 쓴 업종 경비율 고시의 귀속연도 (장부여도 온다). 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  expenseRateYear?: number;
   /** 그해 계약 개월 수 합 (1~12) */
   months: number;
   /** Σ(월 계약금 × 개월) */

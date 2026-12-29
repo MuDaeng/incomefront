@@ -19,6 +19,7 @@ import {
   expenseKindLabel,
   expenseKindTotals,
   periodLabel,
+  ruleYearNotes,
 } from '../lib/taxReserve';
 import { formatKrw, toNumber } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
@@ -140,6 +141,11 @@ export function TaxReserveResultSection({ data }: { data: TaxReserveResponse }) 
       </Typography>
       {data.result ? (
         <>
+          {ruleYearNotes(data.result, data.year).map((note) => (
+            <Typography key={note} variant="body2" color="text.secondary">
+              {note}
+            </Typography>
+          ))}
           <CashFlow result={data.result} />
           <Evidence result={data.result} excludePenalty={data.setting?.excludeNoBookkeepingPenalty ?? false} />
         </>

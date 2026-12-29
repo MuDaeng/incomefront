@@ -611,7 +611,7 @@ export const currentMonthBalance = (
   };
 };
 
-/** 3.3% 프리랜서, 직종 경비율 자동 (계약은 taxReserveResponse의 contracts) */
+/** 원천징수 프리랜서, 직종 경비율 자동 (계약은 taxReserveResponse의 contracts) */
 export const taxReserveSetting = (overrides: Partial<TaxReserveSetting> = {}): TaxReserveSetting => ({
   businessType: 'FREELANCER',
   bookExpenses: '0',
@@ -639,6 +639,8 @@ export const taxReserveSetting = (overrides: Partial<TaxReserveSetting> = {}): T
 
 /** 기준경비율로 계산된 결과. 계약 2개(2026-01~06 월 370만, 2026-07~ 월 450만) 구간별 월 현금흐름이 periods에 있다. 화면에서 서로 헷갈리지 않게 겹치지 않는 금액을 쓰므로 세액이 계산식과 맞지 않을 수 있다 */
 export const taxReserveResult = (overrides: Partial<TaxReserveResult> = {}): TaxReserveResult => ({
+  taxRuleYear: new Date().getFullYear(),
+  expenseRateYear: new Date().getFullYear(),
   months: 12,
   revenue: '49200000',
   industryCode: '722000',

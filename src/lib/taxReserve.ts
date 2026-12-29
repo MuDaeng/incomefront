@@ -21,7 +21,8 @@ import { formatKrw, formatKrwCompact, toNumber } from './format';
 /* ---------- 이름표 (백엔드 enum과 같아야 한다: libs/common/src/user/*.enum.ts) ---------- */
 
 export const BUSINESS_TYPES: { value: TaxBusinessType; label: string }[] = [
-  { value: 'FREELANCER', label: '3.3% 프리랜서' },
+  // 원천징수율은 해마다 달라져(2027년부터 3.3% → 2.2%) 이름에 숫자를 넣지 않는다
+  { value: 'FREELANCER', label: '원천징수 프리랜서' },
   { value: 'VAT_INVOICE', label: '세금계산서 사업자' },
 ];
 
@@ -568,6 +569,16 @@ const isPositive = (value: string | null | undefined): boolean => toNumber(value
 /** 장부를 쓰지 않아 무기장가산세가 붙는지 */
 export const hasNoBookkeepingPenalty = (result: TaxReserveResult): boolean => isPositive(result.noBookkeepingPenalty);
 
+/** 조회 연도와 다른 해의 규칙으로 계산했을 때의 안내. 경비율 안내는 경비율로 계산했을 때만. 필드가 없는 서버면 빈 배열 */
+export function ruleYearNotes(result: TaxReserveResult, year: number): string[] {
+  const note = (ruleYear: number | undefined, what: string) =>
+    ruleYear === undefined || ruleYear === year ? [] : [`${ruleYear}년 ${what} 기준으로 계산했습니다.`];
+  return [
+    ...note(result.taxRuleYear, '세법'),
+    ...(result.expenseMethod === 'BOOK' ? [] : note(result.expenseRateYear, '경비율')),
+  ];
+}
+
 /** 'YYYY-MM' 구간 제목: 2026-01 ~ 2026-06 (6개월) */
 export const periodLabel = (p: Pick<TaxReservePeriod, 'start' | 'end' | 'months'>): string =>
   `${p.start} ~ ${p.end} (${p.months}개월)`;
@@ -772,8 +783,8 @@ export function evidenceRows(r: TaxReserveResult, excludeNoBookkeepingPenalty = 
     { key: 'penalty', label: '무기장가산세', value: krw(r.noBookkeepingPenalty), note: excludeNoBookkeepingPenalty ? '제외함' : '산출세액의 20%', level: 0 },
     { key: 'determined', label: '결정세액', value: krw(r.determinedTax), level: 0, emphasis: true },
     { key: 'local', label: '지방소득세', value: krw(r.localTax), note: '결정세액의 10%', level: 0 },
-    { key: 'withheld', label: '기납부: 원천징수 3%', value: minus(r.withheldTax), level: 1 },
-    { key: 'withheldLocal', label: '기납부: 원천징수 0.3% (지방소득세)', value: minus(r.withheldLocalTax), level: 1 },
+    { key: 'withheld', label: '기납부: 원천징수 (소득세)', value: minus(r.withheldTax), level: 1 },
+    { key: 'withheldLocal', label: '기납부: 원천징수 (지방소득세)', value: minus(r.withheldLocalTax), level: 1 },
     { key: 'interim', label: '기납부: 중간예납', value: minus(r.interimPrepayment), level: 1 },
     {
       key: 'may',
