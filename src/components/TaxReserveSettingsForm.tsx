@@ -285,6 +285,9 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
                 disabled={pending}
                 showFormatted
               />
+              <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'keep-all' }}>
+                건강보험료, 고용·산재보험료, 고향사랑기부금은 앱이 따로 빼므로 여기에 넣지 마세요.
+              </Typography>
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <FormControlLabel
