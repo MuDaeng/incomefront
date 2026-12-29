@@ -387,6 +387,28 @@ describe('일한 다음 달에 대금을 받음', () => {
   });
 });
 
+describe('고향사랑기부금 필요경비', () => {
+  const book = { expenseMethod: 'BOOK', expenseMethodReason: 'BOOK' } as const;
+
+  it('필요경비로 처리한 금액이 있으면 필요경비 아래 줄과 비고에 보인다', () => {
+    const rows = evidenceRows(taxReserveResult({ ...book, hometownDonationExpense: '400000' }));
+    const keys = rows.map((r) => r.key);
+    expect(keys.indexOf('donationExpense')).toBe(keys.indexOf('expenses') + 1);
+    expect(rows[keys.indexOf('donationExpense')]).toMatchObject({
+      label: '고향사랑기부금 (10만 원 초과분)',
+      value: '400,000원',
+      note: '필요경비에 포함',
+    });
+    expect(rows[keys.indexOf('expenses')].note).toBe('장부 경비 + 건강보험료 + 고향사랑기부금');
+  });
+
+  it.each(['0', undefined])('%s이면(필드가 없는 서버 포함) 보이지 않는다', (hometownDonationExpense) => {
+    const rows = evidenceRows(taxReserveResult({ ...book, hometownDonationExpense }));
+    expect(rows.map((r) => r.key)).not.toContain('donationExpense');
+    expect(rows.find((r) => r.key === 'expenses')?.note).toBe('장부 경비 + 건강보험료');
+  });
+});
+
 describe('contractMonthBounds', () => {
   it('그 연도의 1월 1일부터 12월 31일까지다', () => {
     const { minDate, maxDate } = contractMonthBounds(2025);

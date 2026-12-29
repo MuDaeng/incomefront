@@ -737,11 +737,14 @@ export function evidenceRows(r: TaxReserveResult, excludeNoBookkeepingPenalty = 
   const mayLocal = settlement(r.mayLocalPayment);
   const hometown = hometownCredit(r);
 
+  const donationExpensed = isPositive(r.hometownDonationExpense);
   const expenseNote =
     r.expenseMethod === 'BOOK'
-      ? isPositive(r.laborInsuranceYear)
-        ? '장부 경비 + 건강보험료 + 고용·산재보험료'
-        : '장부 경비 + 건강보험료'
+      ? [
+          '장부 경비 + 건강보험료',
+          ...(isPositive(r.laborInsuranceYear) ? ['고용·산재보험료'] : []),
+          ...(donationExpensed ? ['고향사랑기부금'] : []),
+        ].join(' + ')
       : r.expenseMethod === 'SIMPLE'
         ? `단순경비율 ${formatRatio(r.simpleRate)}${r.excessRate !== null ? ` (초과분 ${formatRatio(r.excessRate)})` : ''}`
         : `기준경비율 ${formatRatio(r.standardRate)}${r.multiplier !== null ? ` · 배율 ${Number(r.multiplier)}배` : ''}`;
@@ -752,6 +755,10 @@ export function evidenceRows(r: TaxReserveResult, excludeNoBookkeepingPenalty = 
     // 경비율(단순·기준)이면 보험료가 세금에 영향이 없으므로 장부일 때만 필요경비 아래에 보인다
     ...(r.expenseMethod === 'BOOK' && isPositive(r.laborInsuranceYear)
       ? [{ key: 'laborInsurance', label: '고용·산재보험료 (연)', value: krw(r.laborInsuranceYear), note: '필요경비에 포함', level: 1 as const }]
+      : []),
+    // 10만 원을 넘는 기부금은 장부 신고에서만 필요경비가 되고, 그때만 0보다 크다
+    ...(donationExpensed
+      ? [{ key: 'donationExpense', label: '고향사랑기부금 (10만 원 초과분)', value: krw(r.hometownDonationExpense), note: '필요경비에 포함', level: 1 as const }]
       : []),
     { key: 'income', label: '소득금액', value: krw(r.incomeAmount), level: 0, emphasis: true },
     { key: 'basic', label: '기본공제', value: minus(r.basicDeduction), level: 1 },

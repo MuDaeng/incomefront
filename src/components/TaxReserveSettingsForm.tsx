@@ -422,7 +422,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
               value={form.hometownDonation}
               onValueChange={(v) => set('hometownDonation', v)}
               disabled={pending}
-              helperText="10만 원까지 전액(지방소득세 포함), 초과분은 구간별 공제율. 일반 기부금은 사업소득만 있는 추계신고자는 공제되지 않습니다."
+              helperText="10만 원까지는 전액 공제(지방소득세 포함). 넘는 금액은 장부 신고면 필요경비로 처리하고, 경비율 신고면 반영하지 않습니다. 일반 기부금은 사업소득만 있는 추계신고자는 공제되지 않습니다."
             />
           </Grid>
           <Grid size={{ xs: 12, sm: 6 }}>
