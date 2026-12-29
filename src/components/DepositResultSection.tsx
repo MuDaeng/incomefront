@@ -37,7 +37,9 @@ export function DepositResultSection({ results, months, baseId, onBaseChange }: 
       </Card>
     );
   }
-  const best = results.reduce((a, b) => (b.interest > a.interest ? b : a));
+  // 배당주가 있으면 주가 손익을 이자·배당과 나눠 보이고, 합친 총 손익으로 비교한다
+  const hasStock = results.some((r) => r.item.type === 'STOCK');
+  const best = results.reduce((a, b) => (b.profit > a.profit ? b : a));
   const hasBase = results.some((r) => r.item.id === baseId);
   const hasAccrued = results.some((r) => r.accrued > 0);
 
@@ -47,8 +49,8 @@ export function DepositResultSection({ results, months, baseId, onBaseChange }: 
         <CardHeader
           title={`${months}개월 뒤 결과`}
           subheader={
-            `세후 이자가 가장 많은 항목은 ${depositItemLabel(best.item)}, ${formatKrw(best.interest)}입니다.` +
-            (best.diff ? ` 기준 항목보다 ${formatKrw(best.diff)} 더 법니다.` : '')
+            `${hasStock ? '세후 총 손익이 가장 큰' : '세후 이자가 가장 많은'} 항목은 ${depositItemLabel(best.item)}, ${formatKrw(best.profit)}입니다.` +
+            (best.diff ? ` 기준 항목보다 ${formatKrw(best.diff)} ${hasStock ? '많습니다' : '더 법니다'}.` : '')
           }
           slotProps={{ title: { variant: 'h6' } }}
         />
@@ -75,11 +77,17 @@ export function DepositResultSection({ results, months, baseId, onBaseChange }: 
               <TableRow>
                 <TableCell sx={stickyCellSx({ header: true })}>항목</TableCell>
                 <TableCell align="right" sx={numericSx}>기준보다</TableCell>
-                <TableCell align="right" sx={numericSx}>세후 이자</TableCell>
+                <TableCell align="right" sx={numericSx}>{hasStock ? '세후 이자·배당' : '세후 이자'}</TableCell>
+                {hasStock && (
+                  <>
+                    <TableCell align="right" sx={numericSx}>주가 손익</TableCell>
+                    <TableCell align="right" sx={numericSx}>총 손익</TableCell>
+                  </>
+                )}
                 <TableCell align="right" sx={numericSx}>뗀 세금</TableCell>
-                <TableCell align="right" sx={numericSx}>원금 + 이자</TableCell>
+                <TableCell align="right" sx={numericSx}>{hasStock ? '원금 + 손익' : '원금 + 이자'}</TableCell>
                 <TableCell align="right" sx={numericSx}>세후 연 수익률</TableCell>
-                <TableCell align="right" sx={numericSx}>이자 받은 횟수</TableCell>
+                <TableCell align="right" sx={numericSx}>{hasStock ? '받은 횟수' : '이자 받은 횟수'}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -104,6 +112,20 @@ export function DepositResultSection({ results, months, baseId, onBaseChange }: 
                       </Typography>
                     )}
                   </TableCell>
+                  {hasStock && (
+                    <>
+                      <TableCell align="right" sx={numericSx}>
+                        {r.item.type === 'STOCK' ? (
+                          <ProfitText value={r.priceGain}>{formatSignedKrw(r.priceGain)}</ProfitText>
+                        ) : (
+                          '-'
+                        )}
+                      </TableCell>
+                      <TableCell align="right" sx={numericSx}>
+                        <ProfitText value={r.profit}>{formatSignedKrw(r.profit)}</ProfitText>
+                      </TableCell>
+                    </>
+                  )}
                   <TableCell align="right" sx={numericSx}>{formatKrw(r.tax)}</TableCell>
                   <TableCell align="right" sx={numericSx}>{formatKrw(r.total)}</TableCell>
                   <TableCell align="right" sx={numericSx}>{formatPercent(r.annualYield)}</TableCell>
@@ -122,8 +144,8 @@ export function DepositResultSection({ results, months, baseId, onBaseChange }: 
 
       <Card>
         <CardHeader
-          title="세후 누적 이자"
-          subheader="선 위의 표시는 이자를 받는 때이고, 기간이 남았으면 원금과 함께 다시 넣습니다. 한 달 이하마다 받는 항목은 표시하지 않습니다."
+          title={hasStock ? '세후 누적 손익' : '세후 누적 이자'}
+          subheader={`선 위의 표시는 ${hasStock ? '이자나 배당을' : '이자를'} 받는 때이고, 기간이 남았으면 원금과 함께 다시 넣습니다. 한 달 이하마다 받는 항목은 표시하지 않습니다.`}
           slotProps={{ title: { variant: 'h6' } }}
         />
         <CardContent sx={{ pt: 0 }}>

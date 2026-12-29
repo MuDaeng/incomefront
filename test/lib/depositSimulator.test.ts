@@ -3,17 +3,21 @@ import {
   cycleError,
   defaultDepositForm,
   depositItemLabel,
+  fillFromHolding,
+  growthRateError,
   loadDepositForm,
   monthsError,
   newDepositItem,
   nextItemId,
   rateError,
+  sanitizeGrowthRate,
   sanitizeRate,
   saveDepositForm,
   simulateDeposits,
   type DepositItem,
   type DepositSimulatorForm,
 } from '../../src/lib/depositSimulator';
+import { dividendMetricsItem } from '../fixtures';
 
 const item = (over: Partial<DepositItem> = {}): DepositItem => ({
   ...newDepositItem(0, 'DEPOSIT'),
@@ -146,4 +150,121 @@ describe('저장', () => {
       expect(loadDepositForm()).toEqual(defaultDepositForm());
     },
   );
+});
+
+const stock = (over: Partial<DepositItem> = {}): DepositItem => ({
+  ...newDepositItem(0, 'STOCK'),
+  rate: '4',
+  cycle: '3',
+  cycleUnit: 'MONTH',
+  ...over,
+});
+
+describe('배당주', () => {
+  it('주가 0%면 세후 배당을 지급 주기마다 다시 넣은 값과 같고 주가 손익은 0', () => {
+    // 분기 4% 국내: 10,000,000 × (1 + 0.04 × 0.25 × 0.846)⁴ = 10,342,718.6
+    const [result] = simulateDeposits(form([stock()]));
+    expect(result).toMatchObject({ interest: 342_718, priceGain: 0, profit: 342_718, total: 10_342_718, cycles: 4, accrued: 0 });
+    // 세전 배당 = 342,718.6 ÷ 0.846, 그중 15.4%
+    expect(result.tax).toBe(62_386);
+    expect(result.reinvestMonths).toEqual([3, 6, 9, 12]);
+  });
+
+  it('미국은 15%를 떼고 비과세는 떼지 않는다', () => {
+    const [us, free] = simulateDeposits(form([stock({ market: 'US' }), stock({ id: 1, taxFree: true })]));
+    // 10,000,000 × 1.0085⁴ = 10,344,359.6
+    expect(us.interest).toBe(344_359);
+    expect(us.tax).toBe(60_769);
+    // 10,000,000 × 1.01⁴ = 10,406,040.1
+    expect(free).toMatchObject({ interest: 406_040, tax: 0 });
+  });
+
+  it('주가가 오르면 배당과 주가 손익을 나눠 구한다', () => {
+    // 1년 뒤 주가 11,000,000원어치에서 배당 4% × 0.846 = 372,240원
+    expect(simulateOne({ type: 'STOCK', rate: '4', growthRate: '10' })).toMatchObject({
+      interest: 372_240,
+      priceGain: 1_000_000,
+      profit: 1_372_240,
+      total: 11_372_240,
+    });
+  });
+
+  it('주가가 내려 손실이면 음수이고 그래프 값과 기준 항목과의 차이도 음수', () => {
+    const [deposit, falling] = simulateDeposits(form([item(), stock({ id: 1, cycle: '12', growthRate: '-20' })]));
+    expect(falling).toMatchObject({ interest: 270_720, priceGain: -2_000_000, profit: -1_729_280, total: 8_270_720 });
+    expect(falling.annualYield).toBeCloseTo(-17.2928);
+    expect(falling.series.at(-1)).toBe(-1_729_280);
+    expect(falling.series[6]).toBeLessThan(0);
+    expect(falling.diff).toBe(-1_729_280 - deposit.profit);
+  });
+
+  it('지급일이 오지 않은 배당은 더하지 않는다', () => {
+    expect(simulateOne({ type: 'STOCK', rate: '4' }, '6')).toMatchObject({ interest: 0, profit: 0, cycles: 0 });
+  });
+
+  it('주가 상승률은 -99~100%이고 - 부호를 남긴다', () => {
+    expect(sanitizeGrowthRate('-12.5%')).toBe('-12.5');
+    expect(sanitizeGrowthRate('-')).toBe('-');
+    expect(sanitizeGrowthRate('1-2')).toBe('12');
+    expect(growthRateError('0')).toBeNull();
+    expect(growthRateError('-99')).toBeNull();
+    expect(growthRateError('-100')).toBe('-99~100%로 입력하세요.');
+    expect(growthRateError('-')).toBe('상승률을 입력하세요.');
+    expect(rateError('', '배당률')).toBe('배당률을 입력하세요.');
+    expect(simulateDeposits(form([stock({ growthRate: '' })]))).toEqual([]);
+  });
+
+  it('보유 종목을 고르면 이름·현재 배당률·주기·국내/미국을 채운다', () => {
+    const holding = dividendMetricsItem({
+      name: '미국종목',
+      currency: 'USD',
+      paymentCount: 12,
+      yieldOnCost: '9.99',
+      currentYield: '3.25',
+    });
+    expect(fillFromHolding(stock(), holding)).toMatchObject({
+      securityId: holding.securityId,
+      name: '미국종목',
+      rate: '3.25',
+      cycle: '1',
+      market: 'US',
+    });
+    const cycleOf = (paymentCount: number) =>
+      fillFromHolding(stock({ cycle: '6' }), dividendMetricsItem({ paymentCount })).cycle;
+    expect([0, 1, 2, 4, 5, 11].map(cycleOf)).toEqual(['6', '12', '6', '3', '3', '1']);
+    expect(fillFromHolding(stock(), dividendMetricsItem({ currentYield: null }))).toMatchObject({ rate: '', market: 'KR' });
+  });
+
+  it('배당주로 바꾸거나 되돌리면 금리와 배당주 입력을 기본값으로 바꾼다', () => {
+    const toStock = changeItemType(item({ name: '내 상품', rate: '7' }), 'STOCK');
+    expect(toStock).toMatchObject({ type: 'STOCK', name: '내 상품', rate: '4', cycle: '3', growthRate: '0', market: 'KR' });
+    const back = changeItemType(stock({ securityId: 'US1', name: '종목', growthRate: '5', market: 'US' }), 'DEPOSIT');
+    expect(back).toMatchObject({ rate: '3', cycle: '12', name: '', securityId: '', growthRate: '0', market: 'KR' });
+  });
+
+  it('처음 화면에는 배당주를 넣지 않는다', () => {
+    expect(defaultDepositForm().items.map((i) => i.type)).toEqual(['DEPOSIT', 'RP', 'PARKING', 'BOND']);
+  });
+});
+
+describe('저장값 호환', () => {
+  it('배당주 입력이 없던 때 저장한 값도 그대로 열고 기본값으로 채운다', () => {
+    const old = {
+      principal: '5000000',
+      months: '24',
+      baseId: 2,
+      items: [{ id: 2, type: 'RP', name: '내 RP', rate: '3.3', cycle: '30', cycleUnit: 'DAY', taxFree: true }],
+    };
+    localStorage.setItem('income.depositSimulator', JSON.stringify(old));
+    expect(loadDepositForm()).toEqual({
+      ...old,
+      items: [{ ...old.items[0], growthRate: '0', market: 'KR', securityId: '' }],
+    });
+  });
+
+  it('배당주 입력은 저장한 대로 연다', () => {
+    const saved = form([stock({ growthRate: '-3', market: 'US', securityId: 'US1' })]);
+    saveDepositForm(saved);
+    expect(loadDepositForm()).toEqual(saved);
+  });
 });

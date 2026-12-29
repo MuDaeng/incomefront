@@ -182,10 +182,11 @@ export const useDividendHistory = (from?: string, to?: string, accountId?: numbe
     placeholderData: keepPreviousData,
   });
 
-/** 현재 보유 종목의 배당 지표(예상 연배당·YOC·현재 배당률·성장률, 세전). accountId를 주면 그 계좌 보유분만 */
-export const useDividendMetrics = (accountId?: number) =>
+/** 현재 보유 종목의 배당 지표(예상 연배당·YOC·현재 배당률·성장률, 세전). accountId를 주면 그 계좌 보유분만. enabled=false면 요청하지 않는다 */
+export const useDividendMetrics = (accountId?: number, enabled = true) =>
   useQuery({
     queryKey: queryKeys.dividendMetrics(accountId),
+    enabled,
     queryFn: ({ signal }) =>
       request<DividendMetricsResponse>('/balance/dividend-metrics', {
         query: { accountId },

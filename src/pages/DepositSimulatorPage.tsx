@@ -16,8 +16,8 @@ import {
 import { sanitizeInt } from '../lib/numberInput';
 
 /**
- * 예금 시뮬레이터: 같은 돈을 예금·RP·파킹통장·채권에 넣었을 때의 세후 이자를 비교한다.
- * 서버를 쓰지 않고 화면에서 계산하며, 입력은 이 브라우저(localStorage)에만 저장한다
+ * 예금 시뮬레이터: 같은 돈을 예금·RP·파킹통장·채권·배당주에 넣었을 때의 세후 손익을 비교한다.
+ * 화면에서 계산하며 입력은 이 브라우저(localStorage)에만 저장한다. 서버는 배당주의 보유 종목 목록에만 쓴다
  */
 export function DepositSimulatorPage() {
   const [form, setForm] = useState(loadDepositForm);
@@ -37,7 +37,7 @@ export function DepositSimulatorPage() {
     <>
       <PageHeader
         title="예금 시뮬레이터"
-        subtitle="같은 돈을 예금, RP, 파킹통장, 채권에 넣으면 세금을 떼고 얼마를 더 버는지 비교합니다."
+        subtitle="같은 돈을 예금, RP, 파킹통장, 채권, 배당주에 넣으면 세금을 떼고 얼마를 더 버는지 비교합니다."
       />
       <Stack spacing={3}>
         <Card>
