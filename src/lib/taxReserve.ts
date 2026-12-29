@@ -11,6 +11,7 @@ import type {
   TaxReserveFinancialIncomeForecast,
   TaxReserveFinancialIncomeTaxCalculation,
   TaxReservePeriod,
+  TaxReserveResponse,
   TaxReserveResult,
   TaxReserveSetting,
   UpdateTaxReserveRequest,
@@ -292,6 +293,39 @@ export function toTaxReserveForm(
     expenses: [...expenses]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((e) => newExpenseRow({ name: e.name, kind: e.kind, monthlyAmount: e.monthlyAmount })),
+  };
+}
+
+/* ---------- 앞 연도 설정 복사 ---------- */
+
+/** 빈 폼(그 연도 설정이 없을 때의 기본값)과 다른 값이 하나라도 있는지. 앞 연도 설정을 복사하기 전에 덮어쓰기를 확인할지 정한다 */
+export function hasTaxReserveInput(form: TaxReserveForm, year: number, occupation = ''): boolean {
+  // 행 key는 만들 때마다 달라지므로 비교에서 뺀다
+  const snapshot = (f: TaxReserveForm) => JSON.stringify(f, (name, value: unknown) => (name === 'key' ? undefined : value));
+  return snapshot(form) !== snapshot(emptyTaxReserveForm(year, occupation));
+}
+
+/**
+ * 앞 연도(year − 1) 응답의 설정을 year의 폼으로 옮긴다. 앞 연도 설정이 없으면 null.
+ * - 계약은 앞 연도 12월에 유효한 것(종료 비움 또는 12월 종료)만 year 1월 시작, 종료 비움으로 옮긴다. 없으면 빈 행 하나
+ * - 직전연도 수입·전년도 결정세액은 앞 연도에 저장한 값(2년 전 값)이 아니라 year 응답(current)의
+ *   previousYearContractRevenue·previousYearEstimatedTax로 채운다 (null이면 비움)
+ * - 나머지 설정과 월 지출 항목은 그대로
+ */
+export function copyTaxReserveForm(
+  previous: TaxReserveResponse,
+  current: Pick<TaxReserveResponse, 'previousYearContractRevenue' | 'previousYearEstimatedTax'>,
+  year: number,
+): TaxReserveForm | null {
+  if (!previous.setting) return null;
+  const december = `${year - 1}-12`;
+  const contracts = previous.contracts
+    .filter((c) => c.end === null || c.end === december)
+    .map((c) => ({ ...c, start: `${year}-01`, end: null }));
+  return {
+    ...toTaxReserveForm(previous.setting, contracts, previous.expenses, year),
+    previousYearRevenue: current.previousYearContractRevenue ?? '',
+    previousYearTax: current.previousYearEstimatedTax ?? '',
   };
 }
 

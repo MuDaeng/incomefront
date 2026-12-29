@@ -3,6 +3,7 @@ import {
   buildTaxReserveRequest,
   cashFlowRows,
   contractMonthBounds,
+  copyTaxReserveForm,
   emptyTaxReserveForm,
   evidenceRows,
   EXPENSE_MAX,
@@ -14,6 +15,7 @@ import {
   financialIncomeTaxRows,
   formatRatio,
   hasLaborInsuranceBase,
+  hasTaxReserveInput,
   laborInsuranceOf,
   periodLabel,
   revenueBreakdown,
@@ -30,9 +32,94 @@ import {
   taxReserveContract,
   taxReserveForecast,
   taxReserveForecastOver,
+  taxReserveResponse,
   taxReserveResult,
   taxReserveSetting,
 } from '../fixtures';
+
+describe('copyTaxReserveForm', () => {
+  const YEAR = 2027;
+  const previous = (contracts = [
+    taxReserveContract({ start: '2026-01', end: '2026-06', monthlyAmount: '3700000' }),
+    taxReserveContract({
+      start: '2026-07',
+      end: '2026-12',
+      monthlyAmount: '4500000',
+      employmentInsurance: '28470',
+      industrialAccidentInsurance: '9960',
+    }),
+  ]) =>
+    taxReserveResponse({
+      year: YEAR - 1,
+      setting: taxReserveSetting({
+        previousYearRevenue: '11111111',
+        previousYearTax: '222222',
+        hometownDonation: '100000',
+        dependents: 3,
+      }),
+      contracts,
+    });
+  const current = { previousYearContractRevenue: '99000000', previousYearEstimatedTax: '3300000' };
+  const contractsOf = (form: ReturnType<typeof copyTaxReserveForm>) =>
+    form!.contracts.map((c) => ({
+      start: c.start?.format('YYYY-MM') ?? null,
+      end: c.end,
+      monthlyAmount: c.monthlyAmount,
+      employmentInsurance: c.employmentInsurance,
+      industrialAccidentInsurance: c.industrialAccidentInsurance,
+    }));
+
+  it('12월에 유효한 계약만 새해 1월 시작·종료 비움으로 옮기고 월 계약금·보험료를 유지한다', () => {
+    expect(contractsOf(copyTaxReserveForm(previous(), current, YEAR))).toEqual([
+      { start: '2027-01', end: null, monthlyAmount: '4500000', employmentInsurance: '28470', industrialAccidentInsurance: '9960' },
+    ]);
+    const open = previous([taxReserveContract({ start: '2026-03', end: null, monthlyAmount: '5000000' })]);
+    expect(contractsOf(copyTaxReserveForm(open, current, YEAR))).toMatchObject([
+      { start: '2027-01', end: null, monthlyAmount: '5000000' },
+    ]);
+  });
+
+  it('12월에 유효한 계약이 없으면 빈 행 하나', () => {
+    const ended = previous([taxReserveContract({ start: '2026-01', end: '2026-11', monthlyAmount: '3700000' })]);
+    expect(contractsOf(copyTaxReserveForm(ended, current, YEAR))).toEqual([
+      { start: null, end: null, monthlyAmount: '', employmentInsurance: '', industrialAccidentInsurance: '' },
+    ]);
+  });
+
+  it('직전연도 수입·전년도 결정세액은 선택한 연도 응답 값으로 채우고 없으면 비운다', () => {
+    expect(copyTaxReserveForm(previous(), current, YEAR)).toMatchObject({
+      previousYearRevenue: '99000000',
+      previousYearTax: '3300000',
+    });
+    expect(
+      copyTaxReserveForm(previous(), { previousYearContractRevenue: null, previousYearEstimatedTax: null }, YEAR),
+    ).toMatchObject({ previousYearRevenue: '', previousYearTax: '' });
+  });
+
+  it('나머지 설정과 월 지출 항목은 그대로 복사한다', () => {
+    const form = copyTaxReserveForm(previous(), current, YEAR)!;
+    expect(form).toMatchObject({ hometownDonation: '100000', dependents: '3', occupation: 'DEVELOPER', businessStartYear: '2024' });
+    expect(form.expenses.map((e) => [e.name, e.monthlyAmount])).toEqual([
+      ['국민연금', '180000'],
+      ['월세', '800000'],
+    ]);
+  });
+
+  it('앞 연도 설정이 없으면 null', () => {
+    expect(copyTaxReserveForm(taxReserveResponse({ setting: null }), current, YEAR)).toBeNull();
+  });
+});
+
+describe('hasTaxReserveInput', () => {
+  it('빈 기본 폼이면 거짓, 값이 하나라도 다르면 참', () => {
+    const blank = emptyTaxReserveForm(2027, 'DEVELOPER');
+    expect(hasTaxReserveInput(blank, 2027, 'DEVELOPER')).toBe(false);
+    expect(hasTaxReserveInput(emptyTaxReserveForm(2027, 'DEVELOPER'), 2027, 'DEVELOPER')).toBe(false);
+    expect(hasTaxReserveInput({ ...blank, dependents: '2' }, 2027, 'DEVELOPER')).toBe(true);
+    expect(hasTaxReserveInput({ ...blank, contracts: [newContractRow({ monthlyAmount: '1' })] }, 2027, 'DEVELOPER')).toBe(true);
+    expect(hasTaxReserveInput({ ...blank, expenses: [newExpenseRow()] }, 2027, 'DEVELOPER')).toBe(true);
+  });
+});
 
 describe('moveItem', () => {
   it('항목을 위·아래로 옮기고 범위를 벗어나면 그대로 둔다', () => {

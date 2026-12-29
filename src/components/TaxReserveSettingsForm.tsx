@@ -26,8 +26,10 @@ import type { TaxBusinessType, TaxExpenseMode, TaxReserveResponse } from '../api
 import {
   BUSINESS_TYPES,
   buildTaxReserveRequest,
+  copyTaxReserveForm,
   expenseRateRows,
   hasNoBookkeepingPenalty,
+  hasTaxReserveInput,
   serverContractErrors,
   STARTUP_REDUCTION_RATES,
   toTaxReserveForm,
@@ -41,6 +43,7 @@ import { KeyValue } from './common';
 import { PreviousYearFill } from './PreviousYearFill';
 import { useNotify } from './Notifier';
 import { TaxReserveContractList } from './TaxReserveContractList';
+import { TaxReserveCopyPrevious } from './TaxReserveCopyPrevious';
 import { TaxReserveExpenseFill } from './TaxReserveExpenseFill';
 import { TaxReserveExpenseTable } from './TaxReserveExpenseTable';
 import { WonField } from './WonField';
@@ -113,15 +116,26 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
 
   const pending = update.isPending;
 
+  const copyPrevious = (previous: TaxReserveResponse) => {
+    const copied = copyTaxReserveForm(previous, data, year);
+    if (!copied) return;
+    update.reset();
+    setSubmitted(false);
+    setForm(copied);
+  };
+
   return (
     <Stack spacing={2}>
       <Typography variant="h6" component="h2">
         {year}년 설정
       </Typography>
       {!data.setting && (
-        <Alert severity="info">
-          {year}년에 저장한 설정이 없습니다. 입력하고 저장하면 {year}년 설정으로 저장됩니다.
-        </Alert>
+        <TaxReserveCopyPrevious
+          year={year}
+          hasInput={hasTaxReserveInput(form, year, data.occupations[0]?.code ?? '')}
+          onCopy={copyPrevious}
+          disabled={pending}
+        />
       )}
       <Section title="1. 수입">
         <Grid container spacing={2}>

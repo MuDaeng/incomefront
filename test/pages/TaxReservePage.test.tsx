@@ -1030,3 +1030,72 @@ describe('TaxReservePage 연도', () => {
   });
 });
 
+describe('TaxReservePage 앞 연도 설정 복사', () => {
+  const PREV = THIS_YEAR - 1;
+  const current = () =>
+    taxReserveResponse({
+      setting: null,
+      contracts: [],
+      expenses: [],
+      result: null,
+      previousYearContractRevenue: '99000000',
+      previousYearEstimatedTax: '3300000',
+    });
+  const previous = () =>
+    taxReserveResponse({
+      year: PREV,
+      setting: taxReserveSetting({ previousYearRevenue: '11111111', previousYearTax: '222222', dependents: 3 }),
+    });
+  const setupCopy = (previousResponse: TaxReserveResponse = previous()) =>
+    setup(current(), {
+      'GET /tax-reserve': ({ query }: { query?: Record<string, unknown> }) =>
+        query?.year === PREV ? previousResponse : current(),
+    });
+  const findCopyButton = () => screen.findByRole('button', { name: `${PREV}년 설정 복사` });
+  const previousYearRequested = () => requestCalls('GET', '/tax-reserve').some((c) => c.query?.year === PREV);
+
+  it('앞 연도 설정을 폼에만 채우고 저장해야 반영된다고 알린다', async () => {
+    setupCopy();
+    fireEvent.click(await findCopyButton());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(new RegExp(`${PREV}년 설정을 복사했습니다. 확인하고 저장해야 반영됩니다`))).toBeInTheDocument();
+    expect(screen.getByLabelText(/계약 1 월 계약금/)).toHaveValue('4500000');
+    expect(dateInput('계약 1 시작 월').value).toBe(`${THIS_YEAR}.01`);
+    expect(screen.queryByLabelText(/계약 2 월 계약금/)).toBeNull();
+    expect(screen.getByLabelText(/직전연도 수입금액/)).toHaveValue('99000000');
+    expect(screen.getByLabelText('전년도 종소세 결정세액')).toHaveValue('3300000');
+    expect(screen.getByLabelText('기본공제 인원 (본인 포함)')).toHaveValue('3');
+    expect(screen.getByLabelText('지출 2 이름')).toHaveValue('월세');
+    expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(0);
+  });
+
+  it('이미 입력한 값이 있으면 확인을 받고, 취소하면 그대로 둔다', async () => {
+    setupCopy();
+    const button = await findCopyButton();
+    fireEvent.change(screen.getByLabelText(/계약 1 월 계약금/), { target: { value: '1000' } });
+
+    fireEvent.click(button);
+    expect(screen.getByText(`지금 입력한 값을 ${PREV}년 설정으로 덮어씁니다.`)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByLabelText(/계약 1 월 계약금/)).toHaveValue('1000');
+
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: '덮어쓰기' }));
+    expect(screen.getByLabelText(/계약 1 월 계약금/)).toHaveValue('4500000');
+  });
+
+  it('앞 연도 설정이 없으면 버튼을 숨긴다', async () => {
+    setupCopy(taxReserveResponse({ year: PREV, setting: null }));
+    await screen.findByText(new RegExp(`${THIS_YEAR}년에 저장한 설정이 없습니다`));
+    await waitFor(() => expect(previousYearRequested()).toBe(true));
+    expect(screen.queryByRole('button', { name: `${PREV}년 설정 복사` })).toBeNull();
+  });
+
+  it('선택한 연도에 설정이 있으면 앞 연도를 조회하지 않는다', async () => {
+    setup();
+    await screen.findByLabelText(/계약 1 월 계약금/);
+    expect(previousYearRequested()).toBe(false);
+  });
+});
