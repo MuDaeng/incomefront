@@ -919,7 +919,7 @@ describe('TaxReservePage 결과', () => {
       it('null이고 가입 유형이 없으면 고르라고 안내한다', async () => {
         await show(null, null);
         expect(screen.getByText(TITLE)).toBeInTheDocument();
-        expect(screen.getByText('가입 유형을 고르면 계산합니다.')).toBeInTheDocument();
+        expect(screen.getByText('가입 유형을 골라 저장하면 계산합니다.')).toBeInTheDocument();
       });
 
       it('가입 유형이 있는데 null이면 숨긴다', async () => {

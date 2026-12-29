@@ -220,7 +220,7 @@ function HealthInsurance({ increase, hasType }: { increase: TaxReserveHealthInsu
       </Typography>
       {!increase ? (
         <Typography variant="body2" color="text.secondary">
-          가입 유형을 고르면 계산합니다.
+          가입 유형을 골라 저장하면 계산합니다.
         </Typography>
       ) : !increase.exceedsThreshold ? (
         <Typography variant="body2" color="text.secondary">
