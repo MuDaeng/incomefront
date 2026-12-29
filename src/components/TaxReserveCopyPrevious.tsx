@@ -1,17 +1,8 @@
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Stack,
-} from '@mui/material';
+import { Alert, Box, Button, DialogContentText } from '@mui/material';
 import { useState } from 'react';
 import { useTaxReserve } from '../api/queries';
 import type { TaxReserveResponse } from '../api/types';
+import { ConfirmDialog } from './ConfirmDialog';
 
 /**
  * 그 연도에 저장한 설정이 없을 때의 안내와 "앞 연도 설정 복사" 버튼.
@@ -66,23 +57,16 @@ export function TaxReserveCopyPrevious({
           이자·배당처럼 해마다 달라지는 값을 확인하세요.
         </Alert>
       )}
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{previousYear}년 설정 복사</DialogTitle>
-        <DialogContent>
-          <Stack spacing={1}>
-            <DialogContentText>지금 입력한 값을 {previousYear}년 설정으로 덮어씁니다.</DialogContentText>
-            <DialogContentText>저장은 하지 않으니, 확인한 뒤 저장 버튼을 눌러 주세요.</DialogContentText>
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button color="inherit" onClick={() => setOpen(false)}>
-            취소
-          </Button>
-          <Button variant="contained" onClick={copy}>
-            덮어쓰기
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={open}
+        title={`${previousYear}년 설정 복사`}
+        confirmLabel="덮어쓰기"
+        onConfirm={copy}
+        onClose={() => setOpen(false)}
+      >
+        <DialogContentText>지금 입력한 값을 {previousYear}년 설정으로 덮어씁니다.</DialogContentText>
+        <DialogContentText>저장은 하지 않으니, 확인한 뒤 저장 버튼을 눌러 주세요.</DialogContentText>
+      </ConfirmDialog>
     </>
   );
 }

@@ -1,17 +1,8 @@
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { Button, DialogContentText, Stack, Tooltip, Typography } from '@mui/material';
 import { useState } from 'react';
 import { useExpenseSummary } from '../api/queries';
 import { expenseRowsFromFillItems, EXPENSE_MAX, type ExpenseRow } from '../lib/taxReserve';
+import { ConfirmDialog } from './ConfirmDialog';
 
 /**
  * 월 지출 항목 위의 "거래내역으로 채우기": 선택 연도의 지출 거래내역(GET /expense-transactions/summary)으로
@@ -59,29 +50,22 @@ export function TaxReserveExpenseFill({
       <Typography variant="body2" color="text.secondary">
         {year}년 지출 거래내역의 월평균으로 아래 항목을 채웁니다.
       </Typography>
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>거래내역으로 채우기</DialogTitle>
-        <DialogContent>
-          <Stack spacing={1}>
-            <DialogContentText>
-              {`지금 월 지출 항목을 ${year}년 거래내역 월평균(${data?.monthCount ?? 0}개월)으로 바꿉니다.`}
-            </DialogContentText>
-            <DialogContentText>
-              지금 입력한 항목은 사라지고 {Math.min(data?.fillItems.length ?? 0, EXPENSE_MAX)}개 항목으로 채워집니다. 서버에는 저장하지
-              않으니, 금액을 고친 뒤 아래 저장 버튼을 눌러 저장하세요.
-              {dropped > 0 && ` 항목이 ${EXPENSE_MAX}개를 넘어 뒤의 ${dropped}개는 채우지 않습니다.`}
-            </DialogContentText>
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button color="inherit" onClick={() => setOpen(false)}>
-            취소
-          </Button>
-          <Button variant="contained" onClick={fill}>
-            바꾸기
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        open={open}
+        title="거래내역으로 채우기"
+        confirmLabel="바꾸기"
+        onConfirm={fill}
+        onClose={() => setOpen(false)}
+      >
+        <DialogContentText>
+          {`지금 월 지출 항목을 ${year}년 거래내역 월평균(${data?.monthCount ?? 0}개월)으로 바꿉니다.`}
+        </DialogContentText>
+        <DialogContentText>
+          지금 입력한 항목은 사라지고 {Math.min(data?.fillItems.length ?? 0, EXPENSE_MAX)}개 항목으로 채워집니다. 서버에는 저장하지
+          않으니, 금액을 고친 뒤 아래 저장 버튼을 눌러 저장하세요.
+          {dropped > 0 && ` 항목이 ${EXPENSE_MAX}개를 넘어 뒤의 ${dropped}개는 채우지 않습니다.`}
+        </DialogContentText>
+      </ConfirmDialog>
     </Stack>
   );
 }
