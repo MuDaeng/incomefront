@@ -10,6 +10,7 @@ import {
   taxReserveSetting,
 } from '../fixtures';
 import type {
+  TaxReserveHealthInsurance,
   TaxReserveHighDividendOption,
   TaxReserveResponse,
   TaxReserveResult,
@@ -122,6 +123,7 @@ describe('TaxReservePage 설정 폼', () => {
       excludeNoBookkeepingPenalty: false,
       laborInsurance: false,
       otherFinancialIncome: '0',
+      healthInsuranceType: null,
       previousYearTax: null,
       expenses: [
         { name: '국민연금', kind: 'NATIONAL_PENSION', monthlyAmount: '180000' },
@@ -865,6 +867,97 @@ describe('TaxReservePage 결과', () => {
         expect(screen.queryByRole('button', { name: '추가 세금 계산의 한계' })).toBeNull();
         expect(screen.queryByText(/고배당기업 분리과세 비교/)).toBeNull();
         expect(screen.queryByText(/배당가산액|− 배당세액공제/)).toBeNull();
+      });
+    });
+
+    describe('건강보험료', () => {
+      const increase = (overrides: Partial<TaxReserveHealthInsurance> = {}): TaxReserveHealthInsurance => ({
+        type: 'REGIONAL',
+        threshold: '10000000',
+        exceedsThreshold: true,
+        countedFinancialIncome: '32100000',
+        healthInsurance: '2307000',
+        longTermCare: '303000',
+        totalAmount: '2610000',
+        rateYear: 2027,
+        healthRate: '0.0719',
+        longTermCareRatio: '0.139',
+        appliedFrom: '2027-11',
+        appliedTo: '2028-10',
+        ...overrides,
+      });
+      const show = async (healthInsurance: TaxReserveHealthInsurance | null, type: 'REGIONAL' | null = 'REGIONAL') => {
+        setup(
+          taxReserveResponse({
+            setting: taxReserveSetting({ healthInsuranceType: type }),
+            financialIncomeForecast: taxReserveForecast({ healthInsurance }),
+          }),
+        );
+        await screen.findByRole('progressbar', { name: '금융소득 기준 대비' });
+      };
+      const TITLE = '늘어나는 건강보험료 (추정)';
+
+      it('1년 증가액과 두 보험료, 반영 기간, 요율 연도, 한계를 보여 준다', async () => {
+        await show(increase());
+        expect(valueOf('1년 예상 증가액')).toHaveTextContent('2,610,000원');
+        expect(valueOf('건강보험료')).toHaveTextContent('2,307,000원');
+        expect(valueOf('장기요양보험료')).toHaveTextContent('303,000원');
+        expect(valueOf('반영 기간')).toHaveTextContent('2027-11 ~ 2028-10');
+        expect(valueOf('적용 요율')).toHaveTextContent('2027년');
+        expect(screen.getByText('월 적립액에는 이 금액이 들어 있지 않습니다.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '건강보험료 계산의 한계' })).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.getByText('재산보험료, 세대원 소득, 피부양자 자격은 계산하지 않습니다.')).toBeInTheDocument();
+        expect(screen.getByText(/실제로 부과할지는 확정되지 않았습니다/)).toBeInTheDocument();
+      });
+
+      it('기준 이하면 늘지 않는다고만 알린다', async () => {
+        await show(increase({ exceedsThreshold: false, totalAmount: '0' }));
+        expect(screen.getByText('금융소득이 1,000만 원 이하라 늘지 않는 것으로 계산했습니다.')).toBeInTheDocument();
+        expect(screen.queryByText('1년 예상 증가액')).toBeNull();
+      });
+
+      it('null이고 가입 유형이 없으면 고르라고 안내한다', async () => {
+        await show(null, null);
+        expect(screen.getByText(TITLE)).toBeInTheDocument();
+        expect(screen.getByText('가입 유형을 고르면 계산합니다.')).toBeInTheDocument();
+      });
+
+      it('가입 유형이 있는데 null이면 숨긴다', async () => {
+        await show(null);
+        expect(screen.queryByText(TITLE)).toBeNull();
+      });
+
+      it('저장된 가입 유형을 채우고, 고쳐서 보낸다', async () => {
+        await show(null);
+        const select = screen.getByRole('combobox', { name: '건강보험 가입 유형' });
+        expect(select).toHaveTextContent('지역가입자');
+
+        selectOption('건강보험 가입 유형', '직장가입자');
+        fireEvent.click(screen.getByRole('button', { name: '저장' }));
+        await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+        expect(requestCalls('PUT', '/tax-reserve')[0].body).toMatchObject({ healthInsuranceType: 'EMPLOYEE' });
+      });
+
+      it('선택 안 함으로 바꾸면 null을 보낸다', async () => {
+        await show(null);
+        selectOption('건강보험 가입 유형', '선택 안 함');
+        fireEvent.click(screen.getByRole('button', { name: '저장' }));
+        await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+        expect(requestCalls('PUT', '/tax-reserve')[0].body).toMatchObject({ healthInsuranceType: null });
+      });
+
+      it('이 필드를 주지 않는 서버(배포 전)에서는 칸과 영역을 숨기고 보내지 않는다', async () => {
+        const setting = taxReserveSetting();
+        delete setting.healthInsuranceType;
+        const forecast = taxReserveForecast();
+        delete forecast.healthInsurance;
+        setup(taxReserveResponse({ setting, financialIncomeForecast: forecast }));
+        await screen.findByLabelText('그 밖의 이자·배당 (연간, 세전)');
+        expect(screen.queryByRole('combobox', { name: '건강보험 가입 유형' })).toBeNull();
+        expect(screen.queryByText(TITLE)).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: '저장' }));
+        await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+        expect(requestCalls('PUT', '/tax-reserve')[0].body).not.toHaveProperty('healthInsuranceType');
       });
     });
 

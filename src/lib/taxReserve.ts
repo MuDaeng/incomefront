@@ -6,6 +6,7 @@ import type {
   TaxExpenseMethod,
   TaxExpenseMethodReason,
   TaxExpenseMode,
+  TaxHealthInsuranceType,
   TaxReserveContract,
   TaxReserveExpenseItem,
   TaxReserveFinancialIncomeForecast,
@@ -24,6 +25,11 @@ export const BUSINESS_TYPES: { value: TaxBusinessType; label: string }[] = [
   // 원천징수율은 해마다 달라져(2027년부터 3.3% → 2.2%) 이름에 숫자를 넣지 않는다
   { value: 'FREELANCER', label: '원천징수 프리랜서' },
   { value: 'VAT_INVOICE', label: '세금계산서 사업자' },
+];
+
+export const HEALTH_INSURANCE_TYPES: { value: TaxHealthInsuranceType; label: string }[] = [
+  { value: 'REGIONAL', label: '지역가입자' },
+  { value: 'EMPLOYEE', label: '직장가입자' },
 ];
 
 export const EXPENSE_KINDS: { value: MonthlyExpenseKind; label: string }[] = [
@@ -179,6 +185,8 @@ export interface TaxReserveForm {
   previousYearTax: string;
   /** 앱에 없는 이자·배당의 연 합계(세전) */
   otherFinancialIncome: string;
+  /** '' = 선택 안 함 */
+  healthInsuranceType: TaxHealthInsuranceType | '';
   expenses: ExpenseRow[];
 }
 
@@ -237,6 +245,7 @@ export const emptyTaxReserveForm = (year: number, occupation = ''): TaxReserveFo
   laborInsurance: false,
   previousYearTax: '',
   otherFinancialIncome: '',
+  healthInsuranceType: '',
   expenses: [],
 });
 
@@ -291,6 +300,7 @@ export function toTaxReserveForm(
     laborInsurance: setting.laborInsurance,
     previousYearTax: setting.previousYearTax ?? '',
     otherFinancialIncome: zeroToBlank(setting.otherFinancialIncome ?? '0'),
+    healthInsuranceType: setting.healthInsuranceType ?? '',
     expenses: [...expenses]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((e) => newExpenseRow({ name: e.name, kind: e.kind, monthlyAmount: e.monthlyAmount })),
@@ -488,6 +498,7 @@ export function buildTaxReserveRequest(
       excludeNoBookkeepingPenalty: form.excludeNoBookkeepingPenalty,
       laborInsurance: form.laborInsurance,
       otherFinancialIncome: normalizeWon(form.otherFinancialIncome),
+      healthInsuranceType: form.healthInsuranceType || null,
       previousYearTax: optionalWon(form.previousYearTax),
       expenses: form.expenses.map((e) => ({
         name: e.name.trim(),

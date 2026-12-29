@@ -588,6 +588,26 @@ describe('결과 표시', () => {
     expect(rows.indexOf('− 배당세액공제')).toBe(rows.indexOf('산출세액 ((가) 적용)') + 1);
   });
 
+  it('건강보험 가입 유형: 저장값을 폼에 담고 선택 안 함은 null로 보낸다. 앞 연도 복사에도 들어간다', () => {
+    const form = toTaxReserveForm(taxReserveSetting({ healthInsuranceType: 'EMPLOYEE' }), [], [], 2026);
+    expect(form.healthInsuranceType).toBe('EMPLOYEE');
+    expect(toTaxReserveForm(taxReserveSetting(), [], [], 2026).healthInsuranceType).toBe('');
+
+    const valid = {
+      ...form,
+      contracts: [newContractRow({ start: dayjs('2026-01-01'), monthlyAmount: '1' })],
+    };
+    const body = (healthInsuranceType: typeof form.healthInsuranceType) => {
+      const built = buildTaxReserveRequest({ ...valid, healthInsuranceType }, 2026);
+      return built.ok ? built.body : null;
+    };
+    expect(body('REGIONAL')?.healthInsuranceType).toBe('REGIONAL');
+    expect(body('')?.healthInsuranceType).toBeNull();
+
+    const previous = taxReserveResponse({ setting: taxReserveSetting({ healthInsuranceType: 'REGIONAL' }) });
+    expect(copyTaxReserveForm(previous, previous, 2027)?.healthInsuranceType).toBe('REGIONAL');
+  });
+
   it('계산 기준 연도 안내: 조회 연도와 다를 때만, 경비율은 장부가 아닐 때만', () => {
     const result = taxReserveResult({ taxRuleYear: 2027, expenseRateYear: 2025 });
     expect(ruleYearNotes(result, 2027)).toEqual(['2025년 경비율 기준으로 계산했습니다.']);

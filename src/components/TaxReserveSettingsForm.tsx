@@ -22,7 +22,7 @@ import {
 import Grid from '@mui/material/Grid';
 import { useState, type ReactNode } from 'react';
 import { useUpdateTaxReserve } from '../api/queries';
-import type { TaxBusinessType, TaxExpenseMode, TaxReserveResponse } from '../api/types';
+import type { TaxBusinessType, TaxExpenseMode, TaxHealthInsuranceType, TaxReserveResponse } from '../api/types';
 import {
   BUSINESS_TYPES,
   buildTaxReserveRequest,
@@ -30,6 +30,7 @@ import {
   expenseRateRows,
   hasNoBookkeepingPenalty,
   hasTaxReserveInput,
+  HEALTH_INSURANCE_TYPES,
   serverContractErrors,
   STARTUP_REDUCTION_RATES,
   toTaxReserveForm,
@@ -98,6 +99,8 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
   const contractRevenue = data.previousYearContractRevenue;
   // 연말 예상을 모르는 서버(배포 전)는 입력값을 저장하지 못하므로 칸을 숨긴다
   const supportsOtherIncome = data.financialIncomeForecast !== undefined;
+  // 설정이 없으면 setting이 null이라, 늘 함께 오는 예상 보험료 필드로 지원 여부를 본다
+  const supportsHealthInsurance = data.financialIncomeForecast?.healthInsurance !== undefined;
 
   const save = () => {
     setSubmitted(true);
@@ -105,6 +108,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
     if (!built.ok) return;
     // 입력칸을 보이지 않는 서버에는 보내지 않는다 (생략하면 저장값 유지)
     if (!supportsOtherIncome) delete built.body.otherFinancialIncome;
+    if (!supportsHealthInsurance) delete built.body.healthInsuranceType;
     update.mutate(built.body, {
       onSuccess: (saved) => {
         setForm(toTaxReserveForm(saved.setting, saved.contracts, saved.expenses, year, saved.occupations[0]?.code ?? ''));
@@ -450,15 +454,39 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
 
       {supportsOtherIncome && (
         <Section title="6. 이자·배당 (선택)">
-          <Box sx={{ maxWidth: 360 }}>
-            <WonField
-              label="그 밖의 이자·배당 (연간, 세전)"
-              value={form.otherFinancialIncome}
-              onValueChange={(v) => set('otherFinancialIncome', v)}
-              disabled={pending}
-              helperText="예금 이자처럼 앱에 없는 금융소득의 1년 합계입니다. 앱에 등록한 종목의 배당은 자동으로 더하니 넣지 마세요."
-            />
-          </Box>
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <WonField
+                label="그 밖의 이자·배당 (연간, 세전)"
+                value={form.otherFinancialIncome}
+                onValueChange={(v) => set('otherFinancialIncome', v)}
+                disabled={pending}
+                helperText="예금 이자처럼 앱에 없는 금융소득의 1년 합계입니다. 앱에 등록한 종목의 배당은 자동으로 더하니 넣지 마세요."
+              />
+            </Grid>
+            {supportsHealthInsurance && (
+              <Grid size={{ xs: 12, md: 6 }}>
+                <TextField
+                  select
+                  size="small"
+                  fullWidth
+                  label="건강보험 가입 유형"
+                  value={form.healthInsuranceType}
+                  onChange={(e) => set('healthInsuranceType', e.target.value as TaxHealthInsuranceType | '')}
+                  disabled={pending}
+                  helperText="금융소득 때문에 늘어나는 건강보험료를 계산할 때 씁니다."
+                  slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+                >
+                  <MenuItem value="">선택 안 함</MenuItem>
+                  {HEALTH_INSURANCE_TYPES.map((t) => (
+                    <MenuItem key={t.value} value={t.value}>
+                      {t.label}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+            )}
+          </Grid>
         </Section>
       )}
 

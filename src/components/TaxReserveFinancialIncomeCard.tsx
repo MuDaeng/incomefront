@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import type {
   ExpectedDividendBasis,
   TaxReserveFinancialIncomeForecast,
+  TaxReserveHealthInsurance,
   TaxReserveHighDividendOption,
   TaxReserveResponse,
 } from '../api/types';
@@ -209,15 +210,59 @@ function AdditionalTax({ forecast, hasSetting }: { forecast: TaxReserveFinancial
   );
 }
 
+/** 금융소득 때문에 늘어나는 1년 건강보험료. null은 가입 유형을 고르지 않았을 때만 안내하고, 그 밖에는 숨긴다 */
+function HealthInsurance({ increase, hasType }: { increase: TaxReserveHealthInsurance | null; hasType: boolean }) {
+  if (!increase && hasType) return null;
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+        늘어나는 건강보험료 (추정)
+      </Typography>
+      {!increase ? (
+        <Typography variant="body2" color="text.secondary">
+          가입 유형을 고르면 계산합니다.
+        </Typography>
+      ) : !increase.exceedsThreshold ? (
+        <Typography variant="body2" color="text.secondary">
+          금융소득이 1,000만 원 이하라 늘지 않는 것으로 계산했습니다.
+        </Typography>
+      ) : (
+        <>
+          <Box sx={{ maxWidth: 420 }}>
+            <KeyValue label="1년 예상 증가액" value={<Strong>{formatKrw(increase.totalAmount)}</Strong>} />
+            <KeyValue label="건강보험료" value={formatKrw(increase.healthInsurance)} />
+            <KeyValue label="장기요양보험료" value={formatKrw(increase.longTermCare)} />
+            <KeyValue label="반영 기간" value={`${increase.appliedFrom} ~ ${increase.appliedTo}`} />
+            <KeyValue label="적용 요율" value={`${increase.rateYear}년`} />
+          </Box>
+          <Typography variant="body2" sx={{ mt: 1 }}>
+            월 적립액에는 이 금액이 들어 있지 않습니다.
+          </Typography>
+          <Fold title="건강보험료 계산의 한계">
+            <Typography variant="body2" color="text.secondary">
+              재산보험료, 세대원 소득, 피부양자 자격은 계산하지 않습니다.
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              고배당기업 분리과세를 신청한 배당도 넣어 계산했지만, 실제로 부과할지는 확정되지 않았습니다.
+            </Typography>
+          </Fold>
+        </>
+      )}
+    </Box>
+  );
+}
+
 /** 연말 예상: 받은 배당 + 앞으로 받을 배당 + 직접 입력 = 합계, 2,000만 원까지 남은 금액과 추가 세금 */
 function ForecastCard({
   forecast,
   year,
   hasSetting,
+  hasHealthInsuranceType,
 }: {
   forecast: TaxReserveFinancialIncomeForecast;
   year: number;
   hasSetting: boolean;
+  hasHealthInsuranceType: boolean;
 }) {
   const gap = Math.abs(toNumber(forecast.threshold) - toNumber(forecast.totalAmount));
   return (
@@ -250,6 +295,9 @@ function ForecastCard({
           <AdditionalTax forecast={forecast} hasSetting={hasSetting} />
         </>
       )}
+      {forecast.healthInsurance !== undefined && (
+        <HealthInsurance increase={forecast.healthInsurance} hasType={hasHealthInsuranceType} />
+      )}
     </Frame>
   );
 }
@@ -260,7 +308,16 @@ function ForecastCard({
  */
 export function TaxReserveFinancialIncomeCard({ data }: { data: TaxReserveResponse }) {
   const { financialIncome: financial, financialIncomeForecast: forecast, year } = data;
-  if (forecast) return <ForecastCard forecast={forecast} year={year} hasSetting={data.setting !== null} />;
+  if (forecast) {
+    return (
+      <ForecastCard
+        forecast={forecast}
+        year={year}
+        hasSetting={data.setting !== null}
+        hasHealthInsuranceType={!!data.setting?.healthInsuranceType}
+      />
+    );
+  }
   return (
     <Frame
       title={`${year}년 금융소득 (과세 배당, 세전)`}

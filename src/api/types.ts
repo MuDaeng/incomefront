@@ -1021,6 +1021,8 @@ export interface CapitalGainsResponse {
 /** FREELANCER = 원천징수 프리랜서 (원천징수율은 지급 연도마다 다르다: 2026년까지 3.3%, 2027년부터 2.2%) */
 export type TaxBusinessType = 'FREELANCER' | 'VAT_INVOICE';
 export type TaxExpenseMode = 'RATE' | 'BOOK';
+/** 건강보험 가입 유형. 백엔드 libs/common/src/tax/health-insurance-type.enum.ts와 같다 */
+export type TaxHealthInsuranceType = 'REGIONAL' | 'EMPLOYEE';
 export type TaxExpenseMethod = 'SIMPLE' | 'STANDARD' | 'BOOK';
 export type TaxExpenseMethodReason =
   | 'NEW_BUSINESS'
@@ -1066,6 +1068,8 @@ export interface TaxReserveSetting {
   laborInsurance: boolean;
   /** 앱에 없는 이자·배당의 연 합계(세전). 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
   otherFinancialIncome?: string;
+  /** null = 선택 안 함. 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  healthInsuranceType?: TaxHealthInsuranceType | null;
 }
 
 /** 계약 한 건: 이 기간 동안 매달 같은 계약금(공급가액). 한 해에 금액이 다른 계약이 여러 개일 수 있다 */
@@ -1257,6 +1261,26 @@ export interface TaxReserveHighDividendOption {
   betterChoice: 'APPLY' | 'NOT_APPLY' | 'SAME';
 }
 
+/** 금융소득 때문에 늘어나는 1년 건강보험료 (추정치). 월 적립액(result)에는 들어 있지 않다 */
+export interface TaxReserveHealthInsurance {
+  type: TaxHealthInsuranceType;
+  /** 보험료에 반영하는 기준 금액 '10000000' */
+  threshold: string;
+  /** false면 늘어나는 보험료는 모두 '0' */
+  exceedsThreshold: boolean;
+  countedFinancialIncome: string;
+  healthInsurance: string;
+  longTermCare: string;
+  totalAmount: string;
+  /** 계산에 쓴 요율의 연도 */
+  rateYear: number;
+  healthRate: string;
+  longTermCareRatio: string;
+  /** 보험료에 반영되는 첫 달·마지막 달 'YYYY-MM' */
+  appliedFrom: string;
+  appliedTo: string;
+}
+
 /** 금융소득(이자·배당) 연말 예상 */
 export interface TaxReserveFinancialIncomeForecast {
   receivedAmount: string;
@@ -1275,6 +1299,8 @@ export interface TaxReserveFinancialIncomeForecast {
   missingExchangeRate: boolean;
   /** 설정이 없거나 result가 null이면 null */
   additionalTax: TaxReserveFinancialIncomeTax | null;
+  /** 설정·result가 없거나 가입 유형을 고르지 않았으면 null. 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  healthInsurance?: TaxReserveHealthInsurance | null;
 }
 
 export interface TaxReserveOccupation {
@@ -1336,6 +1362,8 @@ export interface UpdateTaxReserveRequest {
   laborInsurance: boolean;
   /** 0 이상 정수 문자열. 생략하면 저장값 유지 */
   otherFinancialIncome?: string;
+  /** null = 선택 안 함. 생략하면 저장값 유지 */
+  healthInsuranceType?: TaxHealthInsuranceType | null;
   previousYearTax: string | null;
   expenses: TaxReserveExpenseRequest[];
 }

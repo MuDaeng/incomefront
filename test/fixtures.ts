@@ -634,6 +634,7 @@ export const taxReserveSetting = (overrides: Partial<TaxReserveSetting> = {}): T
   excludeNoBookkeepingPenalty: false,
   laborInsurance: false,
   otherFinancialIncome: '0',
+  healthInsuranceType: null,
   ...overrides,
 });
 
@@ -749,6 +750,7 @@ export const taxReserveForecast = (
     calculation: null,
     highDividendOption: null,
   },
+  healthInsurance: null,
   ...overrides,
 });
 
