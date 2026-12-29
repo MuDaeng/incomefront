@@ -1,15 +1,4 @@
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  MenuItem,
-  Stack,
-  TextField,
-} from '@mui/material';
+import { MenuItem, TextField } from '@mui/material';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useRegisterHighDividendCompany } from '../api/queries';
@@ -20,6 +9,7 @@ import {
   validateHighDividendCompany,
 } from '../lib/highDividend';
 import { useNotify } from './Notifier';
+import { MemoField, RegisterDialog } from './RegisterDialog';
 import { SecuritySearch, type SecurityOption } from './SecuritySearch';
 
 /**
@@ -46,12 +36,6 @@ export function RegisterHighDividendDialog({ open, onClose }: { open: boolean; o
     register.reset();
   };
 
-  const close = () => {
-    if (register.isPending) return;
-    reset();
-    onClose();
-  };
-
   const submit = () => {
     setSubmitted(true);
     if (error || !security) return;
@@ -69,57 +53,38 @@ export function RegisterHighDividendDialog({ open, onClose }: { open: boolean; o
   };
 
   return (
-    <Dialog open={open} onClose={close} fullWidth maxWidth="sm">
-      <DialogTitle>고배당기업 등록</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          <DialogContentText>
-            국내 개별주식만 등록할 수 있습니다(ETF·리츠 제외). 같은 종목·연도가 이미 있으면 메모를 덮어씁니다.
-          </DialogContentText>
-          <SecuritySearch value={security} onChange={setSecurity} disabled={register.isPending} autoFocus />
-          <TextField
-            select
-            label="배당 지급 연도"
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            disabled={register.isPending}
-          >
-            {HIGH_DIVIDEND_YEARS.map((y) => (
-              <MenuItem key={y} value={y}>
-                {y}년
-              </MenuItem>
-            ))}
-          </TextField>
-          <TextField
-            label="메모"
-            placeholder="예: 2026-03-20 공시"
-            value={memo}
-            onChange={(e) => setMemo(e.target.value)}
-            disabled={register.isPending}
-            helperText={`${memo.trim().length}/${HIGH_DIVIDEND_MEMO_MAX}`}
-            slotProps={{ htmlInput: { maxLength: HIGH_DIVIDEND_MEMO_MAX } }}
-          />
-          {shownError && <Alert severity="warning">{shownError}</Alert>}
-          {register.error && (
-            <Alert severity="error" sx={{ whiteSpace: 'pre-line' }}>
-              {register.error.message}
-            </Alert>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={close} color="inherit" disabled={register.isPending}>
-          취소
-        </Button>
-        <Button
-          variant="contained"
-          onClick={submit}
-          loading={register.isPending}
-          disabled={security?.currency === 'USD'}
-        >
-          등록
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <RegisterDialog
+      open={open}
+      title="고배당기업 등록"
+      description="국내 개별주식만 등록할 수 있습니다(ETF·리츠 제외). 같은 종목·연도가 이미 있으면 메모를 덮어씁니다."
+      mutation={register}
+      warning={shownError}
+      submitDisabled={security?.currency === 'USD'}
+      onSubmit={submit}
+      onReset={reset}
+      onClose={onClose}
+    >
+      <SecuritySearch value={security} onChange={setSecurity} disabled={register.isPending} autoFocus />
+      <TextField
+        select
+        label="배당 지급 연도"
+        value={year}
+        onChange={(e) => setYear(Number(e.target.value))}
+        disabled={register.isPending}
+      >
+        {HIGH_DIVIDEND_YEARS.map((y) => (
+          <MenuItem key={y} value={y}>
+            {y}년
+          </MenuItem>
+        ))}
+      </TextField>
+      <MemoField
+        value={memo}
+        onChange={setMemo}
+        max={HIGH_DIVIDEND_MEMO_MAX}
+        placeholder="예: 2026-03-20 공시"
+        disabled={register.isPending}
+      />
+    </RegisterDialog>
   );
 }

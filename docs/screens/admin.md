@@ -19,7 +19,7 @@
 | 고배당기업 | `/admin/high-dividend-companies` | `AdminHighDividendPage` |
 | 요청 기록 | `/admin/request-logs` | `AdminRequestLogPage` |
 
-관리자 페이지를 추가하려면 `admin` 아래 라우트와 `ADMIN_TABS` 항목이 함께 필요하다. 감액배당·주식 분할·고배당기업처럼 "새로고침 + 등록 + 종목 표 + 삭제"인 화면은 `AdminListPage`(`src/components/AdminListPage.tsx`)를 쓴다.
+관리자 페이지를 추가하려면 `admin` 아래 라우트와 `ADMIN_TABS` 항목이 함께 필요하다. 감액배당·주식 분할·고배당기업처럼 "새로고침 + 등록 + 종목 표 + 삭제"인 화면은 `AdminListPage`(`src/components/AdminListPage.tsx`)를 쓴다. 등록 대화상자의 틀(안내·오류·취소/등록)과 메모 칸은 `RegisterDialog`·`MemoField`(`src/components/RegisterDialog.tsx`)를 쓴다.
 
 ## 배치 이력 (`AdminBatchPage`, `useBatchHistories`)
 
