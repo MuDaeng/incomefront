@@ -577,6 +577,18 @@ describe('결과 표시', () => {
     expect(simple[3].value).toBe('단순경비율 75.2%');
   });
 
+  it('기준경비율: 복식부기의무자는 절반만 적용한 값과 까닭을 보인다', () => {
+    const rateOf = (patch: Parameters<typeof taxReserveResult>[0]) =>
+      expenseRateRows(taxReserveResult(patch)).find((r) => r.label === '적용 경비율')?.value;
+
+    expect(rateOf({ appliedStandardRate: '0.1235', multiplier: '3.4' })).toBe(
+      '기준경비율 12.35% (복식부기의무자, 24.7%의 절반)',
+    );
+    expect(rateOf({ appliedStandardRate: '0.247' })).toBe('기준경비율 24.7%');
+    // 이 필드를 모르는 서버(배포 전)
+    expect(rateOf({ appliedStandardRate: undefined })).toBe('기준경비율 24.7%');
+  });
+
   it('구간 제목과 수입 내역', () => {
     const { periods } = taxReserveResult();
     expect(periodLabel(periods[0])).toBe('2026-01 ~ 2026-06 (6개월)');

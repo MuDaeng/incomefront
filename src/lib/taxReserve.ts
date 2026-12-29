@@ -638,6 +638,12 @@ export interface InfoRow {
   value: string;
 }
 
+/** 적용한 기준경비율. 복식부기의무자는 고시 값의 절반만 적용되므로 까닭을 붙인다 */
+const standardRateText = ({ standardRate, appliedStandardRate }: TaxReserveResult): string =>
+  appliedStandardRate && Number(appliedStandardRate) !== Number(standardRate)
+    ? `기준경비율 ${formatRatio(appliedStandardRate)} (복식부기의무자, ${formatRatio(standardRate)}의 절반)`
+    : `기준경비율 ${formatRatio(standardRate)}`;
+
 /** 경비 "직종 경비율 자동"일 때 읽기 전용으로 보여 줄 적용 경비율 정보. 초과율·배율은 없으면 뺀다 */
 export function expenseRateRows(result: TaxReserveResult): InfoRow[] {
   const rows: InfoRow[] = [
@@ -645,7 +651,7 @@ export function expenseRateRows(result: TaxReserveResult): InfoRow[] {
     { label: '판정', value: EXPENSE_METHOD_LABEL[result.expenseMethod] },
     { label: '판정 이유', value: EXPENSE_METHOD_REASON_LABEL[result.expenseMethodReason] },
     result.expenseMethod === 'STANDARD'
-      ? { label: '적용 경비율', value: `기준경비율 ${formatRatio(result.standardRate)}` }
+      ? { label: '적용 경비율', value: standardRateText(result) }
       : { label: '적용 경비율', value: `단순경비율 ${formatRatio(result.simpleRate)}` },
   ];
   if (result.excessRate !== null) rows.push({ label: '초과율', value: formatRatio(result.excessRate) });
@@ -747,7 +753,7 @@ export function evidenceRows(r: TaxReserveResult, excludeNoBookkeepingPenalty = 
         ].join(' + ')
       : r.expenseMethod === 'SIMPLE'
         ? `단순경비율 ${formatRatio(r.simpleRate)}${r.excessRate !== null ? ` (초과분 ${formatRatio(r.excessRate)})` : ''}`
-        : `기준경비율 ${formatRatio(r.standardRate)}${r.multiplier !== null ? ` · 배율 ${Number(r.multiplier)}배` : ''}`;
+        : `${standardRateText(r)}${r.multiplier !== null ? ` · 배율 ${Number(r.multiplier)}배` : ''}`;
 
   const rows: EvidenceRow[] = [
     { key: 'revenue', label: `수입 (${r.months}개월)`, value: krw(r.revenue), note: revenueBreakdown(r.periods), level: 0 },

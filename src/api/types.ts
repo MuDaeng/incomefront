@@ -1162,7 +1162,10 @@ export interface TaxReserveResult {
   expenseMethod: TaxExpenseMethod;
   expenseMethodReason: TaxExpenseMethodReason;
   simpleRate: string;
+  /** 업종 기준경비율 (고시 값) */
   standardRate: string;
+  /** 계산에 쓴 기준경비율. 복식부기의무자는 standardRate의 절반, STANDARD가 아니면 null. 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  appliedStandardRate?: string | null;
   excessRate: string | null;
   /** STANDARD일 때만 '2.8' | '3.4' */
   multiplier: string | null;
