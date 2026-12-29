@@ -1,6 +1,5 @@
 import Add from '@mui/icons-material/Add';
 import ArrowBack from '@mui/icons-material/ArrowBack';
-import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import {
   Box,
@@ -37,6 +36,7 @@ import {
   useSecurityDividends,
 } from '../api/queries';
 import type { Account, PurchaseHistoryItem, SecurityInfo, StockSplit } from '../api/types';
+import { DeleteIconButton } from '../components/DeleteIconButton';
 import { AccountSelect } from '../components/AccountSelect';
 import {
   EmptyState,
@@ -490,16 +490,12 @@ function PurchaseTable({
                       매도
                     </Button>
                   )}
-                  <Tooltip title="매수 내역 삭제">
-                    <IconButton
-                      size="small"
-                      aria-label="매수 내역 삭제"
-                      onClick={() => onDelete(item)}
-                      sx={{ ml: 0.5 }}
-                    >
-                      <DeleteOutline fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
+                  <DeleteIconButton
+                    title="매수 내역 삭제"
+                    label="매수 내역 삭제"
+                    onClick={() => onDelete(item)}
+                    sx={{ ml: 0.5 }}
+                  />
                 </TableCell>
               </TableRow>
             );

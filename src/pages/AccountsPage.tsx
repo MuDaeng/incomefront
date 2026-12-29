@@ -1,5 +1,4 @@
 import Add from '@mui/icons-material/Add';
-import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import {
   Alert,
   Button,
@@ -8,7 +7,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
   MenuItem,
   Stack,
   Table,
@@ -18,7 +16,6 @@ import {
   TableHead,
   TableRow,
   TextField,
-  Tooltip,
 } from '@mui/material';
 import { useState } from 'react';
 import {
@@ -28,6 +25,7 @@ import {
   useUpdateAccountType,
 } from '../api/queries';
 import type { Account } from '../api/types';
+import { DeleteIconButton } from '../components/DeleteIconButton';
 import { EmptyState, ErrorAlert, PageHeader } from '../components/common';
 import { TableCardSkeleton } from '../components/skeletons';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
@@ -149,11 +147,7 @@ function AccountRow({
         </TextField>
       </TableCell>
       <TableCell align="right">
-        <Tooltip title="계좌 삭제">
-          <IconButton size="small" aria-label="계좌 삭제" onClick={onDelete}>
-            <DeleteOutline fontSize="small" />
-          </IconButton>
-        </Tooltip>
+        <DeleteIconButton title="계좌 삭제" label="계좌 삭제" onClick={onDelete} />
       </TableCell>
     </TableRow>
   );

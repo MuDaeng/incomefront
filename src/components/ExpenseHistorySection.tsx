@@ -1,11 +1,9 @@
-import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import {
   Box,
   Button,
   Card,
   CardContent,
   CardHeader,
-  IconButton,
   MenuItem,
   Stack,
   Table,
@@ -16,7 +14,6 @@ import {
   TablePagination,
   TableRow,
   TextField,
-  Tooltip,
   Typography,
 } from '@mui/material';
 import { BarChart } from '@mui/x-charts/BarChart';
@@ -42,6 +39,7 @@ import { BarChartSkeleton, RowsSkeleton, SkeletonArea } from './skeletons';
 import { DeleteExpenseTransactionDialog } from './DeleteExpenseTransactionDialog';
 import { ExpenseKindSelect } from './ExpenseKindSelect';
 import { useNotify } from './Notifier';
+import { DeleteIconButton } from './DeleteIconButton';
 
 const ROWS_PER_PAGE = 50;
 /** 실제 차트와 스켈레톤이 같이 쓰는 높이 */
@@ -302,15 +300,11 @@ function MonthTransactions({ year, month }: { year: number; month: string }) {
                         />
                       </TableCell>
                       <TableCell align="right">
-                        <Tooltip title="거래 삭제">
-                          <IconButton
-                            size="small"
-                            aria-label={`${formatOccurredAt(t.occurredAt)} ${t.content || t.category} 거래 삭제`}
-                            onClick={() => setDeleting(t)}
-                          >
-                            <DeleteOutline fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                        <DeleteIconButton
+                          title="거래 삭제"
+                          label={`${formatOccurredAt(t.occurredAt)} ${t.content || t.category} 거래 삭제`}
+                          onClick={() => setDeleting(t)}
+                        />
                       </TableCell>
                     </TableRow>
                   );

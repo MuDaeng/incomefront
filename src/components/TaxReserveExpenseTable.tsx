@@ -1,7 +1,6 @@
 import Add from '@mui/icons-material/Add';
 import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
-import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import {
   Button,
   IconButton,
@@ -26,6 +25,7 @@ import {
   type TaxReserveFormErrors,
 } from '../lib/taxReserve';
 import { WonField } from './WonField';
+import { DeleteIconButton } from './DeleteIconButton';
 
 /**
  * 좁은 화면(md 미만)에서는 네 칸이 한 줄에 들어가지 않아 입력값이 가려진다.
@@ -152,18 +152,11 @@ export function TaxReserveExpenseTable({
                           </IconButton>
                         </span>
                       </Tooltip>
-                      <Tooltip title="삭제">
-                        <span>
-                          <IconButton
-                            size="small"
-                            aria-label={`지출 ${n} 삭제`}
-                            disabled={disabled}
-                            onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
-                          >
-                            <DeleteOutline fontSize="small" />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
+                      <DeleteIconButton
+                        label={`지출 ${n} 삭제`}
+                        disabled={!!disabled}
+                        onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
+                      />
                     </TableCell>
                   </TableRow>
                 );

@@ -1,6 +1,5 @@
 import Add from '@mui/icons-material/Add';
-import DeleteOutline from '@mui/icons-material/DeleteOutlined';
-import { Button, IconButton, Stack, Tooltip, Typography } from '@mui/material';
+import { Button, Stack, Typography } from '@mui/material';
 import Grid from '@mui/material/Grid';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import type { Dayjs } from 'dayjs';
@@ -14,6 +13,7 @@ import {
   type TaxReserveFormErrors,
 } from '../lib/taxReserve';
 import { WonField } from './WonField';
+import { DeleteIconButton } from './DeleteIconButton';
 
 /**
  * 'YYYY-MM' 월 선택 (연·월만). year의 1~12월만 고를 수 있고, 값이 비어 있어도 달력은 그 연도로 열린다.
@@ -124,19 +124,12 @@ export function TaxReserveContractList({
               />
             </Grid>
             <Grid size={{ xs: 2, sm: 1 }} sx={{ textAlign: 'right' }}>
-              <Tooltip title="삭제">
-                <span>
-                  <IconButton
-                    size="small"
-                    aria-label={`계약 ${n} 삭제`}
-                    disabled={disabled || rows.length <= 1}
-                    onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
-                    sx={{ mt: 0.5 }}
-                  >
-                    <DeleteOutline fontSize="small" />
-                  </IconButton>
-                </span>
-              </Tooltip>
+              <DeleteIconButton
+                label={`계약 ${n} 삭제`}
+                disabled={disabled || rows.length <= 1}
+                onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
+                sx={{ mt: 0.5 }}
+              />
             </Grid>
             {laborInsurance && (
               <>
