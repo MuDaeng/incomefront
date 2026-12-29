@@ -23,7 +23,7 @@
 ## 배치 이력 (`AdminBatchPage`, `useBatchHistories`)
 
 - `GET /admin/batch-histories?name&status&limit`. 사용자가 관리자가 아니면 서버가 403 "관리자만 사용할 수 있습니다."를 준다.
-- 필터의 잡 이름 목록 `JOBS`는 백엔드 `apps/batch/src/scheduler/batch.jobs.ts`와 같아야 한다 (`CLAUDE.md`). `us-daily-prices`는 미국 시세와 배당을 모두 가져오고, `us-dividends-backfill`·`us-daily-prices-backfill`은 스케줄이 없어 `--run`으로만 돈다 (`../../../income/docs/api/batch.md`).
+- 필터의 잡 이름 목록 `JOBS`는 백엔드 `apps/batch/src/scheduler/batch.jobs.ts`와 같아야 한다 (`CLAUDE.md`). `market-holidays`(휴장일, 매일 07:30)와 `domestic-dividends`(국내 배당·분할, 매일 07:45)를 포함한다. `us-daily-prices`는 미국 시세와 배당을 모두 가져오고, `us-dividends-backfill`·`us-daily-prices-backfill`은 스케줄이 없어 `--run`으로만 돈다 (`../../../income/docs/api/batch.md`).
 - `status`는 `RUNNING|SUCCESS|FAILED`, `limit` 1–100(기본 20). 새 것부터. `RUNNING`으로 남은 행은 실행 중이거나 프로세스가 죽은 것이다.
 - `result`는 `<pre>` 안에 React 텍스트로 그린다 (XSS 규칙, `CLAUDE.md`).
 
