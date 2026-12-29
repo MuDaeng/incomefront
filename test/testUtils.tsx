@@ -86,9 +86,12 @@ export function renderPage(
   );
 }
 
-/** MUI select(TextField select)에서 옵션을 고른다. 옵션이 비동기로 채워지면 열고 findByRole('option')로 기다린다 */
-export function selectOption(label: string, option: string) {
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: label }));
+/**
+ * MUI select(TextField select)에서 옵션을 고른다. 옵션이 비동기로 채워지면 열고 findByRole('option')로 기다린다.
+ * 같은 이름의 select가 여러 개면 scope(within(...))로 범위를 좁힌다
+ */
+export function selectOption(label: string, option: string, scope: Pick<typeof screen, 'getByRole'> = screen) {
+  fireEvent.mouseDown(scope.getByRole('combobox', { name: label }));
   fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: option }));
 }
 

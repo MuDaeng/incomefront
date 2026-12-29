@@ -120,6 +120,39 @@ export function DepositItemsForm({ items, onChange }: Props) {
   );
 }
 
+/** 끝에 %가 붙는 비율 입력 칸. 입력 정리는 onValueChange에서 한다 */
+function PercentField({
+  label,
+  value,
+  onValueChange,
+  error,
+  helperText,
+  inputMode,
+}: {
+  label: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  error: boolean;
+  helperText: string | null;
+  inputMode?: 'decimal';
+}) {
+  return (
+    <TextField
+      fullWidth
+      size="small"
+      label={label}
+      value={value}
+      onChange={(e) => onValueChange(e.target.value)}
+      error={error}
+      helperText={helperText}
+      slotProps={{
+        htmlInput: { inputMode },
+        input: { endAdornment: <InputAdornment position="end">%</InputAdornment> },
+      }}
+    />
+  );
+}
+
 function DepositItemRow({
   item,
   holdings,
@@ -203,18 +236,13 @@ function DepositItemRow({
           </Grid>
         )}
         <Grid size={stock ? { xs: 6, sm: 3, md: 2 } : { xs: 12, sm: 6, md: 2 }}>
-          <TextField
-            fullWidth
-            size="small"
+          <PercentField
             label={stock ? '연 배당률 (세전)' : '연 금리 (세전)'}
             value={item.rate}
-            onChange={(e) => onChange({ ...item, rate: sanitizeRate(e.target.value) })}
+            onValueChange={(rate) => onChange({ ...item, rate: sanitizeRate(rate) })}
             error={!!rateProblem}
             helperText={rateProblem}
-            slotProps={{
-              htmlInput: { inputMode: 'decimal' },
-              input: { endAdornment: <InputAdornment position="end">%</InputAdornment> },
-            }}
+            inputMode="decimal"
           />
         </Grid>
         {stock ? (
@@ -237,15 +265,12 @@ function DepositItemRow({
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 2 }}>
               {/* 휴대폰 숫자 자판에는 - 가 없어 inputMode를 두지 않는다 */}
-              <TextField
-                fullWidth
-                size="small"
+              <PercentField
                 label="연 주가 상승률"
                 value={item.growthRate}
-                onChange={(e) => onChange({ ...item, growthRate: sanitizeGrowthRate(e.target.value) })}
+                onValueChange={(growthRate) => onChange({ ...item, growthRate: sanitizeGrowthRate(growthRate) })}
                 error={!!growthProblem}
                 helperText={growthProblem ?? '하락은 -를 붙입니다.'}
-                slotProps={{ input: { endAdornment: <InputAdornment position="end">%</InputAdornment> } }}
               />
             </Grid>
             <Grid size={{ xs: 6, sm: 4, md: 2.5 }}>

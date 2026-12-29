@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { DepositSimulatorPage } from '../../src/pages/DepositSimulatorPage';
 import { dividendMetrics, dividendMetricsItem } from '../fixtures';
-import { apiError, mockApi, renderPage, requestCalls } from '../testUtils';
+import { apiError, mockApi, renderPage, requestCalls, selectOption } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
 
@@ -76,11 +76,7 @@ describe('DepositSimulatorPage 배당주', () => {
     yieldOnCost: '9.99',
     currentYield: '3.25',
   });
-  const open = (label: string) => fireEvent.mouseDown(group(1).getByRole('combobox', { name: label }));
-  const pick = (label: string, option: string) => {
-    open(label);
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: option }));
-  };
+  const pick = (label: string, option: string) => selectOption(label, option, group(1));
   const input = (label: string) => group(1).getByLabelText(label);
 
   it('배당주가 없으면 보유 종목을 조회하지 않는다', () => {
