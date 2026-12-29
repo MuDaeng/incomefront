@@ -15,6 +15,7 @@ import Grid from '@mui/material/Grid';
 import type { TaxReservePeriod, TaxReserveResponse, TaxReserveResult } from '../api/types';
 import {
   cashFlowRows,
+  decemberDepositOf,
   evidenceRows,
   expenseKindLabel,
   expenseKindTotals,
@@ -30,6 +31,7 @@ import { TaxReserveFinancialIncomeCard } from './TaxReserveFinancialIncomeCard';
 function PeriodCard({ period, result }: { period: TaxReservePeriod; result: TaxReserveResult }) {
   const remaining = toNumber(period.monthlyRemaining);
   const remainingSx = { color: remaining < 0 ? 'error.main' : undefined };
+  const decemberDeposit = decemberDepositOf(period, result);
   return (
     <Card sx={{ height: '100%' }}>
       <CardContent>
@@ -62,6 +64,11 @@ function PeriodCard({ period, result }: { period: TaxReservePeriod; result: TaxR
             }
           />
         </Stack>
+        {decemberDeposit !== null && (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1, wordBreak: 'keep-all' }}>
+            12월분은 다음 해 1월에 {formatKrw(decemberDeposit)} 입금
+          </Typography>
+        )}
       </CardContent>
     </Card>
   );

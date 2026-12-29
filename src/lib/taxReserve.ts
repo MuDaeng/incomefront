@@ -182,6 +182,8 @@ export interface TaxReserveForm {
   excludeNoBookkeepingPenalty: boolean;
   /** 특수고용(노무제공자) 고용·산재보험료를 계약업체가 떼고 입금 */
   laborInsurance: boolean;
+  /** 일한 다음 달에 대금을 받음 (원천징수 프리랜서만 화면에 보인다) */
+  paidNextMonth: boolean;
   previousYearTax: string;
   /** 앱에 없는 이자·배당의 연 합계(세전) */
   otherFinancialIncome: string;
@@ -243,6 +245,7 @@ export const emptyTaxReserveForm = (year: number, occupation = ''): TaxReserveFo
   electronicFiling: true,
   excludeNoBookkeepingPenalty: false,
   laborInsurance: false,
+  paidNextMonth: false,
   previousYearTax: '',
   otherFinancialIncome: '',
   healthInsuranceType: '',
@@ -298,6 +301,7 @@ export function toTaxReserveForm(
     electronicFiling: setting.electronicFiling,
     excludeNoBookkeepingPenalty: setting.excludeNoBookkeepingPenalty,
     laborInsurance: setting.laborInsurance,
+    paidNextMonth: setting.paidNextMonth ?? false,
     previousYearTax: setting.previousYearTax ?? '',
     otherFinancialIncome: zeroToBlank(setting.otherFinancialIncome ?? '0'),
     healthInsuranceType: setting.healthInsuranceType ?? '',
@@ -497,6 +501,7 @@ export function buildTaxReserveRequest(
       hometownDonation: normalizeWon(form.hometownDonation),
       excludeNoBookkeepingPenalty: form.excludeNoBookkeepingPenalty,
       laborInsurance: form.laborInsurance,
+      paidNextMonth: form.paidNextMonth,
       otherFinancialIncome: normalizeWon(form.otherFinancialIncome),
       healthInsuranceType: form.healthInsuranceType || null,
       previousYearTax: optionalWon(form.previousYearTax),
@@ -619,6 +624,10 @@ export function cashFlowRows(period: TaxReservePeriod, result: TaxReserveResult)
     { key: 'expenses', label: '월 지출 합계', amount: result.monthlyExpenses, sign: '-' },
   ];
 }
+
+/** 12월이 든 구간의 12월분 다음 해 1월 입금액. 다른 구간이거나 해당 없으면(필드가 없는 서버 포함) null */
+export const decemberDepositOf = (period: TaxReservePeriod, result: TaxReserveResult): string | null =>
+  period.end.endsWith('-12') ? (result.decemberDeposit ?? null) : null;
 
 /** 지출 종류별 합계 중 0이 아닌 것 (enum 순서 유지) */
 export const expenseKindTotals = (result: TaxReserveResult) =>

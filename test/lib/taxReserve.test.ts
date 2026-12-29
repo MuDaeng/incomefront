@@ -370,6 +370,23 @@ describe('고용·산재보험 옵션', () => {
   });
 });
 
+describe('일한 다음 달에 대금을 받음', () => {
+  it('저장값을 폼으로 가져오고(필드가 없으면 false) PUT 본문에 담는다', () => {
+    const form = toTaxReserveForm(taxReserveSetting({ paidNextMonth: true }), [taxReserveContract({ start: '2026-01', end: null, monthlyAmount: '3700000' })], [], 2026);
+    expect(form.paidNextMonth).toBe(true);
+    const setting = taxReserveSetting();
+    delete setting.paidNextMonth;
+    expect(toTaxReserveForm(setting, [], [], 2026).paidNextMonth).toBe(false);
+    const built = buildTaxReserveRequest(form, 2026);
+    expect(built.ok && built.body.paidNextMonth).toBe(true);
+  });
+
+  it('앞 연도 설정 복사에 들어간다', () => {
+    const previous = taxReserveResponse({ year: 2026, setting: taxReserveSetting({ paidNextMonth: true }) });
+    expect(copyTaxReserveForm(previous, taxReserveResponse(), 2027)?.paidNextMonth).toBe(true);
+  });
+});
+
 describe('contractMonthBounds', () => {
   it('그 연도의 1월 1일부터 12월 31일까지다', () => {
     const { minDate, maxDate } = contractMonthBounds(2025);

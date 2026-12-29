@@ -122,6 +122,7 @@ describe('TaxReservePage 설정 폼', () => {
       hometownDonation: '0',
       excludeNoBookkeepingPenalty: false,
       laborInsurance: false,
+      paidNextMonth: false,
       otherFinancialIncome: '0',
       healthInsuranceType: null,
       previousYearTax: null,
@@ -991,6 +992,70 @@ describe('TaxReservePage 결과', () => {
         await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
         expect(requestCalls('PUT', '/tax-reserve')[0].body).not.toHaveProperty('otherFinancialIncome');
       });
+    });
+  });
+
+  describe('일한 다음 달에 대금을 받음', () => {
+    const LABEL = '일한 다음 달에 대금을 받음';
+    const NOTICE = /다음 해 1월에 [\d,]+원 입금/;
+    const putBody = async () => {
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
+      return requestCalls('PUT', '/tax-reserve')[0].body;
+    };
+
+    it('저장값을 보여 주고, 체크해서 보낸다', async () => {
+      setup();
+      const checkbox = await screen.findByRole('checkbox', { name: LABEL });
+      expect(checkbox).not.toBeChecked();
+      expect(screen.getByText('12월분을 다음 해 1월에 받으면 다음 해 원천징수율로 계산합니다.')).toBeInTheDocument();
+      fireEvent.click(checkbox);
+      expect(await putBody()).toMatchObject({ paidNextMonth: true });
+    });
+
+    it('세금계산서 사업자는 숨긴다', async () => {
+      setup(taxReserveResponse({ setting: taxReserveSetting({ businessType: 'VAT_INVOICE' }) }));
+      await screen.findByLabelText(/계약 1 월 계약금/);
+      expect(screen.queryByRole('checkbox', { name: LABEL })).toBeNull();
+    });
+
+    it('필드를 주지 않는 서버에서는 숨기고 보내지 않는다', async () => {
+      const setting = taxReserveSetting();
+      delete setting.paidNextMonth;
+      setup(taxReserveResponse({ setting }));
+      await screen.findByLabelText(/계약 1 월 계약금/);
+      expect(screen.queryByRole('checkbox', { name: LABEL })).toBeNull();
+      expect(await putBody()).not.toHaveProperty('paidNextMonth');
+    });
+
+    it('설정이 없고 결과도 없으면 알 수 없으므로 보여 준다', async () => {
+      setup(taxReserveResponse({ setting: null, result: null }));
+      expect(await screen.findByRole('checkbox', { name: LABEL })).not.toBeChecked();
+    });
+
+    it('설정이 없어도 결과에 새 필드가 없으면 숨긴다', async () => {
+      const result = taxReserveResult();
+      delete result.decemberDeposit;
+      setup(taxReserveResponse({ setting: null, result }));
+      await screen.findByLabelText(/계약 1 월 계약금/);
+      expect(screen.queryByRole('checkbox', { name: LABEL })).toBeNull();
+    });
+
+    it('12월이 든 구간 카드에만 다음 해 1월 입금액을 보여 준다', async () => {
+      setup(taxReserveResponse({ result: taxReserveResult({ decemberDeposit: '4356000' }) }));
+      const notices = await screen.findAllByText(NOTICE);
+      expect(notices).toHaveLength(1);
+      expect(notices[0]).toHaveTextContent('12월분은 다음 해 1월에 4,356,000원 입금');
+      expect(notices[0].parentElement).toHaveTextContent(`${THIS_YEAR}-07 ~ ${THIS_YEAR}-12`);
+    });
+
+    it.each([
+      ['null이면', null],
+      ['필드가 없는 서버면', undefined],
+    ])('12월분 입금액이 %s 안내를 숨긴다', async (_, decemberDeposit) => {
+      setup(taxReserveResponse({ result: taxReserveResult({ decemberDeposit }) }));
+      await screen.findByRole('table', { name: '계산 근거' });
+      expect(screen.queryByText(NOTICE)).toBeNull();
     });
   });
 

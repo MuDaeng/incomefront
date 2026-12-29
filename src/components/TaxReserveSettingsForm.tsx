@@ -101,6 +101,10 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
   const supportsOtherIncome = data.financialIncomeForecast !== undefined;
   // 설정이 없으면 setting이 null이라, 늘 함께 오는 예상 보험료 필드로 지원 여부를 본다
   const supportsHealthInsurance = data.financialIncomeForecast?.healthInsurance !== undefined;
+  // 설정이 있으면 그 필드로, 없으면 결과의 새 필드로 본다. 둘 다 없으면 알 수 없으므로 보여 주고 보낸다 (옛 서버는 모르는 키를 버린다)
+  const supportsPaidNextMonth = data.setting
+    ? data.setting.paidNextMonth !== undefined
+    : !result || result.decemberDeposit !== undefined;
 
   const save = () => {
     setSubmitted(true);
@@ -109,6 +113,7 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
     // 입력칸을 보이지 않는 서버에는 보내지 않는다 (생략하면 저장값 유지)
     if (!supportsOtherIncome) delete built.body.otherFinancialIncome;
     if (!supportsHealthInsurance) delete built.body.healthInsuranceType;
+    if (!supportsPaidNextMonth) delete built.body.paidNextMonth;
     update.mutate(built.body, {
       onSuccess: (saved) => {
         setForm(toTaxReserveForm(saved.setting, saved.contracts, saved.expenses, year, saved.occupations[0]?.code ?? ''));
@@ -160,6 +165,23 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
               ))}
             </ToggleButtonGroup>
           </Grid>
+          {supportsPaidNextMonth && form.businessType === 'FREELANCER' && (
+            <Grid size={{ xs: 12 }}>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={form.paidNextMonth}
+                    onChange={(e) => set('paidNextMonth', e.target.checked)}
+                    disabled={pending}
+                  />
+                }
+                label="일한 다음 달에 대금을 받음"
+              />
+              <Typography variant="body2" color="text.secondary" sx={{ ml: 4 }}>
+                12월분을 다음 해 1월에 받으면 다음 해 원천징수율로 계산합니다.
+              </Typography>
+            </Grid>
+          )}
           <Grid size={{ xs: 12 }}>
             <FormControlLabel
               control={

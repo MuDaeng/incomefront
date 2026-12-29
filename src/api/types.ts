@@ -1098,6 +1098,8 @@ export interface TaxReserveSetting {
   excludeNoBookkeepingPenalty: boolean;
   /** 특수고용(노무제공자) 고용·산재보험료를 계약업체가 떼고 입금 (계약별 월 보험료는 contracts) */
   laborInsurance: boolean;
+  /** 일한 다음 달에 대금을 받는다. 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  paidNextMonth?: boolean;
   /** 앱에 없는 이자·배당의 연 합계(세전). 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
   otherFinancialIncome?: string;
   /** null = 선택 안 함. 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
@@ -1189,7 +1191,12 @@ export interface TaxReserveResult {
   bookkeepingCredit: string;
   standardCredit: string;
   electronicFilingCredit: string;
+  /** 고향사랑기부금의 세액공제분(소득세) */
   hometownDonationCredit: string;
+  /** 고향사랑기부금 중 필요경비로 처리한 금액('0' = 없음). 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  hometownDonationExpense?: string;
+  /** 12월분을 다음 해 1월에 받을 때의 실제 입금액(보험료 공제 후). 해당 없으면 null. 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  decemberDeposit?: string | null;
   otherTaxCredits: string;
   /** 한도 적용 전 세액공제 합계 */
   totalTaxCredits: string;
@@ -1392,6 +1399,8 @@ export interface UpdateTaxReserveRequest {
   hometownDonation: string;
   excludeNoBookkeepingPenalty: boolean;
   laborInsurance: boolean;
+  /** 생략하면 저장값 유지(새 행은 false) */
+  paidNextMonth?: boolean;
   /** 0 이상 정수 문자열. 생략하면 저장값 유지 */
   otherFinancialIncome?: string;
   /** null = 선택 안 함. 생략하면 저장값 유지 */
