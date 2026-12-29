@@ -24,6 +24,7 @@ import { NotifierProvider } from './components/Notifier';
 import { AccountsPage } from './pages/AccountsPage';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { DepositSimulatorPage } from './pages/DepositSimulatorPage';
 import { DividendsPage } from './pages/DividendsPage';
 import { ExpensesPage } from './pages/ExpensesPage';
 import { LoginPage } from './pages/LoginPage';
@@ -101,6 +102,7 @@ export default function App() {
                         <Route path="returns" element={<ReturnsPage />} />
                         <Route path="tax-reserve" element={<TaxReservePage />} />
                         <Route path="expenses" element={<ExpensesPage />} />
+                        <Route path="deposit-simulator" element={<DepositSimulatorPage />} />
                         <Route path="accounts" element={<AccountsPage />} />
                         <Route path="notifications" element={<NotificationsPage />} />
                         <Route path="toss-import" element={<TossImportPage />} />

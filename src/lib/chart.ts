@@ -21,6 +21,9 @@ export const REALIZED_COLOR = CHART_COLORS[2];
 export const PRINCIPAL_COLOR = CHART_COLORS[2];
 export const DIVIDEND_COLOR = CHART_COLORS[1];
 
+/** 예금 시뮬레이터 항목별 선 색 (항목 id 순서). CHART_COLORS는 파랑·보라가 비슷해 여러 선을 겹치면 구분되지 않는다 */
+export const DEPOSIT_COLORS = ['#1B9E77', '#7A5AF0', '#D9771E', '#2A86D8', '#A08A00', '#C2569B'];
+
 /** 예상 배당 월별 막대: 상태별 색 (시장 색과 따로), 추정은 확정 색을 옅게 */
 export const FORECAST_COLORS: Record<DividendForecastType, string> = {
   PAID: CHART_COLORS[0],

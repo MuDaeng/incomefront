@@ -10,6 +10,7 @@ import Menu from '@mui/icons-material/Menu';
 import NotificationsOutlined from '@mui/icons-material/NotificationsOutlined';
 import PaidOutlined from '@mui/icons-material/PaidOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
+import SavingsOutlined from '@mui/icons-material/SavingsOutlined';
 import ShowChart from '@mui/icons-material/ShowChart';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import {
@@ -43,6 +44,7 @@ const NAV = [
   { to: '/returns', label: '기간 수익률', icon: <ShowChart /> },
   { to: '/tax-reserve', label: '세금 적립', icon: <ReceiptLongOutlined /> },
   { to: '/expenses', label: '지출 내역', icon: <CreditCardOutlined /> },
+  { to: '/deposit-simulator', label: '예금 시뮬레이터', icon: <SavingsOutlined /> },
   { to: '/accounts', label: '계좌 관리', icon: <AccountBalanceOutlined /> },
 ];
 
