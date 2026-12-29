@@ -734,6 +734,8 @@ export const taxReserveForecast = (
   otherAmount: '0',
   totalAmount: '5000000',
   foreignAmount: '1000000',
+  domesticStockAmount: '0',
+  highDividendAmount: '0',
   threshold: '20000000',
   exceedsThreshold: false,
   missingExchangeRate: false,
@@ -745,6 +747,7 @@ export const taxReserveForecast = (
     remainingMonths: 5,
     monthlyReserve: '0',
     calculation: null,
+    highDividendOption: null,
   },
   ...overrides,
 });
@@ -769,6 +772,10 @@ export const taxReserveForecastOver = (
       monthlyReserve: '134200',
       calculation: {
         excessAmount: '12100000',
+        excessDomesticStockAmount: '0',
+        grossUpRate: '0.11',
+        grossUpAmount: '0',
+        dividendTaxCredit: '0',
         comprehensiveTaxBase: '51439000',
         comprehensiveTax: '9385360',
         separateTax: '9134850',
@@ -784,6 +791,7 @@ export const taxReserveForecastOver = (
         baseDeterminedTax: '4550850',
         domesticWithheldTax: '3654000',
       },
+      highDividendOption: null,
       ...additionalTax,
     },
   });

@@ -653,12 +653,18 @@ export function financialIncomeRows(f: TaxReserveFinancialIncomeForecast): InfoR
 
 /** 금융소득 추가 소득세의 계산 근거 줄. 위에서 아래로 초과분 → 비교과세 → 공제 → 추가 소득세 */
 export function financialIncomeTaxRows(c: TaxReserveFinancialIncomeTaxCalculation, incomeTax: string): InfoRow[] {
+  // 배당가산 관련 줄은 0이거나 없으면(배포 전 서버) 뺀다
+  const dividendRow = (label: string, value: string | undefined): [string, string][] =>
+    value !== undefined && isPositive(value) ? [[label, value]] : [];
   const rows: [string, string][] = [
     ['2,000만 원 초과분', c.excessAmount],
+    ...dividendRow('그중 국내 주식 배당', c.excessDomesticStockAmount),
+    ...dividendRow(`+ 배당가산액 (${formatRatio(c.grossUpRate)})`, c.grossUpAmount),
     ['종합과세 과세표준', c.comprehensiveTaxBase],
     ['(가) 종합과세 세액', c.comprehensiveTax],
     ['(나) 분리과세 세액', c.separateTax],
     [`산출세액 (${c.method === 'COMPREHENSIVE' ? '(가)' : '(나)'} 적용)`, c.calculatedTax],
+    ...dividendRow('− 배당세액공제', c.dividendTaxCredit),
     ['− 청년창업감면', c.startupReduction],
     ['− 세액공제', c.appliedTaxCredits],
     ['해외에서 낸 세금', c.foreignTaxPaid],

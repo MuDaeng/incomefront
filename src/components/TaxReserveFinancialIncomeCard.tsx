@@ -13,7 +13,12 @@ import {
   Typography,
 } from '@mui/material';
 import type { ReactNode } from 'react';
-import type { ExpectedDividendBasis, TaxReserveFinancialIncomeForecast, TaxReserveResponse } from '../api/types';
+import type {
+  ExpectedDividendBasis,
+  TaxReserveFinancialIncomeForecast,
+  TaxReserveHighDividendOption,
+  TaxReserveResponse,
+} from '../api/types';
 import { formatKrw, formatPercent, toNumber } from '../lib/format';
 import { financialIncomeRows, financialIncomeShare, financialIncomeTaxRows } from '../lib/taxReserve';
 import { KeyValue } from './common';
@@ -31,6 +36,71 @@ function Strong({ children }: { children: ReactNode }) {
     <Box component="span" sx={{ fontWeight: 700 }}>
       {children}
     </Box>
+  );
+}
+
+/** 눌러야 펼쳐지는 세부 내용 */
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Accordion disableGutters variant="outlined" sx={{ mt: 1.5 }}>
+      <AccordionSummary expandIcon={<ExpandMore />}>{title}</AccordionSummary>
+      <AccordionDetails>{children}</AccordionDetails>
+    </Accordion>
+  );
+}
+
+const BETTER_CHOICE_LABEL: Record<TaxReserveHighDividendOption['betterChoice'], string> = {
+  APPLY: '전부 신청',
+  NOT_APPLY: '신청 안 함',
+  SAME: '같음',
+};
+
+/** 고배당기업 배당 분리과세를 신청하지 않을 때와 전부 신청할 때의 추가 세금 비교 */
+function HighDividendComparison({ notApplied, option }: { notApplied: string; option: TaxReserveHighDividendOption }) {
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+        고배당기업 분리과세 비교 (추가 세금, 추정)
+      </Typography>
+      <KeyValue label="신청 안 함" value={formatKrw(notApplied)} />
+      <KeyValue label="전부 신청" value={formatKrw(option.totalAmount)} />
+      <KeyValue label="차이" value={formatKrw(Math.abs(toNumber(option.difference)))} />
+      <KeyValue label="유리한 쪽" value={<Strong>{BETTER_CHOICE_LABEL[option.betterChoice]}</Strong>} />
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
+        '전부 신청'과 '신청 안 함'만 비교합니다. 신청은 5월 종합소득세 신고 때 직접 해야 합니다. 위의 추가 세금과 모을
+        금액은 신청하지 않은 기준입니다.
+      </Typography>
+    </Box>
+  );
+}
+
+/** 추가 세금 추정의 한계. 고배당 비교를 모르는 서버(배포 전)는 반영하지 않는 것이 더 많다 */
+function TaxLimits({ reflectsDividendRules }: { reflectsDividendRules: boolean }) {
+  if (!reflectsDividendRules) {
+    return (
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
+        반영하지 않은 것: 배당가산·배당세액공제, 고배당기업 배당 분리과세, 건강보험료. 추정치이니 신고 전에 홈택스에서
+        확인하세요.
+      </Typography>
+    );
+  }
+  return (
+    <>
+      <Fold title="추가 세금 계산의 한계">
+        <Typography variant="body2" color="text.secondary">
+          직접 입력한 이자·배당은 배당세액공제 대상이 아닙니다.
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          고배당기업 분리과세는 관리자가 등록한 종목만 계산합니다.
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          해외 배당은 현지에서 15%를 낸 것으로 봅니다.
+        </Typography>
+      </Fold>
+      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
+        추정치이니 신고 전에 홈택스에서 확인하세요.
+      </Typography>
+    </>
   );
 }
 
@@ -124,20 +194,17 @@ function AdditionalTax({ forecast, hasSetting }: { forecast: TaxReserveFinancial
           5월 환급 예상액으로 먼저 낼 수 있는 만큼은 모을 금액에서 뺐습니다.
         </Typography>
       )}
-      {tax.calculation && (
-        <Accordion disableGutters variant="outlined" sx={{ mt: 1.5 }}>
-          <AccordionSummary expandIcon={<ExpandMore />}>추가 세금 계산 근거</AccordionSummary>
-          <AccordionDetails>
-            {financialIncomeTaxRows(tax.calculation, tax.incomeTax).map((row) => (
-              <KeyValue key={row.label} label={row.label} value={row.value} />
-            ))}
-          </AccordionDetails>
-        </Accordion>
+      {tax.highDividendOption && (
+        <HighDividendComparison notApplied={tax.totalAmount} option={tax.highDividendOption} />
       )}
-      <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
-        반영하지 않은 것: 배당가산·배당세액공제, 고배당기업 배당 분리과세, 건강보험료. 추정치이니 신고 전에 홈택스에서
-        확인하세요.
-      </Typography>
+      {tax.calculation && (
+        <Fold title="추가 세금 계산 근거">
+          {financialIncomeTaxRows(tax.calculation, tax.incomeTax).map((row) => (
+            <KeyValue key={row.label} label={row.label} value={row.value} />
+          ))}
+        </Fold>
+      )}
+      <TaxLimits reflectsDividendRules={tax.highDividendOption !== undefined} />
     </Box>
   );
 }

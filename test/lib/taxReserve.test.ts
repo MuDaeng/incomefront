@@ -23,6 +23,7 @@ import {
   moveItem,
   newContractRow,
   newExpenseRow,
+  ruleYearNotes,
   settlement,
   taxYearOptions,
   toTaxReserveForm,
@@ -568,6 +569,31 @@ describe('결과 표시', () => {
     expect(rows.at(-1)).toEqual({ label: '= 추가 소득세 (0원 미만은 0원)', value: '610,000원' });
     const separate = financialIncomeTaxRows({ ...calculation!, method: 'SEPARATE' }, '0');
     expect(separate.map((r) => r.label)).toContain('산출세액 ((나) 적용)');
+  });
+
+  it('추가 세금 계산 근거: 배당가산 줄은 0보다 클 때만, 배당세액공제는 산출세액 다음', () => {
+    const calculation = taxReserveForecastOver().additionalTax!.calculation!;
+    const labels = (c: typeof calculation) => financialIncomeTaxRows(c, '0').map((r) => r.label);
+    const added = ['그중 국내 주식 배당', '+ 배당가산액 (10%)', '− 배당세액공제'];
+    expect(labels(calculation).filter((l) => /국내 주식|배당가산|배당세액/.test(l))).toEqual([]);
+
+    const rows = labels({
+      ...calculation,
+      excessDomesticStockAmount: '100',
+      grossUpRate: '0.1',
+      grossUpAmount: '10',
+      dividendTaxCredit: '5',
+    });
+    expect(rows).toEqual(expect.arrayContaining(added));
+    expect(rows.indexOf('− 배당세액공제')).toBe(rows.indexOf('산출세액 ((가) 적용)') + 1);
+  });
+
+  it('계산 기준 연도 안내: 조회 연도와 다를 때만, 경비율은 장부가 아닐 때만', () => {
+    const result = taxReserveResult({ taxRuleYear: 2027, expenseRateYear: 2025 });
+    expect(ruleYearNotes(result, 2027)).toEqual(['2025년 경비율 기준으로 계산했습니다.']);
+    expect(ruleYearNotes(result, 2028)).toEqual(['2027년 세법 기준으로 계산했습니다.', '2025년 경비율 기준으로 계산했습니다.']);
+    expect(ruleYearNotes({ ...result, expenseMethod: 'BOOK' }, 2027)).toEqual([]);
+    expect(ruleYearNotes({ ...result, taxRuleYear: undefined, expenseRateYear: undefined }, 2028)).toEqual([]);
   });
 
   it('계산 근거: 환급이면 이름이 바뀌고 장부 모드 경비 설명이 달라진다', () => {

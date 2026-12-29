@@ -9,7 +9,12 @@ import {
   taxReserveResult,
   taxReserveSetting,
 } from '../fixtures';
-import type { TaxReserveResponse, TaxReserveResult, UpdateTaxReserveRequest } from '../../src/api/types';
+import type {
+  TaxReserveHighDividendOption,
+  TaxReserveResponse,
+  TaxReserveResult,
+  UpdateTaxReserveRequest,
+} from '../../src/api/types';
 import { apiError, mockApi, renderPage, requestCalls, selectOption } from '../testUtils';
 
 vi.mock('../../src/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), request: vi.fn() }));
@@ -707,7 +712,7 @@ describe('TaxReservePage 결과', () => {
       expect(screen.queryByText(/환율이 없는 배당/)).toBeNull();
     });
 
-    it('넘으면 추가 세금·모을 금액·계산 근거와 반영하지 않은 것을 보여 준다', async () => {
+    it('넘으면 추가 세금·모을 금액·계산 근거와 계산의 한계를 보여 준다', async () => {
       setup(taxReserveResponse({ financialIncomeForecast: taxReserveForecastOver() }));
       expect(await screen.findByText('2,000만 원을 12,100,000원 넘었습니다.')).toBeInTheDocument();
       expect(valueOf('소득세')).toHaveTextContent('610,000원');
@@ -716,7 +721,10 @@ describe('TaxReservePage 결과', () => {
       expect(valueOf('추가로 모을 금액')).toHaveTextContent('671,000원');
       expect(valueOf('한 달에 (5개월)')).toHaveTextContent('134,200원');
       expect(screen.getByText('위의 월 적립액과 월 남는 돈에는 이 금액이 들어 있지 않습니다.')).toBeInTheDocument();
-      expect(screen.getByText(NOT_INCLUDED)).toHaveTextContent('추정치이니 신고 전에 홈택스에서 확인하세요.');
+      expect(screen.queryByText(NOT_INCLUDED)).toBeNull();
+      expect(screen.getByRole('button', { name: '추가 세금 계산의 한계' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByText('직접 입력한 이자·배당은 배당세액공제 대상이 아닙니다.')).toBeInTheDocument();
+      expect(screen.getByText('추정치이니 신고 전에 홈택스에서 확인하세요.')).toBeInTheDocument();
       expect(screen.queryByText(/5월 환급 예상액으로 먼저/)).toBeNull();
 
       const toggle = screen.getByRole('button', { name: '추가 세금 계산 근거' });
@@ -778,6 +786,86 @@ describe('TaxReservePage 결과', () => {
       fireEvent.click(screen.getByRole('button', { name: '저장' }));
       await waitFor(() => expect(requestCalls('PUT', '/tax-reserve')).toHaveLength(1));
       expect(requestCalls('PUT', '/tax-reserve')[0].body).toMatchObject({ otherFinancialIncome: '2500000' });
+    });
+
+    describe('배당가산과 고배당기업 분리과세', () => {
+      const option = (overrides: Partial<TaxReserveHighDividendOption> = {}): TaxReserveHighDividendOption => ({
+        separateTax: '1111111',
+        withheldTax: '999999',
+        remainingFinancialIncome: '25000000',
+        incomeTax: '410000',
+        localTax: '41000',
+        totalAmount: '451000',
+        difference: '-220000',
+        betterChoice: 'APPLY',
+        ...overrides,
+      });
+      const show = async (additionalTax: Parameters<typeof taxReserveForecastOver>[0]) => {
+        setup(taxReserveResponse({ financialIncomeForecast: taxReserveForecastOver(additionalTax) }));
+        await screen.findByText('추가 세금 (추정)');
+      };
+
+      it('신청 안 함과 전부 신청의 추가 세금, 차이, 유리한 쪽을 보여 준다', async () => {
+        await show({ highDividendOption: option() });
+        expect(screen.getByText('고배당기업 분리과세 비교 (추가 세금, 추정)')).toBeInTheDocument();
+        expect(valueOf('신청 안 함')).toHaveTextContent('671,000원');
+        // '전부 신청'은 "유리한 쪽" 값에도 나오므로 줄 이름(p)만 고른다
+        expect(card().getByText('전부 신청', { selector: 'p' }).nextElementSibling).toHaveTextContent('451,000원');
+        expect(valueOf('차이')).toHaveTextContent('220,000원');
+        expect(valueOf('유리한 쪽')).toHaveTextContent('전부 신청');
+        expect(screen.getByText(/5월 종합소득세 신고 때 직접 해야 합니다/)).toHaveTextContent('신청하지 않은 기준');
+      });
+
+      it.each([
+        ['NOT_APPLY', '220000', '신청 안 함'],
+        ['SAME', '0', '같음'],
+      ] as const)('betterChoice %s', async (betterChoice, difference, label) => {
+        await show({ highDividendOption: option({ betterChoice, difference }) });
+        expect(valueOf('유리한 쪽')).toHaveTextContent(label);
+      });
+
+      it('고배당기업 배당이 없으면(null) 비교를 숨기고 새 한계 안내는 보인다', async () => {
+        await show({ highDividendOption: null });
+        expect(screen.queryByText(/고배당기업 분리과세 비교/)).toBeNull();
+        expect(screen.getByRole('button', { name: '추가 세금 계산의 한계' })).toBeInTheDocument();
+      });
+
+      it('계산 근거에 배당가산과 배당세액공제를 넣는다', async () => {
+        const calculation = taxReserveForecastOver().additionalTax!.calculation!;
+        await show({
+          calculation: {
+            ...calculation,
+            excessDomesticStockAmount: '7000000',
+            grossUpAmount: '770000',
+            dividendTaxCredit: '250000',
+          },
+        });
+        expect(valueOf('그중 국내 주식 배당')).toHaveTextContent('7,000,000원');
+        expect(valueOf('+ 배당가산액 (11%)')).toHaveTextContent('770,000원');
+        expect(valueOf('− 배당세액공제')).toHaveTextContent('250,000원');
+      });
+
+      it('배당가산 값이 0이면 줄을 숨긴다', async () => {
+        await show({});
+        expect(screen.queryByText('그중 국내 주식 배당')).toBeNull();
+        expect(screen.queryByText(/배당가산액/)).toBeNull();
+        expect(screen.queryByText('− 배당세액공제')).toBeNull();
+      });
+
+      it('이 필드들을 주지 않는 서버(배포 전)에서는 예전 안내를 보인다', async () => {
+        const forecast = taxReserveForecastOver();
+        delete forecast.additionalTax!.highDividendOption;
+        delete forecast.additionalTax!.calculation!.excessDomesticStockAmount;
+        delete forecast.additionalTax!.calculation!.grossUpRate;
+        delete forecast.additionalTax!.calculation!.grossUpAmount;
+        delete forecast.additionalTax!.calculation!.dividendTaxCredit;
+        setup(taxReserveResponse({ financialIncomeForecast: forecast }));
+
+        expect(await screen.findByText(NOT_INCLUDED)).toHaveTextContent('추정치이니 신고 전에 홈택스에서 확인하세요.');
+        expect(screen.queryByRole('button', { name: '추가 세금 계산의 한계' })).toBeNull();
+        expect(screen.queryByText(/고배당기업 분리과세 비교/)).toBeNull();
+        expect(screen.queryByText(/배당가산액|− 배당세액공제/)).toBeNull();
+      });
     });
 
     describe('연말 예상을 주지 않는 서버(배포 전)', () => {

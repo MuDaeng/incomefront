@@ -1194,6 +1194,15 @@ export type ExpectedDividendBasis = 'FORECAST' | 'ANNOUNCED' | 'FORECAST_FAILED'
 export interface TaxReserveFinancialIncomeTaxCalculation {
   /** 2,000만 원 초과분 */
   excessAmount: string;
+  /* 배당가산 4개 필드는 배당가산을 모르는 서버(배포 전)는 주지 않는다 */
+  /** 초과분 중 국내 개별주식 배당 */
+  excessDomesticStockAmount?: string;
+  /** 배당가산율 (소수 문자열, '0.11' = 11%) */
+  grossUpRate?: string;
+  /** 배당가산액 */
+  grossUpAmount?: string;
+  /** 적용한 배당세액공제 */
+  dividendTaxCredit?: string;
   /** (가) 종합과세의 과세표준 */
   comprehensiveTaxBase: string;
   /** (가) 종합과세 세액 */
@@ -1228,6 +1237,24 @@ export interface TaxReserveFinancialIncomeTax {
   monthlyReserve: string | null;
   /** 2,000만 원 이하면 null */
   calculation: TaxReserveFinancialIncomeTaxCalculation | null;
+  /** 고배당기업 배당이 없으면 null. 이 필드를 모르는 서버(배포 전)는 주지 않는다 */
+  highDividendOption?: TaxReserveHighDividendOption | null;
+}
+
+/** 고배당기업 배당을 전부 분리과세로 신청했을 때의 추가 세금. 나머지 additionalTax 값은 신청하지 않은 기준 */
+export interface TaxReserveHighDividendOption {
+  /** 고배당기업 배당의 분리과세 산출세액 */
+  separateTax: string;
+  /** 고배당기업 배당에서 이미 원천징수된 소득세 */
+  withheldTax: string;
+  /** 신청하고 남은 금융소득 */
+  remainingFinancialIncome: string;
+  incomeTax: string;
+  localTax: string;
+  totalAmount: string;
+  /** totalAmount − 신청하지 않았을 때의 추가 세금 (음수면 신청이 유리) */
+  difference: string;
+  betterChoice: 'APPLY' | 'NOT_APPLY' | 'SAME';
 }
 
 /** 금융소득(이자·배당) 연말 예상 */
@@ -1239,6 +1266,10 @@ export interface TaxReserveFinancialIncomeForecast {
   /** received + expected + other */
   totalAmount: string;
   foreignAmount: string;
+  /** totalAmount 중 국내 개별주식 배당. 배포 전 서버는 주지 않는다 */
+  domesticStockAmount?: string;
+  /** domesticStockAmount 중 고배당기업으로 등록한 종목의 배당. 배포 전 서버는 주지 않는다 */
+  highDividendAmount?: string;
   threshold: string;
   exceedsThreshold: boolean;
   missingExchangeRate: boolean;
