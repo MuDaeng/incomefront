@@ -32,6 +32,7 @@ import { NotificationsPage } from './pages/NotificationsPage';
 import { ReturnsPage } from './pages/ReturnsPage';
 import { AdminBatchPage } from './pages/AdminBatchPage';
 import { AdminClientTokenPage } from './pages/AdminClientTokenPage';
+import { AdminHighDividendPage } from './pages/AdminHighDividendPage';
 import { AdminLayout } from './pages/AdminLayout';
 import { AdminPriceSearchPage } from './pages/AdminPriceSearchPage';
 import { AdminRequestLogPage } from './pages/AdminRequestLogPage';
@@ -113,6 +114,7 @@ export default function App() {
                           <Route path="client-tokens" element={<AdminClientTokenPage />} />
                           <Route path="tax-free-dividends" element={<AdminTaxFreeDividendPage />} />
                           <Route path="stock-splits" element={<AdminStockSplitPage />} />
+                          <Route path="high-dividend-companies" element={<AdminHighDividendPage />} />
                           <Route path="request-logs" element={<AdminRequestLogPage />} />
                         </Route>
                         <Route path="*" element={<NotFound />} />

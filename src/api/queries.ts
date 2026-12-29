@@ -39,6 +39,8 @@ import type {
   ExpenseSummaryResponse,
   ExpenseTransaction,
   ExpenseTransactionKey,
+  HighDividendCompanyItem,
+  HighDividendCompanyKey,
   ImportExpenseTransactionsRequest,
   ImportExpenseTransactionsResponse,
   MonthlyExpenseKind,
@@ -52,6 +54,7 @@ import type {
   RequestLogItem,
   PurchaseHistoryResponse,
   RegisterBalanceRequest,
+  RegisterHighDividendCompanyRequest,
   SecurityMonthlyDividendResponse,
   SecuritySearchItem,
   RegisterStockSplitRequest,
@@ -130,6 +133,8 @@ export const queryKeys = {
   requestLogs: (filters: RequestLogQuery) => ['admin', 'request-logs', filters] as const,
   /** 관리자 감액배당(비과세) 지정 목록 */
   taxFreeDividends: ['admin', 'tax-free-dividends'] as const,
+  /** 관리자 고배당기업 지정 목록 */
+  highDividendCompanies: ['admin', 'high-dividend-companies'] as const,
   /** 관리자 주식 분할·병합 목록 */
   stockSplits: ['admin', 'stock-splits'] as const,
   /** 세금 적립 설정·결과 (잔고와 무관, 배당 합계는 서버가 매번 계산) */
@@ -539,6 +544,44 @@ export const useDeleteTaxFreeDividend = () => {
   return useMutation({
     mutationFn: ({ securityId, from }: TaxFreeDividendKey) =>
       request('/admin/tax-free-dividends', { method: 'DELETE', query: { securityId, from } }),
+    onSuccess: invalidate,
+  });
+};
+
+/** GET /admin/high-dividend-companies (관리자 전용). 고배당기업 지정 전체 */
+export const useHighDividendCompanies = () =>
+  useQuery({
+    queryKey: queryKeys.highDividendCompanies,
+    queryFn: ({ signal }) =>
+      request<HighDividendCompanyItem[]>('/admin/high-dividend-companies', { signal }),
+  });
+
+/** 지정이 바뀌면 세금 적립의 고배당 분리과세 비교도 달라진다 */
+const useInvalidateHighDividend = () => {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.highDividendCompanies }),
+      queryClient.invalidateQueries({ queryKey: TAX_RESERVE_KEY }),
+    ]);
+};
+
+/** POST /admin/high-dividend-companies (201). 없는 종목 404, 국내 개별주식이 아니면 400, 같은 종목·연도는 덮어쓴다 */
+export const useRegisterHighDividendCompany = () => {
+  const invalidate = useInvalidateHighDividend();
+  return useMutation({
+    mutationFn: (body: RegisterHighDividendCompanyRequest) =>
+      request<HighDividendCompanyItem>('/admin/high-dividend-companies', { method: 'POST', body }),
+    onSuccess: invalidate,
+  });
+};
+
+/** DELETE /admin/high-dividend-companies?securityId&year (204, 없으면 404) */
+export const useDeleteHighDividendCompany = () => {
+  const invalidate = useInvalidateHighDividend();
+  return useMutation({
+    mutationFn: ({ securityId, year }: HighDividendCompanyKey) =>
+      request('/admin/high-dividend-companies', { method: 'DELETE', query: { securityId, year } }),
     onSuccess: invalidate,
   });
 };

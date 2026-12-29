@@ -173,6 +173,38 @@ export interface TaxFreeDividendItem {
   updatedAt: string;
 }
 
+/**
+ * GET /admin/high-dividend-companies 항목 (지급 연도 최신순, 같으면 종목 id순).
+ * 등록한 종목이 그 해에 지급한 배당은 세금 적립의 고배당기업 분리과세 비교 대상이다
+ */
+export interface HighDividendCompanyItem {
+  /** 키 전용 (화면에는 보여 주지 않는다) */
+  securityId: string;
+  /** 종목 마스터에 없으면 null */
+  name: string | null;
+  symbol: string | null;
+  /** 배당 지급 연도 (2026~2029) */
+  year: number;
+  memo: string | null;
+  /** ISO 시각 */
+  createdAt: string;
+  /** ISO 시각 */
+  updatedAt: string;
+}
+
+/** POST /admin/high-dividend-companies 본문. 국내 개별주식만, 같은 종목·연도가 있으면 메모를 덮어쓴다(생략하면 비운다) */
+export interface RegisterHighDividendCompanyRequest {
+  securityId: string;
+  year: number;
+  memo?: string;
+}
+
+/** DELETE /admin/high-dividend-companies 쿼리 */
+export interface HighDividendCompanyKey {
+  securityId: string;
+  year: number;
+}
+
 /** POST /admin/tax-free-dividends 본문. 같은 종목·시작일이 있으면 to·memo를 덮어쓴다 (생략 = null) */
 export interface RegisterTaxFreeDividendRequest {
   securityId: string;

@@ -8,6 +8,7 @@ export const ADMIN_TABS = [
   { path: 'client-tokens', label: '토큰 갱신 이력' },
   { path: 'tax-free-dividends', label: '감액배당(비과세)' },
   { path: 'stock-splits', label: '주식 분할' },
+  { path: 'high-dividend-companies', label: '고배당기업' },
   { path: 'request-logs', label: '요청 기록' },
 ] as const;
 

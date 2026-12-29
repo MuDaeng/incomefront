@@ -15,9 +15,9 @@ Frontend for the **income** dividend-portfolio API (NestJS backend: https://gith
 - `docs/screens/accounts.md` — 계좌 관리, 계좌 필터(`?accountId=`), 계좌 칩, 계좌 이동
 - `docs/screens/tax-reserve.md` — 세금 적립: 설정 폼·월 지출 항목, 결과(월 남는 돈, 계산 근거, 금융소득)
 - `docs/screens/expenses.md` — 지출 내역: 뱅크샐러드 엑셀 업로드·미리보기, 저장된 내역(월별 차트·표, 종류 변경)
-- `docs/screens/deposit-simulator.md` — 예금 시뮬레이터: 예금·RP·파킹통장·채권 세후 이자 비교(화면에서만 계산)
+- `docs/screens/deposit-simulator.md` — 예금 시뮬레이터: 예금·RP·파킹통장·채권·배당주 세후 이자 비교(화면에서만 계산)
 - `docs/screens/broker-import.md` — 일괄등록(토스·한국투자·키움)
-- `docs/screens/admin.md` — 관리자 메뉴와 탭 페이지(배치·시세 조회·토큰·감액배당·주식 분할·요청 기록)
+- `docs/screens/admin.md` — 관리자 메뉴와 탭 페이지(배치·시세 조회·토큰·감액배당·주식 분할·고배당기업·요청 기록)
 - `docs/screens/notifications.md` — 알림 설정: 웹 푸시 동의·기기 등록, service worker, 로그인·로그아웃 때 구독 처리
 - `docs/deployment.md` — 빌드·Vercel 설정, 환경변수 우선순위, CSP·보안 헤더
 

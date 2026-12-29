@@ -16,6 +16,7 @@
 | 토큰 갱신 이력 | `/admin/client-tokens` | `AdminClientTokenPage` |
 | 감액배당(비과세) | `/admin/tax-free-dividends` | `AdminTaxFreeDividendPage` |
 | 주식 분할 | `/admin/stock-splits` | `AdminStockSplitPage` |
+| 고배당기업 | `/admin/high-dividend-companies` | `AdminHighDividendPage` |
 | 요청 기록 | `/admin/request-logs` | `AdminRequestLogPage` |
 
 관리자 페이지를 추가하려면 `admin` 아래 라우트와 `ADMIN_TABS` 항목이 함께 필요하다.
@@ -53,6 +54,14 @@
 - 종목명·심볼 검색은 클라이언트에서 한다 (`filterBySecurity`, `src/lib/securityFilter.ts`). 표 위에 건수("3건", 검색 중에는 "1 / 3건")를 보인다.
 - 열: 종목(종목명, 심볼 칩), 적용일, 비율("1주 → 3주"), 출처(자동 (KIS)·자동 (Massive)·직접 등록). 삭제 버튼은 직접 등록분(`MANUAL`)에만 있다 (자동 수집분은 서버가 400).
 - 등록은 `RegisterStockSplitDialog`(국내·미국 종목, 적용일, 분할 전·후 주식 수; 검증은 `src/lib/stockSplit.ts`). ETF 분할·무상증자는 직접 등록해야 한다는 안내와, 이미 분할된 수량으로 입력한 매수분은 두 번 환산된다는 경고를 보인다. 같은 (종목, 적용일)은 덮어쓴다.
+
+## 고배당기업 (`AdminHighDividendPage`)
+
+- 고배당기업 여부를 주는 API가 없어 관리자가 종목과 배당 지급 연도(2026~2029)를 직접 등록한다. 등록한 종목의 그 해 배당이 세금 적립의 분리과세 비교 대상이다 (`tax-reserve.md`). API는 `../../../income/docs/api/admin.md`.
+- 훅: `useHighDividendCompanies`, `useRegisterHighDividendCompany`, `useDeleteHighDividendCompany`. 키는 `['admin','high-dividend-companies']`이고 등록·삭제는 `['tax-reserve']`도 무효화한다.
+- 머리글에 확인처 링크 "KIND 기업 밸류업 정보 → 고배당기업"(고정 주소 `HIGH_DIVIDEND_SOURCE_URL`, 새 창)을 둔다.
+- 열: 종목(종목명, 심볼 칩. `securityId`는 보이지 않는다), 지급 연도, 메모, 수정 시각, 삭제.
+- 등록은 `RegisterHighDividendDialog`(`SecuritySearch`, 연도 선택은 올해가 처음 값, 검증은 `src/lib/highDividend.ts`). 미국 종목은 화면에서 막고, ETF·리츠는 서버가 400으로 거절해 그 문구를 창에 보인다. 같은 (종목, 연도)는 메모를 덮어쓴다(비우면 지워진다). 삭제는 확인 대화상자를 거친다.
 
 ## 요청 기록 (`AdminRequestLogPage`, `useRequestLogs`)
 
