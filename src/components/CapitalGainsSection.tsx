@@ -18,10 +18,10 @@ import { useNavigate } from 'react-router-dom';
 import { useCapitalGains } from '../api/queries';
 import type { CapitalGainsResponse } from '../api/types';
 import { securityDetailPath } from '../lib/account';
-import { formatKrw, formatSignedKrw } from '../lib/format';
+import { formatKrw } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import { SECURITY_NAME_WIDTH, securityColumnSx, securityTableContainerSx, stickyCellSx } from '../lib/stickyColumn';
-import { EmptyState, ErrorAlert, KeyValue, ProfitText, StatCard } from './common';
+import { EmptyState, ErrorAlert, KeyValue, SignedMoneyText, StatCard } from './common';
 import { SaleCountNotice } from './SaleCountNotice';
 import { SecurityLabel } from './SecurityLabel';
 import { CardSkeleton, RowsSkeleton, SkeletonArea, StatCardSkeleton } from './skeletons';
@@ -101,7 +101,7 @@ function CapitalGainsContent({ data }: { data: CapitalGainsResponse }) {
         <Grid size={CARD_SIZE}>
           <StatCard
             label="양도차익"
-            value={<ProfitText value={total.gain} variant="h5">{formatSignedKrw(total.gain)}</ProfitText>}
+            value={<SignedMoneyText value={total.gain} variant="h5" />}
             footer={
               <>
                 <KeyValue label="양도가액" value={formatKrw(total.saleAmount)} />
@@ -162,7 +162,7 @@ function CapitalGainsContent({ data }: { data: CapitalGainsResponse }) {
                     {formatKrw(item.acquisitionAmount)}
                   </TableCell>
                   <TableCell align="right" sx={numericSx}>
-                    <ProfitText value={item.gain}>{formatSignedKrw(item.gain)}</ProfitText>
+                    <SignedMoneyText value={item.gain} />
                   </TableCell>
                   <TableCell align="right" sx={numericSx}>
                     {item.saleCount}건

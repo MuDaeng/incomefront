@@ -33,6 +33,7 @@ import {
   KeyValue,
   PageHeader,
   ProfitText,
+  SignedMoneyText,
   StatCard,
 } from '../components/common';
 import { DividendGoalCard } from '../components/DividendGoalCard';
@@ -49,7 +50,6 @@ import {
   formatPrice,
   formatQuantity,
   formatSignedKrw,
-  formatSignedUsd,
   formatUsd,
   toNumber,
 } from '../lib/format';
@@ -226,7 +226,7 @@ export function DashboardPage() {
                   value={
                     <>
                       {formatUsd(usdTotal.usdEvaluationAmount)}{' '}
-                      <ProfitText value={usdProfit}>{formatSignedUsd(usdProfit)}</ProfitText>
+                      <SignedMoneyText value={usdProfit} currency="USD" />
                     </>
                   }
                 />
@@ -425,12 +425,10 @@ function HoldingsTable({
                   {isUsd && <Secondary>{formatUsd(item.usdEvaluationAmount)}</Secondary>}
                 </TableCell>
                 <TableCell align="right">
-                  <ProfitText value={krwProfit}>{formatSignedKrw(krwProfit)}</ProfitText>
+                  <SignedMoneyText value={krwProfit} />
                   {usdProfit !== null && (
                     <Secondary>
-                      <ProfitText value={usdProfit} fontWeight={400} variant="caption">
-                        {formatSignedUsd(usdProfit)}
-                      </ProfitText>
+                      <SignedMoneyText value={usdProfit} currency="USD" fontWeight={400} variant="caption" />
                     </Secondary>
                   )}
                 </TableCell>

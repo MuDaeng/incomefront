@@ -42,6 +42,7 @@ import {
   EmptyState,
   ErrorAlert,
   ProfitText,
+  SignedMoneyText,
   StatCard,
   staticFocusSx,
 } from '../components/common';
@@ -74,8 +75,6 @@ import {
   formatPrice,
   formatQuantity,
   formatRate,
-  formatSignedKrw,
-  formatSignedMoney,
   toNumber,
 } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
@@ -557,7 +556,7 @@ function PurchaseProfitCells({
     <>
       <TableCell align="right" sx={numericSx}>
         {result ? (
-          <ProfitText value={result.profit}>{formatSignedMoney(result.profit, currency)}</ProfitText>
+          <SignedMoneyText value={result.profit} currency={currency} />
         ) : (
           '-'
         )}
@@ -566,9 +565,7 @@ function PurchaseProfitCells({
             {currency === 'USD' && item.realizedKrwProfit ? (
               <>
                 매매손익{' '}
-                <ProfitText value={item.realizedKrwProfit} variant="caption">
-                  {formatSignedKrw(item.realizedKrwProfit)}
-                </ProfitText>
+                <SignedMoneyText value={item.realizedKrwProfit} variant="caption" />
               </>
             ) : (
               '매매손익'

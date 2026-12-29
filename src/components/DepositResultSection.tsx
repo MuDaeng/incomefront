@@ -16,10 +16,10 @@ import {
 import { LineChart } from '@mui/x-charts/LineChart';
 import { DEPOSIT_COLORS } from '../lib/chart';
 import { depositItemLabel, type DepositResult } from '../lib/depositSimulator';
-import { formatKrw, formatKrwCompact, formatPercent, formatSignedKrw } from '../lib/format';
+import { formatKrw, formatKrwCompact, formatPercent } from '../lib/format';
 import { numericSx } from '../lib/numericSx';
 import { stickyCellSx } from '../lib/stickyColumn';
-import { EmptyState, ProfitText } from './common';
+import { EmptyState, SignedMoneyText } from './common';
 
 interface Props {
   results: DepositResult[];
@@ -102,7 +102,7 @@ export function DepositResultSection({ results, months, baseId, onBaseChange }: 
                     </Box>
                   </TableCell>
                   <TableCell align="right" sx={numericSx}>
-                    {r.item.id === baseId ? '기준' : <ProfitText value={r.diff}>{formatSignedKrw(r.diff)}</ProfitText>}
+                    {r.item.id === baseId ? '기준' : <SignedMoneyText value={r.diff} />}
                   </TableCell>
                   <TableCell align="right" sx={numericSx}>
                     {formatKrw(r.interest)}
@@ -116,13 +116,13 @@ export function DepositResultSection({ results, months, baseId, onBaseChange }: 
                     <>
                       <TableCell align="right" sx={numericSx}>
                         {r.item.type === 'STOCK' ? (
-                          <ProfitText value={r.priceGain}>{formatSignedKrw(r.priceGain)}</ProfitText>
+                          <SignedMoneyText value={r.priceGain} />
                         ) : (
                           '-'
                         )}
                       </TableCell>
                       <TableCell align="right" sx={numericSx}>
-                        <ProfitText value={r.profit}>{formatSignedKrw(r.profit)}</ProfitText>
+                        <SignedMoneyText value={r.profit} />
                       </TableCell>
                     </>
                   )}

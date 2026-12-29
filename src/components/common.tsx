@@ -8,8 +8,9 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import type { ReactNode } from 'react';
-import { formatRate, profitColor } from '../lib/format';
+import type { ComponentProps, ReactNode } from 'react';
+import type { Currency } from '../api/types';
+import { formatRate, formatSignedMoney, profitColor } from '../lib/format';
 
 const FOCUS_OVERLAY = 'color-mix(in srgb, currentColor 30%, transparent)';
 
@@ -73,6 +74,22 @@ export function ProfitText({
     >
       {children ?? formatRate(value)}
     </Typography>
+  );
+}
+
+/** 부호 붙은 손익 금액 (+12,345원 / -$1.20). 수익·손실 색은 ProfitText와 같다 */
+export function SignedMoneyText({
+  value,
+  currency = 'KRW',
+  ...props
+}: Omit<ComponentProps<typeof ProfitText>, 'value' | 'children'> & {
+  value: string | number | null | undefined;
+  currency?: Currency;
+}) {
+  return (
+    <ProfitText value={value} {...props}>
+      {formatSignedMoney(value, currency)}
+    </ProfitText>
   );
 }
 

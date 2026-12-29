@@ -23,11 +23,11 @@ import { Fragment, useState } from 'react';
 import { useMonthlyBalance } from '../api/queries';
 import type { MonthlyBalanceMonth } from '../api/types';
 import { CHART_COLORS } from '../lib/chart';
-import { formatDate, formatKrw, formatKrwCompact, formatQuantity, formatSignedKrw, toNumber } from '../lib/format';
+import { formatDate, formatKrw, formatKrwCompact, formatQuantity, toNumber } from '../lib/format';
 import { MAX_MONTHS, monthsForDateRange, trimLeadingEmptyMonths } from '../lib/months';
 import { securityDetailPath } from '../lib/account';
 import { CHECKBOX_COLUMN_WIDTH, stickyCellSx, stickyCheckboxCellSx } from '../lib/stickyColumn';
-import { EmptyState, ErrorAlert, ProfitText } from './common';
+import { EmptyState, ErrorAlert, ProfitText, SignedMoneyText } from './common';
 import { RowsSkeleton, SkeletonArea } from './skeletons';
 import { SecurityLabel } from './SecurityLabel';
 
@@ -196,11 +196,11 @@ function MonthTable({
                   <TableCell align="right">{formatKrw(m.total.dividendAmount)}</TableCell>
                   {hasRealized && (
                     <TableCell align="right">
-                      <ProfitText value={m.total.realizedProfit}>{formatSignedKrw(m.total.realizedProfit)}</ProfitText>
+                      <SignedMoneyText value={m.total.realizedProfit} />
                     </TableCell>
                   )}
                   <TableCell align="right">
-                    <ProfitText value={m.total.profit}>{formatSignedKrw(m.total.profit)}</ProfitText>
+                    <SignedMoneyText value={m.total.profit} />
                   </TableCell>
                   <TableCell align="right">
                     <ProfitText value={m.total.returnRate} />
@@ -273,11 +273,11 @@ function ItemTable({
             <TableCell align="right">{formatKrw(i.dividendAmount)}</TableCell>
             {hasRealized && (
               <TableCell align="right">
-                <ProfitText value={i.realizedProfit}>{formatSignedKrw(i.realizedProfit)}</ProfitText>
+                <SignedMoneyText value={i.realizedProfit} />
               </TableCell>
             )}
             <TableCell align="right">
-              <ProfitText value={i.profit}>{formatSignedKrw(i.profit)}</ProfitText>
+              <SignedMoneyText value={i.profit} />
             </TableCell>
             <TableCell align="right">
               <ProfitText value={i.returnRate} />

@@ -28,6 +28,7 @@ import {
   KeyValue,
   PageHeader,
   ProfitText,
+  SignedMoneyText,
   StatCard,
 } from '../components/common';
 import { CardSkeleton, RowsSkeleton, SkeletonArea, StatCardSkeleton } from '../components/skeletons';
@@ -282,7 +283,7 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
         <Grid size={partSize}>
           <StatCard
             label="평가손익"
-            value={<ProfitText value={evalProfit} variant="h5">{formatSignedKrw(evalProfit)}</ProfitText>}
+            value={<SignedMoneyText value={evalProfit} variant="h5" />}
             sub={<ProfitText value={data.evaluation.total.returnRate} />}
             footer={<KeyValue label="평가금액" value={formatKrw(t.evaluationAmount)} />}
           />
@@ -291,11 +292,7 @@ function ReturnsContent({ data, taxMode }: { data: PeriodReturnResponse; taxMode
           <Grid size={partSize}>
             <StatCard
               label="매매손익"
-              value={
-                <ProfitText value={realizedProfit} variant="h5">
-                  {formatSignedKrw(realizedProfit)}
-                </ProfitText>
-              }
+              value={<SignedMoneyText value={realizedProfit} variant="h5" />}
               sub={
                 <Typography variant="body2" color="text.secondary">
                   이 기간에 판 주식의 손익
@@ -512,7 +509,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
                 <TableCell align="right">{formatKrw(i.evaluationAmount)}</TableCell>
                 {hasRealized && (
                   <TableCell align="right">
-                    <ProfitText value={i.realizedProfit}>{formatSignedKrw(i.realizedProfit)}</ProfitText>
+                    <SignedMoneyText value={i.realizedProfit} />
                   </TableCell>
                 )}
                 <TableCell align="right">
@@ -522,7 +519,7 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
                   <AmountWithShare amount={i.cumulativePrincipalAmount} share={i.cumulativePrincipalShare} />
                 </TableCell>
                 <TableCell align="right">
-                  <ProfitText value={v.profit}>{formatSignedKrw(v.profit)}</ProfitText>
+                  <SignedMoneyText value={v.profit} />
                 </TableCell>
                 <TableCell align="right">
                   <ProfitText value={v.returnRate} />
@@ -535,12 +532,10 @@ function TotalTable({ data, taxMode }: { data: PeriodReturnResponse; taxMode: Ta
               formatKrw(t.purchaseAmount),
               ...(hasBase ? [<BaseAmountCell amounts={t} />] : []),
               formatKrw(t.evaluationAmount),
-              ...(hasRealized
-                ? [<ProfitText value={t.realizedProfit}>{formatSignedKrw(t.realizedProfit)}</ProfitText>]
-                : []),
+              ...(hasRealized ? [<SignedMoneyText value={t.realizedProfit} />] : []),
               <AmountWithShare amount={t.cumulativeAfterTaxDividendAmount} share={t.cumulativeDividendShare} />,
               <AmountWithShare amount={t.cumulativePrincipalAmount} share={t.cumulativePrincipalShare} />,
-              <ProfitText value={tv.profit}>{formatSignedKrw(tv.profit)}</ProfitText>,
+              <SignedMoneyText value={tv.profit} />,
               <ProfitText value={tv.returnRate} />,
             ]}
           />
@@ -626,7 +621,7 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
                 {i.usdEvaluationAmount && <Sub>{formatUsd(i.usdEvaluationAmount)}</Sub>}
               </TableCell>
               <TableCell align="right">
-                <ProfitText value={i.profit}>{formatSignedKrw(i.profit)}</ProfitText>
+                <SignedMoneyText value={i.profit} />
               </TableCell>
               <TableCell align="right">
                 <ProfitText value={isSoldOut(i.krwEvaluationAmount) ? null : i.returnRate} />
@@ -640,7 +635,7 @@ function EvaluationTable({ data }: { data: PeriodReturnResponse }) {
               formatKrw(t.purchaseAmount),
               ...(hasBase ? [formatKrw(t.baseAmount)] : []),
               formatKrw(t.evaluationAmount),
-              <ProfitText value={t.profit}>{formatSignedKrw(t.profit)}</ProfitText>,
+              <SignedMoneyText value={t.profit} />,
               <ProfitText value={t.returnRate} />,
             ]}
           />
