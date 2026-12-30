@@ -55,7 +55,7 @@ export function LoginPage() {
             ₩
           </Box>
           <Typography variant="h4" component="h1">
-            배당인컴
+            배당노트
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 1, mb: 3 }}>
             매수 내역만 등록하면 배당금과 수익률을 자동으로 계산해 드려요.

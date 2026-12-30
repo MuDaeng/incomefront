@@ -69,7 +69,7 @@ describe('service worker', () => {
 
     await worker.push(data);
 
-    expect(worker.self.registration.showNotification).toHaveBeenCalledWith('배당인컴', {
+    expect(worker.self.registration.showNotification).toHaveBeenCalledWith('배당노트', {
       body: '새 알림이 있어요.',
       icon: '/logo192.png',
       data: { url: '/' },

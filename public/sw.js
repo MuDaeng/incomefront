@@ -1,7 +1,7 @@
 // 웹 푸시 알림만 처리하는 service worker. fetch 핸들러와 캐시를 두지 않아 앱 로딩·배포에 영향이 없다.
 // 서버가 보내는 payload는 { title, body, url }이고 url은 앱 안 상대 경로다.
 
-const DEFAULT_TITLE = '배당인컴';
+const DEFAULT_TITLE = '배당노트';
 const DEFAULT_BODY = '새 알림이 있어요.';
 /** 열린 탭에 이동할 경로를 알리는 메시지 type (src/lib/push.ts의 NOTIFICATION_CLICK_MESSAGE와 같아야 한다) */
 const CLICK_MESSAGE = 'income.notificationClick';

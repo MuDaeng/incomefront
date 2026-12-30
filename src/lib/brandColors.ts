@@ -18,9 +18,9 @@ export const THEME_COLOR = PRIMARY_LIGHT;
 /** /manifest.json 내용 (theme_color는 THEME_COLOR) */
 export function buildWebManifest() {
   return {
-    short_name: '배당인컴',
-    name: '배당인컴',
-    description: '배당 인컴 포트폴리오 관리',
+    short_name: '배당노트',
+    name: '배당노트',
+    description: '배당 포트폴리오 관리',
     lang: 'ko',
     icons: [
       { src: 'favicon.ico', sizes: '48x48 32x32 16x16', type: 'image/x-icon' },

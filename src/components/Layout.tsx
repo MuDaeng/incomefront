@@ -103,7 +103,7 @@ export function Layout() {
           ₩
         </Box>
         <Typography variant="h6" sx={{ fontSize: 18 }}>
-          배당인컴
+          배당노트
         </Typography>
       </Toolbar>
       <List sx={{ px: 1.5 }}>
