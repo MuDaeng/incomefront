@@ -293,9 +293,9 @@ function MonthlyTab({
             <Table size="small">
               <DividendTableHead taxMode={taxMode} />
               <TableBody>
-                {data.scheduled.items.map((item) => (
+                {data.scheduled.items.map((item, index) => (
                   <DividendRow
-                    key={`${item.securityId}-${item.noticeDate}-${item.paymentDate}`}
+                    key={`${item.securityId}-${item.noticeDate}-${item.paymentDate}-${index}`}
                     item={item}
                     today={today}
                     taxMode={taxMode}
@@ -448,8 +448,8 @@ function MonthAccordion({
           <Table size="small">
             <DividendTableHead taxMode={taxMode} />
             <TableBody>
-              {month.items.map((item) => (
-                <DividendRow key={`${item.securityId}-${item.noticeDate}-${item.paymentDate}`} item={item} today={today} taxMode={taxMode} />
+              {month.items.map((item, index) => (
+                <DividendRow key={`${item.securityId}-${item.noticeDate}-${item.paymentDate}-${index}`} item={item} today={today} taxMode={taxMode} />
               ))}
             </TableBody>
           </Table>

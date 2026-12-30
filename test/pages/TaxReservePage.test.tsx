@@ -386,6 +386,19 @@ describe('TaxReservePage 설정 폼', () => {
     expect(requestCalls('PUT', '/tax-reserve')[0].body).toMatchObject({ excludeNoBookkeepingPenalty: true });
   });
 
+  it('복식부기의무자가 경비율로 신고하면 간편장부 안내 대신 무신고로 본다는 경고를 보이고, 가산세 제외를 체크해도 남긴다', async () => {
+    setup(
+      taxReserveResponse({
+        result: taxReserveResult({ appliedStandardRate: '0.1235', multiplier: '3.4', noBookkeepingPenalty: '928170' }),
+      }),
+    );
+    expect(await screen.findByText(/복식부기의무자가 장부 없이 신고하면 신고하지 않은 것으로 봅니다/)).toBeInTheDocument();
+    expect(screen.queryByText(/간편장부를 쓰면 줄일 수 있습니다/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /무기장가산세 제외/ }));
+    expect(screen.getByText(/복식부기의무자가 장부 없이 신고하면/)).toBeInTheDocument();
+  });
+
   it('저장된 무기장가산세 제외 설정은 체크된 채로 나온다', async () => {
     setup(taxReserveResponse({ setting: taxReserveSetting({ excludeNoBookkeepingPenalty: true }) }));
     expect(

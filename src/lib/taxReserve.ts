@@ -638,11 +638,15 @@ export interface InfoRow {
   value: string;
 }
 
+/** 복식부기의무자가 장부 없이(기준경비율로) 신고하는 결과인지. 이때만 서버가 기준경비율의 절반을 적용한다 */
+export const isDoubleEntryEstimate = ({ standardRate, appliedStandardRate }: TaxReserveResult): boolean =>
+  !!appliedStandardRate && Number(appliedStandardRate) !== Number(standardRate);
+
 /** 적용한 기준경비율. 복식부기의무자는 고시 값의 절반만 적용되므로 까닭을 붙인다 */
-const standardRateText = ({ standardRate, appliedStandardRate }: TaxReserveResult): string =>
-  appliedStandardRate && Number(appliedStandardRate) !== Number(standardRate)
-    ? `기준경비율 ${formatRatio(appliedStandardRate)} (복식부기의무자, ${formatRatio(standardRate)}의 절반)`
-    : `기준경비율 ${formatRatio(standardRate)}`;
+const standardRateText = (result: TaxReserveResult): string =>
+  isDoubleEntryEstimate(result)
+    ? `기준경비율 ${formatRatio(result.appliedStandardRate)} (복식부기의무자, ${formatRatio(result.standardRate)}의 절반)`
+    : `기준경비율 ${formatRatio(result.standardRate)}`;
 
 /** 경비 "직종 경비율 자동"일 때 읽기 전용으로 보여 줄 적용 경비율 정보. 초과율·배율은 없으면 뺀다 */
 export function expenseRateRows(result: TaxReserveResult): InfoRow[] {

@@ -29,6 +29,7 @@ import {
   copyTaxReserveForm,
   expenseRateRows,
   hasNoBookkeepingPenalty,
+  isDoubleEntryEstimate,
   hasTaxReserveInput,
   HEALTH_INSURANCE_TYPES,
   serverContractErrors,
@@ -329,10 +330,19 @@ export function TaxReserveSettingsForm({ data, year }: { data: TaxReserveRespons
               }
               label="무기장가산세 제외 (소규모사업자 등 가산세가 없다고 판단할 때)"
             />
-            {result && !form.excludeNoBookkeepingPenalty && hasNoBookkeepingPenalty(result) && (
+            {result && isDoubleEntryEstimate(result) ? (
               <Alert severity="warning" sx={{ mt: 1.5 }}>
-                장부를 쓰지 않아 무기장가산세(산출세액의 20%)가 붙습니다. 간편장부를 쓰면 줄일 수 있습니다
+                복식부기의무자가 장부 없이 신고하면 신고하지 않은 것으로 봅니다. 무신고가산세가 더 크면 무기장가산세 대신 붙고,
+                청년창업감면도 받지 못할 수 있습니다. 이 계산에는 들어 있지 않으니 복식부기 장부로 신고하는 것이 안전합니다.
               </Alert>
+            ) : (
+              result &&
+              !form.excludeNoBookkeepingPenalty &&
+              hasNoBookkeepingPenalty(result) && (
+                <Alert severity="warning" sx={{ mt: 1.5 }}>
+                  장부를 쓰지 않아 무기장가산세(산출세액의 20%)가 붙습니다. 간편장부를 쓰면 줄일 수 있습니다
+                </Alert>
+              )
             )}
           </Box>
         )}
